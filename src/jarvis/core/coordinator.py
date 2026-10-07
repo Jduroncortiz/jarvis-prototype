@@ -1,0 +1,55 @@
+from dataclasses import dataclass
+import logging
+from uuid import uuid4
+
+from jarvis.models.base import ModelProvider, ModelRequest
+
+LOGGER = logging.getLogger("jarvis.coordinator")
+
+
+@dataclass(frozen=True)
+class ChatResult:
+    request_id: str
+    mode: str
+    provider: str
+    reply: str
+
+
+class Coordinator:
+    def __init__(self, provider: ModelProvider, mode: str) -> None:
+        self._provider = provider
+        self._mode = mode
+
+    @property
+    def provider_name(self) -> str:
+        return self._provider.name
+
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    def handle_message(self, message: str) -> ChatResult:
+        cleaned_message = message.strip()
+        if not cleaned_message:
+            raise ValueError("El mensaje no puede estar vacio.")
+
+        request_id = str(uuid4())
+        LOGGER.info(
+            "chat_request_received",
+            extra={"request_id": request_id, "message_length": len(cleaned_message)},
+        )
+
+        response = self._provider.generate(
+            ModelRequest(request_id=request_id, message=cleaned_message)
+        )
+
+        LOGGER.info(
+            "chat_response_ready",
+            extra={"request_id": request_id, "provider": response.provider},
+        )
+        return ChatResult(
+            request_id=request_id,
+            mode=self._mode,
+            provider=response.provider,
+            reply=response.text,
+        )

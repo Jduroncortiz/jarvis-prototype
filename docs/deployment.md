@@ -6,6 +6,47 @@
 
 Objetivo inicial x86-64 en el PC i7. Ubuntu Server y SSD de 256 GB confirmados; completar versión, espacio libre y versiones de Docker/Compose en T02. Documentar versiones compatibles de Docker/Compose al implementar. Servicios separados cuando sea útil; modelos locales y voz pueden ser opcionales. Configuración de ejemplo y volúmenes de datos; credenciales fuera de git.
 
+## Entrega ejecutable actual
+
+La primera entrega ejecutable anade `docker-compose.yml` y
+`deploy/Dockerfile` para un unico servicio `jarvis-web`. El contenedor ejecuta
+una aplicacion Python de libreria estandar, escucha en el puerto `8080` y usa
+el proveedor `fake-test`, identificado en la interfaz como modo de prueba.
+
+Arranque:
+
+```bash
+docker compose up -d --build
+```
+
+Comprobacion de salud:
+
+```bash
+curl http://localhost:8080/health
+```
+
+Prueba de mensaje:
+
+```bash
+curl -s -X POST http://localhost:8080/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Hola Jarvis"}'
+```
+
+Interfaz web:
+
+```text
+http://localhost:8080/
+```
+
+Parada:
+
+```bash
+docker compose down
+```
+
+Esta entrega no valida rendimiento fisico en el i7 ni completa T02/T03.
+
 ## Guía final requerida
 
 Instalación de prerrequisitos; obtención del código; configuración; construcción/arranque; comprobación de salud; primera prueba; parada/reinicio; actualización y recuperación; copia/restauración. Acceso local inicialmente; habilitar LAN requiere autenticación y configuración expresa.

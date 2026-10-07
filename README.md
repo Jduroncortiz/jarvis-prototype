@@ -14,10 +14,36 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [Decisiones y cuestiones pendientes](docs/decisions/README.md)
 - [Despliegue previsto](docs/deployment.md)
 - [Evaluación y aceptación](docs/evaluation.md)
+- [Primera entrega ejecutable](docs/first-executable-delivery.md)
 
 ## Empezar
 
 Resolver T01–T03 de M0: casos de uso, inventario y autonomía/privacidad/presupuesto. Después implementar las tareas según sus dependencias. Cada issue contiene entregable y criterios de aceptación. El objetivo de la primera demo es conversar por texto, guardar una preferencia, reiniciar, recuperarla y crear una nota verificable.
+
+## Primera entrega ejecutable
+
+Esta rama contiene una entrega acotada de T04-T07: interfaz web de texto,
+coordinador, adaptador de modelos, proveedor ficticio determinista en modo de
+prueba, endpoint `/health`, registros JSON y Docker Compose.
+
+Arranque rapido:
+
+```bash
+docker compose up -d --build
+curl http://localhost:8080/health
+curl -s -X POST http://localhost:8080/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Hola Jarvis"}'
+```
+
+Pruebas automatizadas:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests
+```
+
+El proveedor actual no es IA real. Solo valida que interfaz, coordinador y
+adaptador estan conectados sin APIs externas ni dependencia de GPU.
 
 ## Restricciones confirmadas — 7 de octubre de 2026
 

@@ -1,0 +1,25 @@
+services:
+  jarvis-web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    image: jarvis-prototype:first-executable
+    environment:
+      JARVIS_HOST: 0.0.0.0
+      JARVIS_PORT: 8080
+      JARVIS_MODEL_PROVIDER: fake-test
+      JARVIS_MODE: test
+      JARVIS_LOG_LEVEL: INFO
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json, urllib.request; data=json.load(urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)); raise SystemExit(0 if data.get('status') == 'ok' else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
