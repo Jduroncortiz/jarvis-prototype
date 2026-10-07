@@ -13,15 +13,19 @@
 
 | Decisión | Resolver en | Evidencia necesaria |
 |---|---|---|
-| Casos/prioridades | T01 | Ejemplos del propietario |
-| SO, disco, audio | T02 | Inventario real |
-| Autonomía, retención y gasto | T03 | Aprobación explícita |
+| Cinco capacidades | T01 | Aprobadas; ejemplos y límites en scope.md |
+| SO y SSD confirmados; versión/espacio/audio | T02 | Completar inventario real |
+| Autonomía y retención; 0 EUR extra confirmado | T03 | Completar matriz de permisos |
 | Lenguaje, persistencia y procesos | T04 | Contratos y razonamiento |
-| Modelos/proveedor | T08 | Compatibilidad, benchmark y privacidad |
+| Modelo y runtime exclusivamente locales | T08 | Compatibilidad y benchmark en i7 |
 | STT/TTS | T16 | Calidad/latencia en equipo real |
 | Primera integración | T18 | Utilidad y permisos |
 | Uso de RPi | T21 | Compatibilidad y resultados |
 
 ## Formato de una decisión
 
-Registrar contexto, alternativas, elección, motivo, consecuencias, validación y fecha. Distinguir propuesta de decisión aprobada. El plan no fija un gasto, modelo, cuenta externa ni promesa de rendimiento.
+Registrar contexto, alternativas, elección, motivo, consecuencias, validación y fecha. Distinguir propuesta de decisión aprobada. El presupuesto inicial es 0 EUR adicionales. Modelo concreto, permisos de cuentas y rendimiento siguen pendientes.
+
+## Restricciones confirmadas — 7 de octubre de 2026
+
+Ubuntu Server y SSD de 256 GB instalados en el i7. Posible ampliación mediante HDD, sin compra acordada. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
