@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Plan aprobado el 7 de octubre de 2026. Todas las tareas están pendientes: crear los issues no equivale a completar implementación. Los hitos siguientes son hitos lógicos; no son milestones nativos de GitHub. El conector disponible no permite crear milestones ni un tablero Project.
+Plan aprobado el 7 de octubre de 2026. T01 completada como definición de alcance; T02 y T03 parcialmente resueltas. No hay implementación: crear issues no equivale a completar software. Los hitos siguientes son hitos lógicos; no son milestones nativos de GitHub. El conector disponible no permite crear milestones ni un tablero Project.
 
 ## M0 — Alcance y equipo
 
@@ -8,9 +8,9 @@ Cierre del hito: Alcance y restricciones documentados.
 
 | Tarea | Dependencias | Estado |
 |---|---|---|
-| [T01 — Definir cinco capacidades y el alcance del MVP](https://github.com/Jduroncortiz/jarvis-prototype/issues/1) | Ninguna | Pendiente |
+| [T01 — Definir cinco capacidades y el alcance del MVP](https://github.com/Jduroncortiz/jarvis-prototype/issues/1) | Ninguna | Terminada (alcance documentado) |
 | [T02 — Inventariar el equipo y el entorno](https://github.com/Jduroncortiz/jarvis-prototype/issues/2) | Ninguna | Pendiente |
-| [T03 — Acordar autonomía, privacidad y presupuesto](https://github.com/Jduroncortiz/jarvis-prototype/issues/3) | [T01](https://github.com/Jduroncortiz/jarvis-prototype/issues/1), [T02](https://github.com/Jduroncortiz/jarvis-prototype/issues/2) | Pendiente |
+| [T03 — Acordar autonomía, privacidad y presupuesto](https://github.com/Jduroncortiz/jarvis-prototype/issues/3) | [T01](https://github.com/Jduroncortiz/jarvis-prototype/issues/1), [T02](https://github.com/Jduroncortiz/jarvis-prototype/issues/2) | Parcial: local y presupuesto confirmados |
 
 ## M1 — Base desplegable
 
@@ -78,8 +78,12 @@ Comenzar T01 y T02 en paralelo; T03 requiere ambas. Después T04 y T05. T08 pued
 
 ## Próximo paso
 
-T01: concretar cinco capacidades con el propietario. T02: obtener inventario del i7 (SO, disco real/espacio y audio). T03: acordar privacidad, acciones y presupuesto. No decidir un proveedor de IA o integración externa por defecto.
+T01: cinco capacidades aprobadas y documentadas. T02: completar versión de Ubuntu, espacio libre, Docker/Compose y audio. T03: IA local y 0 EUR adicionales confirmados; autonomía y retención pendientes. Preparar T04/T05 sin acciones externas; no cerrar M0 hasta completar sus criterios. Primera entrega: estructura modular, arranque Docker y comprobación de salud; después interfaz de texto con proveedor ficticio claramente identificado y modelo local real.
 
 ## Seguimiento
 
 Usar Pendiente, Preparada, En curso, En revisión y Terminada. Indicar bloqueos en el issue. Una tarea está Preparada cuando sus dependencias han cumplido aceptación. Terminada exige evidencia. Fechas y estimaciones se fijarán tras M0; no hay plazos de ejecución comprometidos.
+
+## Restricciones confirmadas — 7 de octubre de 2026
+
+Ubuntu Server y SSD de 256 GB instalados en el i7. Posible ampliación mediante HDD, sin compra acordada. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
