@@ -4,7 +4,7 @@
 
 ## Base
 
-Objetivo inicial x86-64 en el PC i7. Confirmar Linux/SO y disco en T02. Documentar versiones compatibles de Docker/Compose al implementar. Servicios separados cuando sea útil; modelos locales y voz pueden ser opcionales. Configuración de ejemplo y volúmenes de datos; credenciales fuera de git.
+Objetivo inicial x86-64 en el PC i7. Ubuntu Server y SSD de 256 GB confirmados; completar versión, espacio libre y versiones de Docker/Compose en T02. Documentar versiones compatibles de Docker/Compose al implementar. Servicios separados cuando sea útil; modelos locales y voz pueden ser opcionales. Configuración de ejemplo y volúmenes de datos; credenciales fuera de git.
 
 ## Guía final requerida
 
@@ -17,3 +17,7 @@ Respaldar memoria, historial, notas, estado y configuración necesaria. Manejar 
 ## RPi y otro equipo
 
 Validar por servicio compatibilidad de imágenes y dependencias ARM antes de afirmar soporte. Evaluar terminal RPi tras funcionamiento en i7. La prueba de portabilidad requiere segundo equipo compatible y datos restaurados; el nombre Docker no garantiza por sí mismo compatibilidad.
+
+## Restricciones confirmadas — 7 de octubre de 2026
+
+Ubuntu Server y SSD de 256 GB instalados en el i7. Posible ampliación mediante HDD, sin compra acordada. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
