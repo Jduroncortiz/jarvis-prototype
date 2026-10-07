@@ -6,7 +6,7 @@
 |---|---|
 | Interfaz | Texto inicialmente; voz después. Envía peticiones y muestra respuestas/estado. |
 | Coordinador | Gestiona sesión, obtiene contexto, solicita al modelo y propone tareas. |
-| Adaptador de modelos | Contrato común para proveedor ficticio, local o externo; normaliza errores y límites. |
+| Adaptador de modelos | Contrato común para proveedor ficticio y runtimes locales; normaliza errores y límites. |
 | Memoria | Preferencias explícitas con origen/fecha, consulta, corrección y eliminación. Historial separado. |
 | Ejecutor | Valida entradas y permisos, gestiona aprobación, límites, estado y resultados. |
 | Herramientas | Capacidades con contratos de entrada/salida; notas como primer ejemplo. |
@@ -38,3 +38,7 @@ Estas carpetas son una propuesta de T04, no código existente. Lenguaje, base de
 ## Acciones y fallos
 
 Contenido de archivos/correos es dato, no autoridad. Aprobación ligada a parámetros concretos; límites de pasos y tiempo; deduplicación de escrituras; estados persistentes; cancelación y recuperación sin volver a ejecutar acciones a ciegas. Ningún modelo puede concederse permisos a sí mismo.
+
+## Restricciones confirmadas — 7 de octubre de 2026
+
+Ubuntu Server y SSD de 256 GB instalados en el i7. Posible ampliación mediante HDD, sin compra acordada. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
