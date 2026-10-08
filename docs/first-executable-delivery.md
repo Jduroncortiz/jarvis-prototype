@@ -42,11 +42,15 @@ curl -s -X POST http://localhost:8080/api/chat \
   -d '{"message":"Hola Jarvis"}'
 ```
 
-Abrir la interfaz desde un navegador en el equipo o en la LAN autorizada:
+Compose publica exclusivamente en loopback del servidor. Dentro del contenedor
+se mantiene `0.0.0.0`. Python directo usa loopback por defecto.
+Desde otro PC, abrir un tunel SSH (requiere acceso SSH al servidor):
 
-```text
-http://IP_DEL_SERVIDOR:8080/
+```bash
+ssh -N -L 8080:127.0.0.1:8080 usuario@servidor
 ```
+
+Mantener el tunel abierto y abrir `http://127.0.0.1:8080/` en ese PC.
 
 Parada:
 
@@ -77,6 +81,26 @@ Pendiente. Esta rama no se ha ejecutado en el i7-3770 real, por lo que no se
 declaran latencias, consumo de CPU/RAM ni compatibilidad final del entorno
 fisico. T02 sigue pendiente para inventario real de version de Ubuntu, espacio
 libre y versiones Docker/Compose.
+
+## Evidencia de revision del PR 22 (8 de octubre de 2026)
+
+- Windows, Python directo: `python -m unittest discover -s tests` con
+  `PYTHONPATH=src`: 14 pruebas correctas, incluyendo HTTP real por sockets,
+  limite exacto, longitudes rechazadas sin lectura, timeout y cuerpo incompleto.
+- `docker compose config`: correcto; confirma `host_ip: 127.0.0.1` y
+  `JARVIS_HOST: 0.0.0.0` dentro del contenedor.
+- `git diff --check`: correcto, con avisos de conversion LF/CRLF en Windows.
+- Motor Docker no disponible (`docker_engine` no existe). Build, arranque,
+  healthcheck y chat dentro de Docker siguen pendientes.
+- Ubuntu Server y hardware i7-3770: sin validacion fisica; M0 sigue abierto.
+
+## Limites HTTP
+
+`POST /api/chat` exige un unico `Content-Length` decimal no negativo y un
+cuerpo de hasta 65536 bytes (64 KiB). Longitudes invalidas devuelven 400 y
+excesivas 413 antes de leer el cuerpo. La lectura tiene un timeout de 5 segundos
+(408); cuerpos incompletos, JSON o UTF-8 invalidos devuelven 400.
+`message` debe ser una cadena no vacia tras `strip()`; otros tipos devuelven 400.
 
 ## Limitaciones
 

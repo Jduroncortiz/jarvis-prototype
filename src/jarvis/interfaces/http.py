@@ -9,6 +9,14 @@ from jarvis.core.coordinator import Coordinator
 from jarvis.models.registry import build_provider
 
 LOGGER = logging.getLogger("jarvis.http")
+MAX_BODY_BYTES = 64 * 1024
+BODY_READ_TIMEOUT_SECONDS = 5
+
+
+class RequestBodyError(ValueError):
+    def __init__(self, message: str, status: HTTPStatus) -> None:
+        super().__init__(message)
+        self.status = status
 
 INDEX_HTML = """<!doctype html>
 <html lang="es">
@@ -189,12 +197,13 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
 
         try:
             payload = self._read_json()
-            result = self.server.coordinator.handle_message(str(payload.get("message", "")))
+            result = self.server.coordinator.handle_message(payload.get("message"))
+        except RequestBodyError as error:
+            self.close_connection = True
+            self._send_json({"error": str(error)}, error.status)
+            return
         except ValueError as error:
             self._send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
-            return
-        except json.JSONDecodeError:
-            self._send_json({"error": "JSON invalido."}, HTTPStatus.BAD_REQUEST)
             return
 
         self._send_json(
@@ -207,9 +216,34 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         )
 
     def _read_json(self) -> dict[str, Any]:
-        length = int(self.headers.get("Content-Length", "0"))
-        raw_body = self.rfile.read(length).decode("utf-8")
-        payload = json.loads(raw_body or "{}")
+        lengths = self.headers.get_all("Content-Length", [])
+        if self.headers.get("Transfer-Encoding") is not None:
+            raise RequestBodyError("Transfer-Encoding no admitido.", HTTPStatus.BAD_REQUEST)
+        if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit():
+            raise RequestBodyError("Content-Length invalido.", HTTPStatus.BAD_REQUEST)
+        # Compare decimal strings before int conversion, including very large headers.
+        digits = lengths[0].lstrip("0") or "0"
+        limit = str(MAX_BODY_BYTES)
+        if len(digits) > len(limit) or (len(digits) == len(limit) and digits > limit):
+            raise RequestBodyError("El cuerpo supera 64 KiB.", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        length = int(digits)
+        self.connection.settimeout(BODY_READ_TIMEOUT_SECONDS)
+        try:
+            body = self.rfile.read(length)
+        except TimeoutError as error:
+            raise RequestBodyError("Tiempo de lectura agotado.", HTTPStatus.REQUEST_TIMEOUT) from error
+        except OSError as error:
+            raise RequestBodyError("No se pudo leer el cuerpo.", HTTPStatus.BAD_REQUEST) from error
+        if len(body) != length:
+            raise RequestBodyError("Cuerpo incompleto.", HTTPStatus.BAD_REQUEST)
+        try:
+            raw_body = body.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise RequestBodyError("UTF-8 invalido.", HTTPStatus.BAD_REQUEST) from error
+        try:
+            payload = json.loads(raw_body)
+        except (ValueError, RecursionError) as error:
+            raise RequestBodyError("JSON invalido.", HTTPStatus.BAD_REQUEST) from error
         if not isinstance(payload, dict):
             raise ValueError("El cuerpo debe ser un objeto JSON.")
         return payload

@@ -2,7 +2,9 @@
 
 Plataforma modular de asistente personal para ejecutar en equipo propio mediante Docker Compose. Jarvis recibirá peticiones, recuperará contexto y ejecutará tareas con herramientas autorizadas. Voz, agentes especializados y conexiones externas se incorporarán por fases.
 
-**Estado:** planificación aprobada; aún no hay software ejecutable. No se ofrece un despliegue funcional en esta etapa.
+**Estado:** primera entrega ejecutable acotada de T04-T07 en modo de prueba con
+proveedor ficticio. La ejecucion Docker y la validacion fisica en el i7 siguen
+pendientes; M0 sigue abierto por datos y permisos pendientes.
 
 Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi podrán incorporarse como terminales o nodos auxiliares tras evaluación. Gmail, Telegram y n8n son integraciones opcionales.
 
@@ -44,6 +46,15 @@ PYTHONPATH=src python -m unittest discover -s tests
 
 El proveedor actual no es IA real. Solo valida que interfaz, coordinador y
 adaptador estan conectados sin APIs externas ni dependencia de GPU.
+
+Compose publica solo en `127.0.0.1:8080`; Python directo tambien usa loopback
+por defecto. Para acceder desde otro PC, ejecutar alli:
+
+```bash
+ssh -N -L 8080:127.0.0.1:8080 usuario@servidor
+```
+
+Mantener el tunel abierto y visitar `http://127.0.0.1:8080/` en ese PC.
 
 ## Restricciones confirmadas — 7 de octubre de 2026
 

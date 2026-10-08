@@ -1,4 +1,7 @@
 import unittest
+from unittest.mock import patch
+
+from jarvis.config import load_settings
 
 from jarvis.core.coordinator import Coordinator
 from jarvis.models.fake import FakeDeterministicProvider
@@ -20,6 +23,16 @@ class CoordinatorTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             coordinator.handle_message("   ")
+
+    def test_rejects_non_string_messages(self) -> None:
+        coordinator = Coordinator(FakeDeterministicProvider(), mode="test")
+        for value in (None, 1, True, False, [], {}):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                coordinator.handle_message(value)
+
+    def test_direct_execution_defaults_to_loopback(self) -> None:
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(load_settings().host, "127.0.0.1")
 
 
 if __name__ == "__main__":

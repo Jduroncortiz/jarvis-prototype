@@ -1,6 +1,8 @@
 # Despliegue previsto
 
-**Aún no existe Compose ni software funcional.** Esta guía define entregables de T05, T19 y T21; no contiene comandos de arranque ficticios.
+**Existe una primera entrega ejecutable con Compose y proveedor ficticio en
+modo de prueba.** La ejecucion Docker y la validacion fisica en el i7 siguen
+pendientes. Los entregables completos de T05, T19 y T21 no estan cerrados.
 
 ## Base
 
@@ -12,6 +14,8 @@ La primera entrega ejecutable anade `docker-compose.yml` y
 `deploy/Dockerfile` para un unico servicio `jarvis-web`. El contenedor ejecuta
 una aplicacion Python de libreria estandar, escucha en el puerto `8080` y usa
 el proveedor `fake-test`, identificado en la interfaz como modo de prueba.
+Escucha en `0.0.0.0` dentro del contenedor; Compose publica exclusivamente
+`127.0.0.1:8080:8080` en el host. Python directo usa `127.0.0.1` por defecto.
 
 Arranque:
 
@@ -38,6 +42,15 @@ Interfaz web:
 ```text
 http://localhost:8080/
 ```
+
+Desde otro PC, abrir un tunel SSH hacia Ubuntu Server:
+
+```bash
+ssh -N -L 8080:127.0.0.1:8080 usuario@servidor
+```
+
+Mantener la sesion SSH abierta y visitar `http://127.0.0.1:8080/` en ese PC.
+El servicio no publica el puerto en las interfaces LAN.
 
 Parada:
 

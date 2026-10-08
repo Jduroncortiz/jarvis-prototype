@@ -29,6 +29,8 @@ class Coordinator:
         return self._mode
 
     def handle_message(self, message: str) -> ChatResult:
+        if not isinstance(message, str):
+            raise ValueError("El mensaje debe ser una cadena de texto.")
         cleaned_message = message.strip()
         if not cleaned_message:
             raise ValueError("El mensaje no puede estar vacio.")

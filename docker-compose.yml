@@ -11,7 +11,7 @@ services:
       JARVIS_MODE: test
       JARVIS_LOG_LEVEL: INFO
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     restart: unless-stopped
     healthcheck:
       test:

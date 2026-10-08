@@ -13,7 +13,7 @@ class Settings:
 
 def load_settings() -> Settings:
     return Settings(
-        host=os.getenv("JARVIS_HOST", "0.0.0.0"),
+        host=os.getenv("JARVIS_HOST", "127.0.0.1"),
         port=int(os.getenv("JARVIS_PORT", "8080")),
         provider=os.getenv("JARVIS_MODEL_PROVIDER", "fake-test"),
         mode=os.getenv("JARVIS_MODE", "test"),
