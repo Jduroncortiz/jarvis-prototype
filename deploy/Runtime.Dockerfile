@@ -1,5 +1,5 @@
 FROM python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258 AS build
-RUN apt-get update && apt-get install -y --no-install-recommends git cmake g++ ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git cmake make g++ ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN git init /source && git -C /source remote add origin https://github.com/ggml-org/llama.cpp.git && git -C /source fetch --depth=1 origin 8bb3cf0d216a5ae48360179f2931daf284be4d01 && git -C /source checkout --detach FETCH_HEAD
 COPY config/local-cpu-lock.json /app/config/local-cpu-lock.json
 COPY deploy/build_runtime.py /app/build_runtime.py
