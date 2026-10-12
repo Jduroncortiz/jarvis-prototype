@@ -92,7 +92,8 @@ observado estas comprobaciones en el servidor; se registra el informe del usuari
 - Interfaz web probada desde Windows mediante tunel SSH:
   puerto local 18080 hacia `127.0.0.1:8080` del servidor.
 - Medicion puntual con proveedor ficticio: 16,1 MiB RAM y 0,01 % CPU.
-  No representa rendimiento de inferencia; metodo, duracion y carga no aportados.
+  Metodo aclarado por el usuario: `docker stats --no-stream`, muestra puntual
+  con fake-test. No representa rendimiento de inferencia ni pico de memoria.
 - WOL desde apagado sin confirmacion explicita.
 
 Tunel utilizado (desde Windows), y URL local:
@@ -105,6 +106,13 @@ Abrir `http://127.0.0.1:18080/`. Esta evidencia no valida un modelo real,
 no confirma el montaje tras reinicio y no cierra T02/T03 ni M0.
 
 ## Evidencia de revision del PR 22 (8 de octubre de 2026)
+
+Actualizacion posterior aportada por el usuario para la primera entrega:
+tras reiniciar el i7, `/srv/data` se monta automaticamente ext4 rw con 453 GiB
+disponibles. Jarvis arranca automaticamente healthy, solo en 127.0.0.1:8080.
+Flags presentes: sse4_1, sse4_2, avx y f16c; ausentes: avx2, fma, bmi2 y avx512.
+Esto valida montaje/arranque de la primera entrega, no el nuevo binario/modelo.
+WOL no se ha validado con esta prueba. Evidencia ampliada en la guia CPU.
 
 - Windows, Python directo: `python -m unittest discover -s tests` con
   `PYTHONPATH=src`: 14 pruebas correctas, incluyendo HTTP real por sockets,

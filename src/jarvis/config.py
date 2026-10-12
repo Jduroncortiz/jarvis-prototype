@@ -9,6 +9,7 @@ class Settings:
     provider: str
     mode: str
     log_level: str
+    model_timeout: float = 120
 
 
 def load_settings() -> Settings:
@@ -18,4 +19,5 @@ def load_settings() -> Settings:
         provider=os.getenv("JARVIS_MODEL_PROVIDER", "fake-test"),
         mode=os.getenv("JARVIS_MODE", "test"),
         log_level=os.getenv("JARVIS_LOG_LEVEL", "INFO"),
+        model_timeout=float(os.getenv("JARVIS_MODEL_TIMEOUT", "120")),
     )

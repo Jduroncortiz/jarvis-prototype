@@ -13,6 +13,9 @@ class ChatResult:
     mode: str
     provider: str
     reply: str
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    finish_reason: str | None = None
 
 
 class Coordinator:
@@ -27,6 +30,14 @@ class Coordinator:
     @property
     def mode(self) -> str:
         return self._mode
+
+    def ready(self) -> bool:
+        check = getattr(self._provider, "ready", None)
+        return check() if check else True
+
+    @property
+    def provider_status(self) -> str:
+        return getattr(self._provider, "availability", "ready")
 
     def handle_message(self, message: str) -> ChatResult:
         if not isinstance(message, str):
@@ -54,4 +65,7 @@ class Coordinator:
             mode=self._mode,
             provider=response.provider,
             reply=response.text,
+            prompt_tokens=response.prompt_tokens,
+            completion_tokens=response.completion_tokens,
+            finish_reason=response.finish_reason,
         )

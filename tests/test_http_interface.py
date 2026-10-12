@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 
 from jarvis.config import Settings
 from jarvis.interfaces.http import JarvisRequestHandler, MAX_BODY_BYTES, make_server
+from jarvis.models.errors import ModelUnavailable, ModelTimeout, ModelBusy, ModelError, ModelContextExceeded
 
 
 class HttpInterfaceTest(unittest.TestCase):
@@ -41,6 +42,26 @@ class HttpInterfaceTest(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["mode"], "test")
         self.assertIn("modo de prueba", payload["provider"])
+
+    def test_local_model_errors_are_controlled(self):
+        for error in (ModelUnavailable("no disponible"), ModelTimeout("timeout"),
+                      ModelBusy("ocupado"), ModelError("malformado"), ModelContextExceeded("contexto")):
+            with self.subTest(error=error), patch.object(self.server.coordinator, "handle_message", side_effect=error):
+                req = request.Request(f"{self.base_url}/api/chat", data=b'{"message":"Hola"}')
+                with self.assertRaises(HTTPError) as caught:
+                    request.urlopen(req, timeout=2)
+                self.assertEqual(caught.exception.code, error.status)
+                self.assertEqual(json.loads(caught.exception.read())["code"], error.code)
+                caught.exception.close()
+
+    def test_readiness_distinct_from_liveness(self):
+        with patch.object(self.server.coordinator, "ready", return_value=False):
+            with self.assertRaises(HTTPError) as caught:
+                request.urlopen(f"{self.base_url}/ready", timeout=2)
+            self.assertEqual(caught.exception.code, 503)
+            caught.exception.close()
+            with request.urlopen(f"{self.base_url}/health", timeout=2) as response:
+                self.assertEqual(response.status, 200)
 
     def test_chat_endpoint(self) -> None:
         req = request.Request(
