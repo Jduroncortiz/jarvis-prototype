@@ -1,0 +1,37 @@
+{
+  "recorded_on": "2026-10-12",
+  "author": "agent",
+  "runtime_commit": "8bb3cf0d216a5ae48360179f2931daf284be4d01",
+  "metadata_method": "HF model API blobs=true and 32 MiB Range from immutable resolve URLs; official GGUFReader with tensor loading disabled",
+  "complete_gguf_hash_computed_by_agent": false,
+  "tensor_inference_executed": false,
+  "models": [
+    {
+      "profile_id": "qwen2.5-1.5b-instruct-q4_k_m",
+      "metadata_url": "https://huggingface.co/api/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF?blobs=true",
+      "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+      "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "size": 1117320736,
+      "lfs_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "architecture": "qwen2",
+      "template_sha256": "d5495a1e5db0611132a97e46a65dbb64a642a499421228b9c8b93229097fa9a4"
+    },
+    {
+      "profile_id": "qwen35-4b-hauhaucs-q4km",
+      "metadata_url": "https://huggingface.co/api/models/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive?blobs=true",
+      "revision": "c09cdbcdb1fefad6d335809d445621b5f5ba0c6e",
+      "file": "Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+      "size": 2707513696,
+      "lfs_sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+      "architecture": "qwen35",
+      "template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+      "template_mode_test": {
+        "engine": "common_chat_templates_apply from the pinned C++ runtime, WSL GCC 13.3.0",
+        "enable_thinking": false,
+        "direct_suffix_verified": "<think>\n\n</think>\n\n",
+        "thinking_prefix_differs": true,
+        "exit_code": 0
+      }
+    }
+  ]
+}

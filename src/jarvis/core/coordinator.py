@@ -39,6 +39,11 @@ class Coordinator:
     def provider_status(self) -> str:
         return getattr(self._provider, "availability", "ready")
 
+    @property
+    def model_profile(self):
+        profile = getattr(self._provider, "profile", None)
+        return profile.summary() if profile else None
+
     def handle_message(self, message: str) -> ChatResult:
         if not isinstance(message, str):
             raise ValueError("El mensaje debe ser una cadena de texto.")

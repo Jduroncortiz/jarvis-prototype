@@ -1,5 +1,11 @@
 # Entrega de proveedor local CPU
 
+Esta guia describe la entrega base de PR #23. La seleccion actual por perfiles
+y la topologia ingress estan en [la guia nueva](model-profiles-delivery.md).
+El usuario aporto despues build/healthy, readiness interno y chat Qwen2.5
+con SHA b11599c9c9a7e2af16d6778952e271f6f4b98ff9; la publicacion estable
+de loopback no funciono entonces. Rendimiento/calidad/recuperacion pendientes.
+
 Implementacion en `codex/local-cpu-inference`, basada en el head de PR
 [#22](https://github.com/Jduroncortiz/jarvis-prototype/pull/22), SHA
 `aebeb6c312c21da440ba895584f6e53d86b78f8b`, todavia sin integrar al iniciar
@@ -110,7 +116,7 @@ grep -m1 '^flags' /proc/cpuinfo
 findmnt /srv/data
 df -h /srv/data
 mkdir -p /srv/data/jarvis/models
-python3 scripts/download_model.py /srv/data/jarvis/models
+python3 scripts/download_model.py --profile qwen2.5-1.5b-instruct-q4_k_m /srv/data/jarvis/models
 chmod 755 /srv/data/jarvis /srv/data/jarvis/models
 chmod 644 /srv/data/jarvis/models/qwen2.5-1.5b-instruct-q4_k_m.gguf
 sha256sum /srv/data/jarvis/models/qwen2.5-1.5b-instruct-q4_k_m.gguf

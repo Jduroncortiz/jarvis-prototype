@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "qwen2.5-1.5b-instruct-q4_k_m",
+      "display_name": "Qwen2.5 1.5B Instruct Q4_K_M",
+      "repository": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+      "model_file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "model_bytes": 1117320736,
+      "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "architecture": "qwen2",
+      "template_sha256": "d5495a1e5db0611132a97e46a65dbb64a642a499421228b9c8b93229097fa9a4",
+      "reasoning_mode": "none",
+      "context_tokens": 2048,
+      "output_tokens": 128,
+      "reserve_tokens": 0,
+      "sampling": {"temperature": 0, "seed": 42, "top_p": 1, "top_k": 40, "min_p": 0},
+      "deployment_memory_mib": 4096
+    },
+    {
+      "id": "qwen35-4b-hauhaucs-q4km",
+      "display_name": "Qwen3.5 4B HauhauCS Aggressive Q4_K_M",
+      "repository": "HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive",
+      "revision": "c09cdbcdb1fefad6d335809d445621b5f5ba0c6e",
+      "model_file": "Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+      "model_bytes": 2707513696,
+      "model_sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+      "architecture": "qwen35",
+      "template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+      "reasoning_mode": "direct",
+      "context_tokens": 2048,
+      "output_tokens": 128,
+      "reserve_tokens": 16,
+      "sampling": {"temperature": 0, "seed": 42, "top_p": 1, "top_k": 40, "min_p": 0},
+      "deployment_memory_mib": 6144
+    }
+  ]
+}

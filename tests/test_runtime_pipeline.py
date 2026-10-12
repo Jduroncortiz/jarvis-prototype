@@ -5,6 +5,9 @@ from pathlib import Path
 import threading
 import time
 import unittest
+import hashlib
+from types import SimpleNamespace
+from jarvis.models.profiles import load_profile
 
 from jarvis.models.base import ModelRequest
 from jarvis.models.local import LocalProvider
@@ -47,16 +50,20 @@ class Upstream(BaseHTTPRequestHandler):
             pass
 
     def do_GET(self):
-        self.respond({"status": "ok"})
+        if self.path == "/props":
+            self.respond({"chat_template": "fixture", "model_alias": load_profile().alias,
+                          "default_generation_settings": {"n_ctx": 2048}})
+        else:
+            self.respond({"status": "ok"})
 
     def do_POST(self):
-        self.rfile.read(int(self.headers["Content-Length"]))
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path.endswith("input_tokens"):
             self.respond({"input_tokens": 25})
             return
         if self.server.block:
             self.server.child.release.wait(3)
-        self.respond({"choices": [{"message": {"content": "Hola"}, "finish_reason": "stop"}],
+        self.respond({"model": payload["model"], "choices": [{"message": {"content": "Hola"}, "finish_reason": "stop"}],
                       "usage": {"prompt_tokens": 25, "completion_tokens": 1}})
 
 
@@ -66,7 +73,10 @@ class RuntimePipelineTest(unittest.TestCase):
         upstream = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
         upstream.daemon_threads = True
         upstream.child, upstream.block = child, True
-        proxy = runtime.RuntimeServer(("127.0.0.1", 0), child, upstream.server_port)
+        profile = SimpleNamespace(summary=load_profile().summary, alias=load_profile().alias,
+                                  context_tokens=2048, output_tokens=128, payload=load_profile().payload,
+                                  template_sha256=hashlib.sha256(b"fixture").hexdigest())
+        proxy = runtime.RuntimeServer(("127.0.0.1", 0), child, upstream.server_port, profile=profile)
         threads = [threading.Thread(target=server.serve_forever, daemon=True) for server in (upstream, proxy)]
         for thread in threads:
             thread.start()

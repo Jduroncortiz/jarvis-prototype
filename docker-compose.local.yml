@@ -4,6 +4,7 @@ services:
       JARVIS_MODEL_PROVIDER: llama-cpp-local
       JARVIS_MODE: local-cpu
       JARVIS_MODEL_TIMEOUT: ${JARVIS_MODEL_TIMEOUT:-120}
+      JARVIS_MODEL_PROFILE: ${JARVIS_MODEL_PROFILE:-qwen2.5-1.5b-instruct-q4_k_m}
     networks:
       - local-only
     read_only: true
@@ -22,6 +23,8 @@ services:
     image: jarvis-prototype:local-cpu
     environment:
       LLAMA_THREADS: ${LLAMA_THREADS:-4}
+      JARVIS_MODEL_PROFILE: ${JARVIS_MODEL_PROFILE:-qwen2.5-1.5b-instruct-q4_k_m}
+      JARVIS_RUNTIME_MEMORY_MIB: ${JARVIS_RUNTIME_MEMORY_MIB:-4096}
     networks:
       - local-only
     volumes:
@@ -35,7 +38,7 @@ services:
     tmpfs: [/tmp:size=64m]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 4g
+    mem_limit: ${JARVIS_RUNTIME_MEMORY_MIB:-4096}m
     pids_limit: 128
     restart: unless-stopped
     healthcheck:

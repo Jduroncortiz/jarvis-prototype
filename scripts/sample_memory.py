@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import time
+import os
 
 
 def values(path):
@@ -19,6 +20,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seconds", type=int, default=600)
     args = parser.parse_args()
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from jarvis.models.profiles import load_profile, DEFAULT_PROFILE
+    profile = load_profile(os.getenv("JARVIS_MODEL_PROFILE", DEFAULT_PROFILE))
     deadline = time.monotonic() + args.seconds
     while time.monotonic() < deadline:
         rss = 0
@@ -31,6 +36,8 @@ def main():
                     pass
         memory = values("/proc/meminfo")
         record = {"date": datetime.now(timezone.utc).isoformat(), "runtime_rss_kib": rss,
+                  "profile_id": profile.id, "model_revision": profile.revision,
+                  "model_sha256": profile.model_sha256,
                   "host_mem_available_kib": memory.get("MemAvailable"),
                   "host_swap_free_kib": memory.get("SwapFree")}
         current = Path("/sys/fs/cgroup/memory.current")

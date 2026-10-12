@@ -6,6 +6,7 @@ import threading
 import time
 
 from jarvis.models.base import ModelRequest, ModelResponse
+from jarvis.models.profiles import DEFAULT_PROFILE, load_profile
 from jarvis.models.errors import (
     ModelError, ModelUnavailable, ModelTimeout, ModelBusy, ModelContextExceeded,
 )
@@ -15,24 +16,25 @@ SYSTEM_MESSAGE = (
     "No tienes acceso a datos personales ni puedes guardar datos o ejecutar acciones. "
     "Reconoce cuando falta informacion."
 )
-MODEL_NAME = "qwen2.5-1.5b-instruct-q4_k_m"
 
 
 class LocalProvider:
-    def __init__(self, timeout: float = 120, host: str = "llama-runtime", port: int = 8081):
+    def __init__(self, timeout: float = 120, host: str = "llama-runtime", port: int = 8081,
+                 profile_id: str = DEFAULT_PROFILE):
         if timeout <= 0 or timeout > 120:
             raise ValueError("El timeout local debe estar entre 0 y 120 segundos.")
         # Only an operator/test can select a loopback endpoint; no arbitrary URLs.
         if host not in ("llama-runtime", "127.0.0.1"):
             raise ValueError("El proveedor exige un endpoint local autorizado.")
         self.timeout = timeout
+        self.profile = load_profile(profile_id)
         self.host, self.port = host, port
         self._slot = threading.Lock()
         self.availability = "unknown"
 
     @property
     def name(self) -> str:
-        return f"IA local CPU: {MODEL_NAME}"
+        return f"IA local CPU: {self.profile.display_name}"
 
     @contextmanager
     def _connection(self, deadline: float):
@@ -104,29 +106,30 @@ class LocalProvider:
 
     def ready(self) -> bool:
         try:
-            ready = self._json("GET", "/health", None, time.monotonic() + 2).get("status") == "ok"
+            health = self._json("GET", "/health", None, time.monotonic() + 2)
+            ready = self._matches_runtime(health)
         except ModelError:
             ready = False
         self.availability = "ready" if ready else "unavailable"
         return ready
+
+    def _matches_runtime(self, health):
+        configured = health.get("profile")
+        return health.get("status") == "ok" and isinstance(configured, dict) and configured == self.profile.summary()
 
     def generate(self, request: ModelRequest) -> ModelResponse:
         if not self._slot.acquire(blocking=False):
             raise ModelBusy("El modelo local esta ocupado.")
         try:
             deadline = time.monotonic() + self.timeout
-            payload = {
-                "model": MODEL_NAME,
-                "messages": [{"role": "system", "content": SYSTEM_MESSAGE},
-                             {"role": "user", "content": request.message}],
-                "temperature": 0, "seed": 42, "max_tokens": 128,
-                "stream": False, "cache_prompt": False,
-            }
+            if not self._matches_runtime(self._json("GET", "/health", None, deadline)):
+                raise ModelUnavailable("El runtime no coincide con el perfil seleccionado.")
+            payload = self.profile.payload(request.message, SYSTEM_MESSAGE)
             count = self._json("POST", "/v1/chat/completions/input_tokens", payload, deadline, request.request_id)
             tokens = count.get("input_tokens")
             if type(tokens) is not int or tokens < 0:
                 raise ModelError("Conteo de tokens invalido.")
-            if tokens + 128 > 2048:
+            if tokens + self.profile.output_tokens + self.profile.reserve_tokens > self.profile.context_tokens:
                 raise ModelContextExceeded("El mensaje supera el contexto disponible.")
             result = self._json("POST", "/v1/chat/completions", payload, deadline, request.request_id)
             try:
@@ -135,11 +138,12 @@ class LocalProvider:
                 reason = choice["finish_reason"]
                 usage = result["usage"]
                 prompt_tokens, completion_tokens = usage["prompt_tokens"], usage["completion_tokens"]
-                if not isinstance(text, str) or not text.strip():
-                    raise ValueError()
+                self.profile.validate_reply(text, choice["message"].get("reasoning_content"))
                 if reason not in ("stop", "length"):
                     raise ValueError()
                 if any(type(n) is not int or n < 0 for n in (prompt_tokens, completion_tokens)):
+                    raise ValueError()
+                if completion_tokens > self.profile.output_tokens or result.get("model") != self.profile.alias:
                     raise ValueError()
             except (KeyError, IndexError, TypeError, ValueError) as error:
                 raise ModelError("Respuesta del modelo local malformada.") from error

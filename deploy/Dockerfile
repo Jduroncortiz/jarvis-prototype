@@ -12,6 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY src/ /app/src/
+COPY config/ /app/config/
 
 USER 10001:10001
 

@@ -195,6 +195,7 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
                     "mode": self.server.coordinator.mode,
                     "provider": self.server.coordinator.provider_name,
                     "provider_status": self.server.coordinator.provider_status,
+                    "profile": self.server.coordinator.model_profile,
                 }
             )
             return
@@ -234,6 +235,7 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
                           "completion_tokens": result.completion_tokens},
                 "finish_reason": result.finish_reason,
                 "truncated": result.finish_reason == "length",
+                "profile": self.server.coordinator.model_profile,
             }
         )
 
@@ -294,7 +296,7 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
 
 
 def make_server(settings: Settings) -> JarvisHttpServer:
-    provider = build_provider(settings.provider, settings.model_timeout)
+    provider = build_provider(settings.provider, settings.model_timeout, settings.model_profile)
     coordinator = Coordinator(provider=provider, mode="local-cpu" if settings.provider == "llama-cpp-local" else "test")
     return JarvisHttpServer((settings.host, settings.port), coordinator)
 

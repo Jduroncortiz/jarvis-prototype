@@ -20,6 +20,7 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [Primera entrega ejecutable](docs/first-executable-delivery.md)
 - [Propuesta de conversacion local por CPU](docs/local-cpu-proposal.md)
 - [Entrega local CPU y validacion fisica pendiente](docs/local-cpu-delivery.md)
+- [Perfiles CPU, prueba 4B y acceso estable](docs/model-profiles-delivery.md)
 
 ## Empezar
 
@@ -52,8 +53,14 @@ adaptador estan conectados sin APIs externas ni dependencia de GPU.
 
 El Compose basico conserva `fake-test`. Esta rama anade el proveedor real
 `llama-cpp-local` mediante `docker-compose.local.yml`: ver la guia enlazada
-para descargar/verificar el GGUF y construir. Binario y modelo aun no estan
-validados en el i7; no se declaran compatibilidad ni rendimiento confirmados.
+para descargar/verificar el GGUF y construir. El usuario confirma build, healthy,
+readiness interno y chat Qwen2.5 en el i7 con SHA `b11599c9c9a7e2af16d6778952e271f6f4b98ff9`.
+El perfil Qwen3.5 4B y el nuevo ingress siguen pendientes de prueba fisica;
+calidad, rendimiento y recuperacion completos no estan medidos.
+
+El puerto loopback ahora lo publica `jarvis-ingress`, que reenvia al servicio
+web por DNS; web y runtime permanecen solo en red interna. Ver la guia de
+perfiles para seleccionar por operador y volver explicitamente a Qwen2.5.
 
 Compose publica solo en `127.0.0.1:8080`; Python directo tambien usa loopback
 por defecto. Para acceder desde otro PC, ejecutar alli:
