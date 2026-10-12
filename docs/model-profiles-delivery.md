@@ -112,6 +112,9 @@ y recuperacion completos siguen pendientes; WOL no se infiere de estas pruebas.
 
 Sustituir COMMIT_EXACTO por el SHA completo entregado con el nuevo PR.
 Los comandos de instalacion requieren escritura en /srv/data/jarvis/models.
+En este i7 Docker se ejecuta con sudo. La funcion dc pasa explicitamente timeout,
+hilos y directorio de modelos a Compose; sudo no conserva necesariamente esas
+variables. Perfil y memoria se toman de .env.local, sin overrides heredados.
 
 ```bash
 cd ~/proyectos/jarvis-prototype
@@ -124,7 +127,14 @@ df -h /srv/data
 python3 scripts/profile_env.py --profile qwen35-4b-hauhaucs-q4km > .env.local
 python3 scripts/download_model.py --profile qwen35-4b-hauhaucs-q4km /srv/data/jarvis/models
 sha256sum /srv/data/jarvis/models/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf
-dc() { env -u JARVIS_MODEL_PROFILE -u JARVIS_RUNTIME_MEMORY_MIB docker compose --env-file .env.local -f docker-compose.yml -f docker-compose.local.yml "$@"; }
+dc() {
+  sudo env -u JARVIS_MODEL_PROFILE -u JARVIS_RUNTIME_MEMORY_MIB \
+    JARVIS_MODEL_TIMEOUT="${JARVIS_MODEL_TIMEOUT:-120}" \
+    LLAMA_THREADS="${LLAMA_THREADS:-4}" \
+    JARVIS_MODELS_DIR="${JARVIS_MODELS_DIR:-/srv/data/jarvis/models}" \
+    docker compose --env-file .env.local \
+    -f docker-compose.yml -f docker-compose.local.yml "$@"
+}
 dc config
 dc down
 dc build
@@ -144,7 +154,7 @@ del supervisor y /props/template via readiness, sin cambiar a fake-test.
 Desde Windows, mantener abierto:
 
 ```powershell
-ssh -N -L 18080:127.0.0.1:8080 home@10.42.0.127
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18080:127.0.0.1:8080 home@10.42.0.127
 ```
 
 Abrir http://127.0.0.1:18080/. No usar la IP de ningun contenedor.
@@ -152,9 +162,9 @@ Abrir http://127.0.0.1:18080/. No usar la IP de ningun contenedor.
 ## Publicacion y aislamiento fisicos
 
 ```bash
-docker inspect "$(dc ps -q jarvis-ingress)" --format '{{json .NetworkSettings.Ports}}'
-docker inspect "$(dc ps -q jarvis-web)" --format '{{json .NetworkSettings.Networks}}'
-docker inspect "$(dc ps -q llama-runtime)" --format '{{json .NetworkSettings.Networks}}'
+sudo docker inspect "$(dc ps -q jarvis-ingress)" --format '{{json .NetworkSettings.Ports}}'
+sudo docker inspect "$(dc ps -q jarvis-web)" --format '{{json .NetworkSettings.Networks}}'
+sudo docker inspect "$(dc ps -q llama-runtime)" --format '{{json .NetworkSettings.Networks}}'
 curl -i http://127.0.0.1:8080/ready
 curl --max-time 3 http://10.42.0.127:8080/health
 dc exec -T jarvis-web python -c 'import socket; socket.create_connection(("1.1.1.1",443),timeout=3)'
@@ -194,7 +204,7 @@ dc exec -T llama-runtime python /app/scripts/sample_memory.py --seconds 1200 > e
 En terminal del host, durante la prueba:
 
 ```bash
-docker stats --format '{{json .}}' $(dc ps -q) > evaluation/results/4b-docker-stats.jsonl
+sudo docker stats --format '{{json .}}' $(dc ps -q) > evaluation/results/4b-docker-stats.jsonl
 ```
 
 Detener stats con Ctrl-C al acabar. Informar pico combinado de los tres servicios,
@@ -238,7 +248,7 @@ curl -sS http://127.0.0.1:8080/api/chat -H 'Content-Type: application/json' -d '
 
 Repetir las tres series con --profile qwen2.5-1.5b-instruct-q4_k_m y archivos
 distintos. La seleccion necesita recreacion: no elimina ni sobrescribe el 4B.
-Para fake-test explicito: dc down y docker compose up -d --build (sin overlay).
+Para fake-test explicito: dc down y sudo docker compose up -d --build (sin overlay).
 
 ## Evidencia del agente y pendientes
 
