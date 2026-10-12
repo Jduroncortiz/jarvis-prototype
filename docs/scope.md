@@ -27,7 +27,13 @@ Voz es una interfaz posterior de estas capacidades. La consulta documental requi
 
 ## Hardware aportado
 
-Intel Core i7-3770 a 3,4 GHz, 4 núcleos, 8 hilos, 16 GB RAM, GPU antigua de 1 GB. El núcleo no dependerá de GPU. Ubuntu Server y SSD de 256 GB confirmados. Versión exacta, espacio libre, Docker/Compose, audio y RPi disponibles se inventariarán en T02. Modelos locales requieren benchmark en este equipo; no se promete una latencia antes de medir.
+Intel Core i7-3770, 4 nucleos, 8 hilos, 16 GB RAM, sin GPU util para inferencia.
+Inventario aportado por el usuario: Ubuntu Server 24.04.5 LTS amd64,
+kernel 6.8.0-146-generic, Docker 29.9.0, Compose 5.6.0,
+SSD Samsung de 128 GB nominales (corrige 256 GB) y HDD Seagate de 500 GB
+ext4 en /srv/data. Montaje persistente configurado; reinicio pendiente.
+Espacio libre, audio, RPi y WOL desde apagado siguen sin confirmacion completa.
+Modelos locales requieren benchmark; no se promete una latencia antes de medir.
 
 ## Alcance posterior
 
@@ -39,4 +45,4 @@ Autonomía por herramienta y retención de datos pendientes. Cinco capacidades, 
 
 ## Restricciones confirmadas — 7 de octubre de 2026
 
-Ubuntu Server y SSD de 256 GB instalados en el i7. Posible ampliación mediante HDD, sin compra acordada. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
+Inventario corregido por el usuario el 12 de octubre de 2026: Ubuntu Server 24.04.5 LTS, SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 montado en /srv/data. Montaje persistente configurado; comprobacion tras reinicio pendiente. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.

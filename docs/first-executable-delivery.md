@@ -77,10 +77,32 @@ docker compose logs --tail=50 jarvis-web
 
 ## Validacion fisica en el i7
 
-Pendiente. Esta rama no se ha ejecutado en el i7-3770 real, por lo que no se
-declaran latencias, consumo de CPU/RAM ni compatibilidad final del entorno
-fisico. T02 sigue pendiente para inventario real de version de Ubuntu, espacio
-libre y versiones Docker/Compose.
+Evidencia aportada por el usuario el 12 de octubre de 2026, para el SHA
+`f45c0a2af551dfd06a384955895b0c3cfdcb7957`. El agente no ha ejecutado ni
+observado estas comprobaciones en el servidor; se registra el informe del usuario.
+
+- Ubuntu Server 24.04.5 LTS, kernel 6.8.0-146-generic, amd64.
+- Intel i7-3770, 16 GB RAM, sin GPU util para inferencia.
+- SSD Samsung de 128 GB nominales; corrige el inventario anterior de 256 GB.
+- HDD Seagate de 500 GB, ext4, montado en `/srv/data`.
+  Montaje persistente configurado; comprobacion tras reinicio pendiente.
+- Docker 29.9.0 y Compose 5.6.0, versiones aportadas por el usuario.
+- Build y arranque correctos; contenedor healthy.
+- `/health` y `/api/chat` correctos.
+- Interfaz web probada desde Windows mediante tunel SSH:
+  puerto local 18080 hacia `127.0.0.1:8080` del servidor.
+- Medicion puntual con proveedor ficticio: 16,1 MiB RAM y 0,01 % CPU.
+  No representa rendimiento de inferencia; metodo, duracion y carga no aportados.
+- WOL desde apagado sin confirmacion explicita.
+
+Tunel utilizado (desde Windows), y URL local:
+
+```bash
+ssh -N -L 18080:127.0.0.1:8080 usuario@servidor
+```
+
+Abrir `http://127.0.0.1:18080/`. Esta evidencia no valida un modelo real,
+no confirma el montaje tras reinicio y no cierra T02/T03 ni M0.
 
 ## Evidencia de revision del PR 22 (8 de octubre de 2026)
 
@@ -90,11 +112,22 @@ libre y versiones Docker/Compose.
 - `docker compose config`: correcto; confirma `host_ip: 127.0.0.1` y
   `JARVIS_HOST: 0.0.0.0` dentro del contenedor.
 - `git diff --check`: correcto, con avisos de conversion LF/CRLF en Windows.
-- Motor Docker no disponible (`docker_engine` no existe). Build, arranque,
-  healthcheck y chat dentro de Docker siguen pendientes.
-- Ubuntu Server y hardware i7-3770: sin validacion fisica; M0 sigue abierto.
+- En el entorno del agente el motor Docker no estaba disponible (`docker_engine`
+  no existe). El agente no valido build, arranque, healthcheck ni chat en Docker.
+- A fecha de esa revision no habia validacion fisica. El informe posterior del
+  usuario aparece arriba; M0 sigue abierto.
 
-## Limites HTTP
+## Comprobaciones del agente (12 de octubre de 2026)
+
+Esta actualizacion solo cambia documentacion. En Windows, el agente ejecuto
+las 14 pruebas existentes: correctas (4,249 s). La primera ejecucion con
+PYTHONPATH configurado fallo por conexiones loopback bloqueadas en el sandbox
+(`WinError 10013`); la repeticion fuera del sandbox paso.
+`docker compose config` y `git diff --check`: correctos, con avisos LF/CRLF.
+El agente no repitio Docker build ni pruebas fisicas y no ejecuto inferencia.
+La propuesta de segunda entrega no modifica el software validado por el usuario.
+
+## Contrato HTTP
 
 `POST /api/chat` exige un unico `Content-Length` decimal no negativo y un
 cuerpo de hasta 65536 bytes (64 KiB). Longitudes invalidas devuelven 400 y

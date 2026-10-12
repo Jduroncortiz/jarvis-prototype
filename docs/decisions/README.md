@@ -11,6 +11,10 @@
 
 ## Pendiente
 
+La [propuesta de runtime y modelo CPU](../local-cpu-proposal.md) esta en revision,
+sin implementacion ni benchmark. El inventario y la validacion funcional
+aportados por el usuario figuran en [la evidencia](../first-executable-delivery.md).
+
 | Decisión | Resolver en | Evidencia necesaria |
 |---|---|---|
 | Cinco capacidades | T01 | Aprobadas; ejemplos y límites en scope.md |
@@ -28,4 +32,4 @@ Registrar contexto, alternativas, elección, motivo, consecuencias, validación 
 
 ## Restricciones confirmadas — 7 de octubre de 2026
 
-Ubuntu Server y SSD de 256 GB instalados en el i7. Posible ampliación mediante HDD, sin compra acordada. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
+Inventario corregido por el usuario el 12 de octubre de 2026: Ubuntu Server 24.04.5 LTS, SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 montado en /srv/data. Montaje persistente configurado; comprobacion tras reinicio pendiente. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.

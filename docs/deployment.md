@@ -1,12 +1,17 @@
 # Despliegue previsto
 
 **Existe una primera entrega ejecutable con Compose y proveedor ficticio en
-modo de prueba.** La ejecucion Docker y la validacion fisica en el i7 siguen
-pendientes. Los entregables completos de T05, T19 y T21 no estan cerrados.
+modo de prueba.** El usuario confirma build, arranque, contenedor healthy,
+salud, chat e interfaz en el i7 para SHA `f45c0a2af551dfd06a384955895b0c3cfdcb7957`.
+Los entregables completos de T05, T19 y T21 no estan cerrados.
 
 ## Base
 
-Objetivo inicial x86-64 en el PC i7. Ubuntu Server y SSD de 256 GB confirmados; completar versión, espacio libre y versiones de Docker/Compose en T02. Documentar versiones compatibles de Docker/Compose al implementar. Servicios separados cuando sea útil; modelos locales y voz pueden ser opcionales. Configuración de ejemplo y volúmenes de datos; credenciales fuera de git.
+Objetivo inicial x86-64 en el PC i7. Inventario aportado: Ubuntu Server 24.04.5 LTS,
+kernel 6.8.0-146-generic, amd64; Docker 29.9.0 y Compose 5.6.0.
+SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 en `/srv/data`.
+Espacio libre y comprobacion del montaje persistente tras reinicio pendientes.
+Versiones declaradas por el usuario, no verificadas por el agente en el servidor.
 
 ## Entrega ejecutable actual
 
@@ -58,7 +63,8 @@ Parada:
 docker compose down
 ```
 
-Esta entrega no valida rendimiento fisico en el i7 ni completa T02/T03.
+La validacion funcional aportada se detalla en [la evidencia](first-executable-delivery.md).
+La medicion puntual del proveedor ficticio no valida inferencia ni completa T02/T03.
 
 ## Guía final requerida
 
@@ -74,4 +80,4 @@ Validar por servicio compatibilidad de imágenes y dependencias ARM antes de afi
 
 ## Restricciones confirmadas — 7 de octubre de 2026
 
-Ubuntu Server y SSD de 256 GB instalados en el i7. Posible ampliación mediante HDD, sin compra acordada. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
+Inventario corregido por el usuario el 12 de octubre de 2026: Ubuntu Server 24.04.5 LTS, SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 montado en /srv/data. Montaje persistente configurado; comprobacion tras reinicio pendiente. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.

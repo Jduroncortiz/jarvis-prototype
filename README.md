@@ -3,8 +3,9 @@
 Plataforma modular de asistente personal para ejecutar en equipo propio mediante Docker Compose. Jarvis recibirá peticiones, recuperará contexto y ejecutará tareas con herramientas autorizadas. Voz, agentes especializados y conexiones externas se incorporarán por fases.
 
 **Estado:** primera entrega ejecutable acotada de T04-T07 en modo de prueba con
-proveedor ficticio. La ejecucion Docker y la validacion fisica en el i7 siguen
-pendientes; M0 sigue abierto por datos y permisos pendientes.
+proveedor ficticio. El usuario ha validado build, arranque, salud, chat e interfaz
+en el i7 con SHA `f45c0a2af551dfd06a384955895b0c3cfdcb7957`.
+M0 sigue abierto por datos y permisos pendientes; no hay benchmark de inferencia.
 
 Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi podrán incorporarse como terminales o nodos auxiliares tras evaluación. Gmail, Telegram y n8n son integraciones opcionales.
 
@@ -17,6 +18,7 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [Despliegue previsto](docs/deployment.md)
 - [Evaluación y aceptación](docs/evaluation.md)
 - [Primera entrega ejecutable](docs/first-executable-delivery.md)
+- [Propuesta de conversacion local por CPU](docs/local-cpu-proposal.md)
 
 ## Empezar
 
@@ -58,4 +60,4 @@ Mantener el tunel abierto y visitar `http://127.0.0.1:8080/` en ese PC.
 
 ## Restricciones confirmadas — 7 de octubre de 2026
 
-Ubuntu Server y SSD de 256 GB instalados en el i7. Posible ampliación mediante HDD, sin compra acordada. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
+Inventario corregido por el usuario el 12 de octubre de 2026: Ubuntu Server 24.04.5 LTS, SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 montado en /srv/data. Montaje persistente configurado; comprobacion tras reinicio pendiente. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
