@@ -32,16 +32,20 @@ INDEX_HTML = """<!doctype html>
         background: #f6f8fa;
         color: #1f2328;
       }
+      * {
+        box-sizing: border-box;
+      }
       body {
         margin: 0;
         min-height: 100vh;
-        display: grid;
-        place-items: center;
+        padding: 24px 16px;
       }
       main {
-        width: min(760px, calc(100vw - 32px));
+        width: min(960px, 100%);
+        margin: 0 auto;
         display: grid;
         gap: 16px;
+        min-width: 0;
       }
       header {
         display: grid;
@@ -84,8 +88,12 @@ INDEX_HTML = """<!doctype html>
         cursor: wait;
       }
       output {
-        min-height: 120px;
+        display: block;
+        min-height: clamp(240px, 35vh, 400px);
+        min-width: 0;
+        line-height: 1.6;
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
         padding: 14px;
         border: 1px solid #d0d7de;
         border-radius: 6px;
@@ -93,6 +101,14 @@ INDEX_HTML = """<!doctype html>
       }
       .meta {
         font-size: 0.9rem;
+        overflow-wrap: anywhere;
+      }
+      .reply-notice {
+        padding: 12px 14px;
+        border: 1px solid #9a6700;
+        border-radius: 6px;
+        background: #fff8c5;
+        color: #633c01;
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -101,6 +117,11 @@ INDEX_HTML = """<!doctype html>
         }
         p {
           color: #8b949e;
+        }
+        .reply-notice {
+          background: #341a00;
+          color: #f2cc60;
+          border-color: #9e6a03;
         }
         textarea, output {
           background: #161b22;
@@ -122,6 +143,7 @@ INDEX_HTML = """<!doctype html>
         <textarea id="message" name="message" autofocus required>Hola Jarvis</textarea>
         <button type="submit">Enviar</button>
       </form>
+      <p class="reply-notice" id="reply-notice" role="status" hidden></p>
       <output id="reply" aria-live="polite">La respuesta aparecera aqui.</output>
       <p class="meta" id="meta"></p>
     </main>
@@ -130,6 +152,7 @@ INDEX_HTML = """<!doctype html>
       const message = document.querySelector("#message");
       const reply = document.querySelector("#reply");
       const meta = document.querySelector("#meta");
+      const notice = document.querySelector("#reply-notice");
       const button = form.querySelector("button");
 
       fetch("/health").then(response => response.json()).then(payload => {
@@ -143,6 +166,8 @@ INDEX_HTML = """<!doctype html>
         button.disabled = true;
         reply.textContent = "Enviando...";
         meta.textContent = "";
+        notice.hidden = true;
+        notice.textContent = "";
 
         try {
           const response = await fetch("/api/chat", {
@@ -156,7 +181,10 @@ INDEX_HTML = """<!doctype html>
           }
           reply.textContent = payload.reply;
           meta.textContent = `Proveedor: ${payload.provider} | Solicitud: ${payload.request_id}`;
-          if (payload.truncated) meta.textContent += " | Respuesta truncada por limite de tokens";
+          if (payload.truncated) {
+            notice.textContent = "La respuesta puede estar incompleta: el modelo alcanzó su límite de generación.";
+            notice.hidden = false;
+          }
         } catch (error) {
           reply.textContent = `No se pudo obtener respuesta: ${error.message}`;
         } finally {
