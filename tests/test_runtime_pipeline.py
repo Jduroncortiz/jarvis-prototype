@@ -20,7 +20,14 @@ class ChildMock:
         self.restarts = 0
         self.release = threading.Event()
 
-    def restart(self):
+    def snapshot(self):
+        return {"running": True, "generation": self.restarts, "restarts": self.restarts}
+
+    def connect(self, connection):
+        connection.connect()
+        return self.restarts
+
+    def restart(self, expected_generation):
         self.restarts += 1
         self.release.set()
 

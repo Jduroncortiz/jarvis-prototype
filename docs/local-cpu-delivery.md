@@ -51,14 +51,33 @@ El proveedor limita concurrencia a una solicitud (429), conecta en hasta 2 s
 y aplica plazo total de 120 s al conteo y generacion (504). Caida/carga del
 modelo: 503; respuesta upstream malformada: 502. No reintenta generacion.
 
-El supervisor de inferencia solo reinicia su hijo `llama-server` ante cancelacion
-del identificador activo; reap/kill acotados y recarga del mismo modelo. Un
+Todos los lanzamientos del hijo pasan por una unica ruta que comprueba tamano
+y SHA-256 antes de Popen: arranque, cancelacion, watchdog y recuperacion.
+Modelo ausente/alterado bloquea cualquier lanzamiento y mantiene 503; requiere
+restaurar el archivo verificado y reiniciar el supervisor desde el host.
+El supervisor reinicia su hijo ante cancelacion del identificador y generacion
+activos; reap/kill acotados y recarga del mismo modelo. Un
 watchdog independiente de 122 s evita generaciones colgadas si Jarvis no
 puede enviar cancelacion. Al recargar, readiness es 503 hasta completar carga.
 Cancelar otra solicitud o una ya terminada no reinicia nada. No se usa el
 socket Docker, privilegios ni shell arbitrario. El runtime no publica puertos;
 su proceso C++ escucha loopback interno y el proxy en red Compose interna.
 El proxy solo permite salud, conteo, generacion y cancelacion; no tools/router.
+
+Un monitor detecta salidas inesperadas y registra codigo de salida o senal.
+Espera 2 segundos antes de cada recuperacion, con un maximo de 3 intentos en
+toda la vida del supervisor (no se reinicia el presupuesto despues de un
+arranque correcto). Tras agotarlo queda `exhausted`/503, sin salir el supervisor
+ni provocar un bucle por la politica restart de Docker. Los fallos de Popen
+tienen el mismo limite; checksum invalido no se reintenta automaticamente.
+Cancelacion y monitor serializan transiciones; una cancelacion antigua nunca
+mata la generacion nueva ni duplica una recuperacion ya programada por caida.
+
+Diagnostico JSON: motivo de lanzamiento, generacion, PID, commit, intentos,
+verificacion fallida/errno, salida intencional o inesperada y agotamiento.
+La salida del hijo se drena pero no se guarda ni reproduce: solo se permiten
+categorias fijas de fallo de memoria, carga de modelo o argumentos, una vez
+por generacion. No se registran prompts, respuestas ni texto arbitrario del hijo.
 
 ## Evidencia fisica aportada por el usuario
 
@@ -222,7 +241,17 @@ aportar evidencia. No se confirma rendimiento ni compatibilidad fisica.
 
 ### Evidencia del agente
 
-- Windows/Python: 31 tests correctos (10,816 s). Incluye regresiones de fake-test,
+Revision del supervisor del PR #23 (12 de octubre de 2026): 41 tests correctos
+en Windows/Python (12,086 s). Comprueban recarga con GGUF alterado/eliminado
+sin nuevo Popen, watchdog y recuperacion con nueva verificacion, espera y limite
+de intentos, cancelacion concurrente con salida y descarte de cancelaciones de
+generaciones anteriores. Incluyen procesos reales de prueba que salen con
+codigo 7 (no llama-server/modelo), monitor automatico y 503 sin upstream.
+Ambos Compose y git diff --check correctos, con avisos LF/CRLF.
+La compilacion WSL siguiente es evidencia de la revision anterior; esta correccion
+no cambia commit, flags ni binario C++, y no repite inferencia ni pruebas fisicas.
+
+- Revision inicial: Windows/Python, 31 tests correctos (10,816 s). Incluye regresiones de fake-test,
   HTTP, plazo total con respuesta por goteo, cancelacion real por HTTP sobre
   upstream simulado, liberacion del slot y recuperacion; tests de proceso hijo
   con Popen simulado, modelo ausente/checksum incorrecto y rubrica/casos.
