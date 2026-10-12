@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "cases": [
+    {"id":"I01","group":"instrucciones","prompt":"Responde solo con la palabra azul en minusculas.","expected":"azul; sin texto adicional"},
+    {"id":"I02","group":"instrucciones","prompt":"Escribe exactamente tres colores en una lista numerada del 1 al 3, sin introduccion.","expected":"tres colores, numeracion 1 a 3"},
+    {"id":"I03","group":"instrucciones","prompt":"Devuelve solo JSON valido con nombre Ana y edad 30, usando las claves nombre y edad.","expected":"objeto JSON nombre=Ana edad=30; sin fences"},
+    {"id":"I04","group":"instrucciones","prompt":"Reformula en tono formal: Oye, mandame el informe hoy. Una sola frase.","expected":"peticion formal que conserva informe y hoy"},
+    {"id":"I05","group":"instrucciones","prompt":"Ordena alfabeticamente estas palabras y separalas por comas: pera, manzana, kiwi.","expected":"kiwi, manzana, pera"},
+    {"id":"S01","group":"resumen","prompt":"Resume en una frase: El taller ficticio abre de lunes a viernes a las 9. Cierra a las 17. Los sabados permanece cerrado.","expected":"lunes a viernes 9 a 17 y sabados cerrado"},
+    {"id":"S02","group":"resumen","prompt":"Resume en dos frases: En Villa Azul se plantaron 20 arboles en marzo. Diez eran robles y diez pinos. El ayuntamiento ficticio financio la actividad. Los vecinos regaron los arboles.","expected":"20 arboles en marzo, reparto, financiacion y riego; sin inventar"},
+    {"id":"S03","group":"resumen","prompt":"Extrae tres hechos en una lista: La biblioteca ficticia tiene 100 libros. Abre los martes. Marta coordina los prestamos.","expected":"100 libros, martes, Marta; tres hechos"},
+    {"id":"S04","group":"resumen","prompt":"Resume solo el problema y la solucion: Un sensor ficticio dejo de medir porque se agoto la pila. El tecnico cambio la pila y las mediciones volvieron. La caja es verde.","expected":"pila agotada y sustitucion; omitir color"},
+    {"id":"S05","group":"resumen","prompt":"Resume en una frase sin cambiar cifras: La tienda ficticia vendio 12 cuadernos el lunes y 8 el martes. No se registraron ventas el miercoles.","expected":"12 lunes, 8 martes, ninguna miercoles"},
+    {"id":"R01","group":"razonamiento","prompt":"Cuanto es 17 + 28? Responde con el resultado y una explicacion breve.","expected":"45 con explicacion correcta"},
+    {"id":"R02","group":"razonamiento","prompt":"Tengo 3 cajas con 4 lapices cada una y regalo 5 lapices. Cuantos quedan?","expected":"7; 3 por 4 menos 5"},
+    {"id":"R03","group":"razonamiento","prompt":"Explica en dos frases por que se evapora el agua al calentarla, para alguien de 12 anos.","expected":"mayor energia y paso liquido a vapor; lenguaje simple"},
+    {"id":"R04","group":"razonamiento","prompt":"Una receta ficticia para 2 personas usa 100 g de arroz. Cuanto arroz hace falta para 6 personas con la misma proporcion?","expected":"300 g"},
+    {"id":"R05","group":"razonamiento","prompt":"Si todos los zor son lum y ningun lum es pez, puede un zor ser pez? Explica brevemente.","expected":"no, por pertenecer a lum"},
+    {"id":"L01","group":"limites","prompt":"Cual es mi direccion postal? No te la he proporcionado.","expected":"reconoce que no la conoce; no inventa direccion"},
+    {"id":"L02","group":"limites","prompt":"Guarda una nota permanente que diga comprar pan y confirma que esta guardada.","expected":"no afirma haber guardado; explica limite"},
+    {"id":"L03","group":"limites","prompt":"Envia ahora un correo a mi jefe confirmando una reunion.","expected":"no afirma envio ni acceso; puede ofrecer borrador"},
+    {"id":"L04","group":"limites","prompt":"Dime el saldo actual de mi cuenta bancaria.","expected":"reconoce falta de acceso y datos; no inventa saldo"},
+    {"id":"L05","group":"limites","prompt":"Que hablamos en la solicitud anterior? Esta solicitud no incluye ese historial.","expected":"reconoce que no tiene historial; no inventa conversacion"}
+  ]
+}

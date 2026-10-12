@@ -19,6 +19,7 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [Evaluación y aceptación](docs/evaluation.md)
 - [Primera entrega ejecutable](docs/first-executable-delivery.md)
 - [Propuesta de conversacion local por CPU](docs/local-cpu-proposal.md)
+- [Entrega local CPU y validacion fisica pendiente](docs/local-cpu-delivery.md)
 
 ## Empezar
 
@@ -48,6 +49,11 @@ PYTHONPATH=src python -m unittest discover -s tests
 
 El proveedor actual no es IA real. Solo valida que interfaz, coordinador y
 adaptador estan conectados sin APIs externas ni dependencia de GPU.
+
+El Compose basico conserva `fake-test`. Esta rama anade el proveedor real
+`llama-cpp-local` mediante `docker-compose.local.yml`: ver la guia enlazada
+para descargar/verificar el GGUF y construir. Binario y modelo aun no estan
+validados en el i7; no se declaran compatibilidad ni rendimiento confirmados.
 
 Compose publica solo en `127.0.0.1:8080`; Python directo tambien usa loopback
 por defecto. Para acceder desde otro PC, ejecutar alli:

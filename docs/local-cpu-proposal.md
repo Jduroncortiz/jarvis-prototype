@@ -1,6 +1,7 @@
 # Propuesta: conversacion con modelo local por CPU
 
-Fecha: 12 de octubre de 2026. Estado: propuesta para revision, sin implementar.
+Fecha: 12 de octubre de 2026. Propuesta de referencia autorizada para implementar;
+seguimiento, ajustes y pruebas en [la entrega CPU](local-cpu-delivery.md).
 La evidencia funcional previa corresponde al proveedor ficticio y al SHA
 `f45c0a2af551dfd06a384955895b0c3cfdcb7957`; no valida esta propuesta.
 

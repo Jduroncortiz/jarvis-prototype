@@ -1,0 +1,50 @@
+services:
+  jarvis-web:
+    environment:
+      JARVIS_MODEL_PROVIDER: llama-cpp-local
+      JARVIS_MODE: local-cpu
+      JARVIS_MODEL_TIMEOUT: ${JARVIS_MODEL_TIMEOUT:-120}
+    networks:
+      - local-only
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    depends_on:
+      llama-runtime:
+        condition: service_started
+
+  llama-runtime:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: deploy/Runtime.Dockerfile
+    image: jarvis-prototype:local-cpu
+    environment:
+      LLAMA_THREADS: ${LLAMA_THREADS:-4}
+    networks:
+      - local-only
+    volumes:
+      - type: bind
+        source: ${JARVIS_MODELS_DIR:-/srv/data/jarvis/models}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs: [/tmp:size=64m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 4g
+    pids_limit: 128
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+
+networks:
+  local-only:
+    internal: true

@@ -7,6 +7,7 @@ from typing import Any
 from jarvis.config import Settings
 from jarvis.core.coordinator import Coordinator
 from jarvis.models.registry import build_provider
+from jarvis.models.errors import ModelError
 
 LOGGER = logging.getLogger("jarvis.http")
 MAX_BODY_BYTES = 64 * 1024
@@ -23,7 +24,7 @@ INDEX_HTML = """<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Jarvis - modo de prueba</title>
+    <title>Jarvis</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -113,7 +114,8 @@ INDEX_HTML = """<!doctype html>
     <main>
       <header>
         <h1>Jarvis</h1>
-        <p>Modo de prueba con proveedor ficticio determinista. No es IA real.</p>
+        <p id="provider-status">Consultando proveedor...</p>
+        <p>Cada mensaje es independiente; no se conserva historial.</p>
       </header>
       <form id="chat-form">
         <label for="message">Mensaje</label>
@@ -129,6 +131,12 @@ INDEX_HTML = """<!doctype html>
       const reply = document.querySelector("#reply");
       const meta = document.querySelector("#meta");
       const button = form.querySelector("button");
+
+      fetch("/health").then(response => response.json()).then(payload => {
+        document.querySelector("#provider-status").textContent = payload.provider;
+      }).catch(() => {
+        document.querySelector("#provider-status").textContent = "Servicio no disponible.";
+      });
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -148,6 +156,7 @@ INDEX_HTML = """<!doctype html>
           }
           reply.textContent = payload.reply;
           meta.textContent = `Proveedor: ${payload.provider} | Solicitud: ${payload.request_id}`;
+          if (payload.truncated) meta.textContent += " | Respuesta truncada por limite de tokens";
         } catch (error) {
           reply.textContent = `No se pudo obtener respuesta: ${error.message}`;
         } finally {
@@ -185,8 +194,14 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
                     "status": "ok",
                     "mode": self.server.coordinator.mode,
                     "provider": self.server.coordinator.provider_name,
+                    "provider_status": self.server.coordinator.provider_status,
                 }
             )
+            return
+        if self.path == "/ready":
+            ready = self.server.coordinator.ready()
+            self._send_json({"status": "ok" if ready else "unavailable"},
+                            HTTPStatus.OK if ready else HTTPStatus.SERVICE_UNAVAILABLE)
             return
         self._send_json({"error": "No encontrado."}, HTTPStatus.NOT_FOUND)
 
@@ -202,6 +217,9 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             self._send_json({"error": str(error)}, error.status)
             return
+        except ModelError as error:
+            self._send_json({"error": str(error), "code": error.code}, HTTPStatus(error.status))
+            return
         except ValueError as error:
             self._send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
             return
@@ -212,6 +230,10 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
                 "mode": result.mode,
                 "provider": result.provider,
                 "reply": result.reply,
+                "usage": {"prompt_tokens": result.prompt_tokens,
+                          "completion_tokens": result.completion_tokens},
+                "finish_reason": result.finish_reason,
+                "truncated": result.finish_reason == "length",
             }
         )
 
@@ -272,8 +294,8 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
 
 
 def make_server(settings: Settings) -> JarvisHttpServer:
-    provider = build_provider(settings.provider)
-    coordinator = Coordinator(provider=provider, mode=settings.mode)
+    provider = build_provider(settings.provider, settings.model_timeout)
+    coordinator = Coordinator(provider=provider, mode="local-cpu" if settings.provider == "llama-cpp-local" else "test")
     return JarvisHttpServer((settings.host, settings.port), coordinator)
 
 

@@ -1,0 +1,28 @@
+{
+  "llama_commit": "8bb3cf0d216a5ae48360179f2931daf284be4d01",
+  "base_image": "python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258",
+  "model_repository": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+  "model_revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+  "model_file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "model_bytes": 1117320736,
+  "context_tokens": 2048,
+  "output_tokens": 128,
+  "cpu_threads": 4,
+  "cmake": {
+    "GGML_NATIVE": "OFF", "GGML_CPU_ALL_VARIANTS": "OFF",
+    "GGML_SSE42": "ON", "GGML_AVX": "ON", "GGML_F16C": "OFF",
+    "GGML_AVX2": "OFF", "GGML_FMA": "OFF", "GGML_BMI2": "OFF",
+    "GGML_AVX_VNNI": "OFF", "GGML_AVX512": "OFF",
+    "GGML_AVX512_VBMI": "OFF", "GGML_AVX512_VNNI": "OFF",
+    "GGML_AVX512_BF16": "OFF", "GGML_AMX_TILE": "OFF",
+    "GGML_AMX_INT8": "OFF", "GGML_AMX_BF16": "OFF",
+    "GGML_CUDA": "OFF", "GGML_VULKAN": "OFF", "GGML_BLAS": "OFF",
+    "GGML_LLAMAFILE": "OFF", "GGML_RPC": "OFF",
+    "BUILD_SHARED_LIBS": "OFF", "LLAMA_BUILD_TESTS": "OFF",
+    "LLAMA_BUILD_EXAMPLES": "OFF", "LLAMA_BUILD_SERVER": "ON",
+    "LLAMA_BUILD_TOOLS": "ON", "LLAMA_OPENSSL": "OFF",
+    "LLAMA_SUBPROCESS": "OFF", "LLAMA_BUILD_APP": "OFF",
+    "LLAMA_BUILD_UI": "OFF", "LLAMA_USE_PREBUILT_UI": "OFF"
+  }
+}

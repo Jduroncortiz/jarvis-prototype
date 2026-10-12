@@ -1,0 +1,330 @@
+"""Unprivileged supervisor/proxy. It can only terminate its own llama child."""
+import hashlib
+from http.client import HTTPConnection, HTTPException
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import subprocess
+import threading
+import time
+
+
+def verify_model(model, lock):
+    with model.open("rb") as source:
+        if os.fstat(source.fileno()).st_size != lock["model_bytes"]:
+            raise ValueError("model_size")
+        digest = hashlib.file_digest(source, "sha256").hexdigest()
+    if digest != lock["model_sha256"] or model.stat().st_size != lock["model_bytes"]:
+        raise ValueError("model_checksum")
+
+
+class Child:
+    def __init__(self, command, model, model_lock, retry_limit=3, retry_delay=2, clock=time.monotonic):
+        self.command = command
+        self.model, self.model_lock = model, model_lock
+        self.process = None
+        self.lock = threading.Lock()
+        self.restarts = 0
+        self.generation = 0
+        self.state = "unavailable"
+        self.retry_limit, self.retry_delay = retry_limit, retry_delay
+        self.clock = clock
+        self.recovery_attempts = 0
+        self.retry_at = None
+        self.shutdown = threading.Event()
+        self.monitor = None
+
+    def _event(self, event, **fields):
+        print(json.dumps({"event": event, "generation": self.generation, **fields}), flush=True)
+
+    def _diagnostics(self, process, generation):
+        # Drain output, but emit only fixed categories, never raw runtime text.
+        categories = {
+            "memory_failure": (b"out of memory", b"bad_alloc", b"cannot allocate memory"),
+            "model_load_failure": (b"failed to load model", b"error loading model", b"failed to open"),
+            "argument_failure": (b"invalid argument", b"unrecognized argument", b"unknown argument"),
+        }
+        reported = set()
+        try:
+            while line := process.stdout.readline(4096):
+                for category, markers in categories.items():
+                    if category not in reported and any(marker in line.lower() for marker in markers):
+                        reported.add(category)
+                        print(json.dumps({"event": "runtime_diagnostic", "generation": generation,
+                                          "category": category}), flush=True)
+        except (OSError, ValueError):
+            pass
+        finally:
+            process.stdout.close()
+
+    def _launch(self, reason):
+        # The only Popen path, including all recovery and cancellation launches.
+        try:
+            verify_model(self.model, self.model_lock)
+        except (OSError, ValueError) as error:
+            self.state = "unavailable"
+            self.retry_at = None  # Invalid/missing model requires operator intervention.
+            self._event("model_verification_failed", reason=reason,
+                        failure="missing_or_unreadable" if isinstance(error, OSError) else str(error),
+                        errno=getattr(error, "errno", None))
+            return False
+        try:
+            self.process = subprocess.Popen(self.command, stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT)
+        except OSError as error:
+            self.state = "unavailable"
+            self._event("runtime_spawn_failed", reason=reason, errno=error.errno)
+            self._schedule_recovery()
+            return False
+        self.generation += 1
+        if self.generation > 1:
+            self.restarts += 1
+        self.state = "loading"
+        self.retry_at = None
+        self._event("runtime_started", reason=reason, pid=self.process.pid,
+                    commit=self.model_lock.get("llama_commit"), attempts=self.recovery_attempts)
+        threading.Thread(target=self._diagnostics, args=(self.process, self.generation), daemon=True).start()
+        return True
+
+    def _schedule_recovery(self):
+        if self.recovery_attempts >= self.retry_limit:
+            self.state = "exhausted"
+            self.retry_at = None
+            self._event("runtime_recovery_exhausted", attempts=self.recovery_attempts)
+        else:
+            self.retry_at = self.clock() + self.retry_delay
+            self._event("runtime_recovery_scheduled", delay_seconds=self.retry_delay,
+                        next_attempt=self.recovery_attempts + 1)
+
+    def _observe_exit(self):
+        if self.process is None:
+            return
+        code = self.process.poll()
+        if code is None:
+            return
+        self.process.wait()
+        self.process = None
+        self.state = "unavailable"
+        self._event("runtime_unexpected_exit", exit_code=code,
+                    signal=-code if code < 0 else None)
+        self._schedule_recovery()
+
+    def start(self):
+        with self.lock:
+            if not self.shutdown.is_set() and self.process is None:
+                return self._launch("startup")
+            return False
+
+    def restart(self, expected_generation):
+        with self.lock:
+            if self.shutdown.is_set() or expected_generation != self.generation:
+                return False
+            self._observe_exit()
+            if self.process is None:
+                return False  # A crash already owns its bounded recovery sequence.
+            if not self._stop("cancel"):
+                return False
+            return self._launch("cancel")
+
+    def tick(self):
+        with self.lock:
+            if self.shutdown.is_set():
+                return
+            self._observe_exit()
+            if self.retry_at is not None and self.clock() >= self.retry_at:
+                self.recovery_attempts += 1
+                self._launch("recovery")
+
+    def start_monitor(self):
+        def monitor():
+            while not self.shutdown.wait(.1):
+                self.tick()
+        self.monitor = threading.Thread(target=monitor, daemon=True)
+        self.monitor.start()
+
+    def snapshot(self):
+        with self.lock:
+            return {"generation": self.generation, "state": self.state,
+                    "restarts": self.restarts, "recovery_attempts": self.recovery_attempts,
+                    "running": self.state == "loading" and self.process is not None and self.process.poll() is None}
+
+    def connect(self, connection):
+        with self.lock:
+            self._observe_exit()
+            if self.process is None or self.state != "loading":
+                raise ConnectionError("runtime_unavailable")
+            connection.connect()
+            return self.generation
+
+    def _stop(self, reason):
+        if self.process is not None:
+            try:
+                self.process.terminate()
+                self.process.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                try:
+                    self.process.kill()
+                    self.process.wait(timeout=0.5)
+                except (OSError, subprocess.TimeoutExpired):
+                    self.state = "unavailable"
+                    self._event("runtime_stop_failed", reason=reason)
+                    return False  # Never launch a second child while the old one may live.
+            except ProcessLookupError:
+                self.process.wait()
+            self._event("runtime_intentional_exit", reason=reason, exit_code=self.process.returncode)
+            self.process = None
+        return True
+
+    def stop(self):
+        self.shutdown.set()
+        if self.monitor is not None:
+            self.monitor.join(timeout=2)
+        with self.lock:
+            self.retry_at = None
+            self._stop("shutdown")
+            self.state = "unavailable"
+
+
+class RuntimeServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, child, upstream_port=8082, watchdog=122):
+        super().__init__(address, Handler)
+        self.child = child
+        self.upstream_port = upstream_port
+        self.watchdog = watchdog
+        self.active_id = None
+        self.active_generation = None
+        self.state_lock = threading.Lock()
+        self.generation_lock = threading.Lock()
+
+    def cancel(self, request_id):
+        with self.state_lock:
+            if request_id != self.active_id or self.active_id is None:
+                return False
+            self.child.restart(self.active_generation)
+            self.active_id = None
+            return True
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send_json(self, payload, status=200):
+        body = json.dumps(payload).encode()
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except OSError:
+            pass
+
+    def do_GET(self):
+        if self.path != "/health":
+            self.send_json({"error": "not_found"}, 404)
+            return
+        snapshot = self.server.child.snapshot()
+        if not snapshot["running"]:
+            self.send_json({"status": "unavailable", **snapshot}, 503)
+            return
+        try:
+            connection = HTTPConnection("127.0.0.1", self.server.upstream_port, timeout=1)
+            connection.request("GET", "/health")
+            response = connection.getresponse()
+            ready = response.status == 200
+            response.read(4096)
+        except (OSError, HTTPException):
+            ready = False
+        finally:
+            connection.close()
+        self.send_json({"status": "ok" if ready else "unavailable",
+                        **snapshot}, 200 if ready else 503)
+
+    def do_POST(self):
+        if self.path not in ("/cancel", "/v1/chat/completions", "/v1/chat/completions/input_tokens"):
+            self.send_json({"error": "not_found"}, 404)
+            return
+        try:
+            length = self.headers.get("Content-Length", "")
+            if not length.isascii() or not length.isdigit() or len(length) > 8:
+                raise ValueError()
+            length = int(length)
+            if length > 128 * 1024:
+                self.send_json({"error": "body_too_large"}, 413)
+                return
+            self.connection.settimeout(5)
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise ValueError()
+            payload = json.loads(body)
+            if not isinstance(payload, dict):
+                raise ValueError()
+        except (ValueError, OSError):
+            self.send_json({"error": "invalid_body"}, 400)
+            return
+        if self.path == "/cancel":
+            self.send_json({"cancelled": self.server.cancel(payload.get("request_id"))})
+            return
+        # One upstream operation at a time; tokenization cannot race a restart.
+        if not self.server.generation_lock.acquire(blocking=False):
+            self.send_json({"error": "busy"}, 429)
+            return
+        request_id = self.headers.get("X-Request-ID") or "token-count"
+        timer = None
+        connection = HTTPConnection("127.0.0.1", self.server.upstream_port,
+                                    timeout=self.server.watchdog)
+        try:
+            with self.server.state_lock:
+                connection.timeout = 2
+                generation = self.server.child.connect(connection)
+                connection.sock.settimeout(self.server.watchdog)
+                self.server.active_id = request_id
+                self.server.active_generation = generation
+            timer = threading.Timer(self.server.watchdog, self.server.cancel, args=(request_id,))
+            timer.daemon = True
+            timer.start()
+            connection.request("POST", self.path, body, {"Content-Type": "application/json"})
+            response = connection.getresponse()
+            # Internal proxy deliberately buffers; TTFT is measured on the child itself.
+            raw = response.read(256 * 1024 + 1)
+            if len(raw) > 256 * 1024:
+                self.send_json({"error": "upstream_too_large"}, 502)
+                return
+            self.send_json(json.loads(raw), response.status)
+        except (OSError, ValueError, HTTPException):
+            self.send_json({"error": "runtime_unavailable"}, 503)
+        finally:
+            if timer:
+                timer.cancel()
+            connection.close()
+            with self.server.state_lock:
+                if self.server.active_id == request_id:
+                    self.server.active_id = None
+            self.server.generation_lock.release()
+
+
+def main():
+    lock = json.loads(Path("/app/config/local-cpu-lock.json").read_text())
+    model = Path("/models") / lock["model_file"]
+    command = ["/opt/llama/llama-server", "-m", str(model), "--host", "127.0.0.1",
+               "--port", "8082", "-t", os.getenv("LLAMA_THREADS", "4"),
+               "-c", "2048", "-np", "1", "-ngl", "0", "--no-ui",
+               "--no-context-shift", "--cache-ram", "0", "--no-agent",
+               "--no-ui-mcp-proxy", "--alias", "qwen2.5-1.5b-instruct-q4_k_m"]
+    child = Child(command, model, lock)
+    child.start()
+    child.start_monitor()
+    server = RuntimeServer(("0.0.0.0", 8081), child)
+    try:
+        server.serve_forever()
+    finally:
+        child.stop()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
