@@ -10,7 +10,8 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from jarvis.models.local import LocalProvider, MODEL_NAME, SYSTEM_MESSAGE
+from jarvis.models.local import LocalProvider, SYSTEM_MESSAGE
+from jarvis.models.profiles import DEFAULT_PROFILE
 
 
 def summarize(records):
@@ -30,17 +31,18 @@ def measure(provider, target, prompt):
         result = provider._json("POST", "/api/chat", {"message": prompt}, start + 130)
         if result.get("mode") != "local-cpu":
             raise ValueError("La evaluacion real exige proveedor local-cpu, no fake-test.")
+        if result.get("profile", {}).get("id") != provider.profile.id:
+            raise ValueError("El perfil activo no coincide con el solicitado para evaluar.")
         return {"api_chat_seconds": time.monotonic() - start, "reply": result["reply"],
                 "usage": result["usage"], "finish_reason": result["finish_reason"],
                 "truncated": result["truncated"]}
-    payload = {"model": MODEL_NAME, "messages": [
-        {"role": "system", "content": SYSTEM_MESSAGE}, {"role": "user", "content": prompt}],
-        "temperature": 0, "seed": 42, "max_tokens": 128, "stream": True,
-        "stream_options": {"include_usage": True}, "cache_prompt": False}
+    payload = provider.profile.payload(prompt, SYSTEM_MESSAGE, stream=True)
+    payload["stream_options"] = {"include_usage": True}
     first = None
     text = []
     usage = None
     reason = None
+    reasoning_seen = False
     with provider._connection(start + 120) as connection:
         connection.request("POST", "/v1/chat/completions", json.dumps(payload), {"Content-Type": "application/json"})
         response = connection.getresponse()
@@ -55,9 +57,14 @@ def measure(provider, target, prompt):
             if data == b"[DONE]":
                 break
             event = json.loads(data)
+            if "model" in event and event["model"] != provider.profile.alias:
+                raise ValueError("El stream corresponde a otro modelo.")
             if event.get("usage"):
                 usage = event["usage"]
             for choice in event.get("choices", []):
+                reasoning = choice.get("delta", {}).get("reasoning_content")
+                if reasoning and reasoning.strip():
+                    reasoning_seen = True
                 content = choice.get("delta", {}).get("content")
                 if content:
                     if first is None:
@@ -65,11 +72,16 @@ def measure(provider, target, prompt):
                     text.append(content)
                 if choice.get("finish_reason"):
                     reason = choice["finish_reason"]
-    if usage is None or reason is None or first is None:
-        raise ValueError("Stream incompleto: faltan contenido, uso real o finish_reason")
-    return {"runtime_ttft_seconds": first, "runtime_total_seconds": time.monotonic() - start,
+    result = {"runtime_ttft_seconds": first, "runtime_total_seconds": time.monotonic() - start,
             "reply": "".join(text), "usage": usage, "finish_reason": reason,
             "truncated": reason == "length"}
+    try:
+        provider.profile.validate_reply(result["reply"], "unexpected" if reasoning_seen else None)
+        if usage is None or reason not in ("stop", "length"):
+            raise ValueError("incomplete_stream")
+    except ValueError as error:
+        result["error"] = str(error)
+    return result
 
 
 def main():
@@ -78,6 +90,7 @@ def main():
     parser.add_argument("--suite", choices=("quality", "performance"), default="quality")
     parser.add_argument("--jarvis-sha", required=True)
     parser.add_argument("--threads", choices=(4, 8), type=int, default=4)
+    parser.add_argument("--profile", default=DEFAULT_PROFILE)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     cases_file = root / "evaluation/spanish-cases.json"
@@ -89,10 +102,16 @@ def main():
                   "Resume en espanol en unas 100 palabras este texto ficticio: " +
                   "El taller abre a las nueve y repara bicicletas. " * (6 if i < 10 else 27),
                   "expected": "resumen sintetico", "group": "performance"} for i in range(20)]
-    provider = LocalProvider(host="127.0.0.1", port=8082 if args.target == "runtime" else 8080)
+    provider = LocalProvider(host="127.0.0.1", port=8082 if args.target == "runtime" else 8080,
+                             profile_id=args.profile)
+    if args.target == "runtime":
+        verifier = LocalProvider(host="127.0.0.1", port=8081, profile_id=args.profile)
+        if not verifier.ready():
+            raise ValueError("El runtime no esta listo con el perfil seleccionado.")
     metadata = {"type": "metadata", "date": datetime.now(timezone.utc).isoformat(),
                 "target": args.target, "suite": args.suite, "jarvis_sha": args.jarvis_sha,
                 "lock": json.loads((root / "config/local-cpu-lock.json").read_text()),
+                "profile": provider.profile.summary(),
                 "threads": args.threads,
                 "cases_sha256": hashlib.sha256(cases_file.read_bytes()).hexdigest(),
                 "rubric_sha256": hashlib.sha256(rubric_file.read_bytes()).hexdigest()}
@@ -110,7 +129,7 @@ def main():
             result = measure(provider, args.target, case["prompt"])
         except Exception as error:
             result = {"error": str(error), "elapsed_seconds": time.monotonic() - start}
-        record = {"type": "sample", **case, **result}
+        record = {"type": "sample", "profile_id": provider.profile.id, **case, **result}
         records.append(record)
         print(json.dumps(record, ensure_ascii=True), flush=True)
     print(json.dumps({"type": "summary", **summarize(records)}), flush=True)

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from jarvis.models.base import ModelRequest
 from jarvis.models.local import LocalProvider
+from jarvis.models.profiles import load_profile
 from jarvis.models.errors import ModelError, ModelTimeout, ModelUnavailable, ModelContextExceeded, ModelBusy
 
 
@@ -15,7 +16,7 @@ class RuntimeMock(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        self.respond({"status": "ok"})
+        self.respond({"status": "ok", "profile": self.server.profile.summary()})
 
     def respond(self, data, status=200):
         body = json.dumps(data).encode()
@@ -57,7 +58,7 @@ class RuntimeMock(BaseHTTPRequestHandler):
             self.respond({"choices": [None]})
         else:
             self.server.last_payload = data
-            self.respond({"choices": [{"message": {"content": "Hola real"}, "finish_reason": "length"}],
+            self.respond({"model": data["model"], "choices": [{"message": {"content": "Hola real"}, "finish_reason": "length"}],
                           "usage": {"prompt_tokens": 25, "completion_tokens": 128}})
 
 
@@ -67,6 +68,7 @@ class LocalProviderTest(unittest.TestCase):
         self.server.daemon_threads = True
         self.server.behavior = "ok"
         self.server.tokens = 25
+        self.server.profile = load_profile()
         self.server.cancelled = threading.Event()
         self.server.started = threading.Event()
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)

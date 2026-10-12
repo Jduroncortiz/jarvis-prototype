@@ -6,3 +6,4 @@ __pycache__
 venv
 .validation
 evaluation/results
+.env.local

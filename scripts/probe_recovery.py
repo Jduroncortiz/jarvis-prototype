@@ -4,6 +4,7 @@ from http.client import HTTPConnection
 import json
 import threading
 import time
+import os
 from uuid import uuid4
 
 
@@ -34,15 +35,20 @@ def main():
     parser.add_argument("--mode", choices=("cancel", "timeout"), required=True)
     args = parser.parse_args()
     before = ready()["restarts"]
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from jarvis.models.profiles import DEFAULT_PROFILE, load_profile
+    from jarvis.models.local import SYSTEM_MESSAGE
+    profile_id = os.getenv("JARVIS_MODEL_PROFILE", DEFAULT_PROFILE)
+    profile = load_profile(profile_id)
     if args.mode == "cancel":
         request_id = str(uuid4())
         result = {}
         def generate():
             try:
-                result["upstream"] = call("127.0.0.1", 8081, "/v1/chat/completions", {
-                    "messages": [{"role": "user", "content": "Explica en espanol como funciona una bicicleta en 100 palabras."}],
-                    "max_tokens": 128, "temperature": 0, "stream": False,
-                }, request_id)
+                result["upstream"] = call("127.0.0.1", 8081, "/v1/chat/completions",
+                    profile.payload("Explica en espanol como funciona una bicicleta en 100 palabras.", SYSTEM_MESSAGE), request_id)
             except Exception as error:
                 result["upstream_error"] = str(error)
         thread = threading.Thread(target=generate, daemon=True)
@@ -73,8 +79,8 @@ def main():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
     from jarvis.models.base import ModelRequest
     from jarvis.models.local import LocalProvider
-    recovered = LocalProvider(host="127.0.0.1").generate(ModelRequest(str(uuid4()), "Responde solo hola."))
-    print(json.dumps({"mode": args.mode, "restarts_before": before, "restarts_after": after,
+    recovered = LocalProvider(host="127.0.0.1", profile_id=profile_id).generate(ModelRequest(str(uuid4()), "Responde solo hola."))
+    print(json.dumps({"mode": args.mode, "profile": profile.summary(), "restarts_before": before, "restarts_after": after,
                       "recovered_reply": recovered.text, **result}, ensure_ascii=True))
 
 

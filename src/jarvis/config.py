@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import os
+from jarvis.models.profiles import DEFAULT_PROFILE
 
 
 @dataclass(frozen=True)
@@ -10,6 +11,7 @@ class Settings:
     mode: str
     log_level: str
     model_timeout: float = 120
+    model_profile: str = DEFAULT_PROFILE
 
 
 def load_settings() -> Settings:
@@ -20,4 +22,5 @@ def load_settings() -> Settings:
         mode=os.getenv("JARVIS_MODE", "test"),
         log_level=os.getenv("JARVIS_LOG_LEVEL", "INFO"),
         model_timeout=float(os.getenv("JARVIS_MODEL_TIMEOUT", "120")),
+        model_profile=os.getenv("JARVIS_MODEL_PROFILE", DEFAULT_PROFILE),
     )

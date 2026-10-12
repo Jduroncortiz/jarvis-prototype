@@ -8,15 +8,11 @@ from pathlib import Path
 import subprocess
 import threading
 import time
+from jarvis.models.profiles import DEFAULT_PROFILE, load_profile, verify_artifact
 
 
 def verify_model(model, lock):
-    with model.open("rb") as source:
-        if os.fstat(source.fileno()).st_size != lock["model_bytes"]:
-            raise ValueError("model_size")
-        digest = hashlib.file_digest(source, "sha256").hexdigest()
-    if digest != lock["model_sha256"] or model.stat().st_size != lock["model_bytes"]:
-        raise ValueError("model_checksum")
+    verify_artifact(model, lock["model_bytes"], lock["model_sha256"])
 
 
 class Child:
@@ -36,7 +32,8 @@ class Child:
         self.monitor = None
 
     def _event(self, event, **fields):
-        print(json.dumps({"event": event, "generation": self.generation, **fields}), flush=True)
+        print(json.dumps({"event": event, "generation": self.generation,
+                          "profile_id": self.model_lock.get("profile_id"), **fields}), flush=True)
 
     def _diagnostics(self, process, generation):
         # Drain output, but emit only fixed categories, never raw runtime text.
@@ -52,6 +49,7 @@ class Child:
                     if category not in reported and any(marker in line.lower() for marker in markers):
                         reported.add(category)
                         print(json.dumps({"event": "runtime_diagnostic", "generation": generation,
+                                          "profile_id": self.model_lock.get("profile_id"),
                                           "category": category}), flush=True)
         except (OSError, ValueError):
             pass
@@ -189,9 +187,10 @@ class Child:
 class RuntimeServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, child, upstream_port=8082, watchdog=122):
+    def __init__(self, address, child, upstream_port=8082, watchdog=122, profile=None):
         super().__init__(address, Handler)
         self.child = child
+        self.profile = profile
         self.upstream_port = upstream_port
         self.watchdog = watchdog
         self.active_id = None
@@ -237,11 +236,22 @@ class Handler(BaseHTTPRequestHandler):
             response = connection.getresponse()
             ready = response.status == 200
             response.read(4096)
-        except (OSError, HTTPException):
+            if ready and self.server.profile is not None:
+                connection.request("GET", "/props")
+                props_response = connection.getresponse()
+                props = json.loads(props_response.read(65537))
+                profile = self.server.profile
+                template = props.get("chat_template")
+                ready = (props_response.status == 200 and isinstance(template, str) and
+                         hashlib.sha256(template.encode()).hexdigest() == profile.template_sha256 and
+                         props.get("default_generation_settings", {}).get("n_ctx") == profile.context_tokens and
+                         (props.get("model_alias") == profile.alias or profile.alias in props.get("model_aliases", [])))
+        except (OSError, HTTPException, ValueError, AttributeError, TypeError):
             ready = False
         finally:
             connection.close()
         self.send_json({"status": "ok" if ready else "unavailable",
+                        "profile": self.server.profile.summary() if self.server.profile else None,
                         **snapshot}, 200 if ready else 503)
 
     def do_POST(self):
@@ -269,6 +279,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/cancel":
             self.send_json({"cancelled": self.server.cancel(payload.get("request_id"))})
             return
+        if self.server.profile is not None:
+            profile = self.server.profile
+            expected = profile.payload("", "")
+            if (payload.get("model") != profile.alias or
+                type(payload.get("max_tokens")) is not int or not 1 <= payload["max_tokens"] <= profile.output_tokens or
+                payload.get("chat_template_kwargs") != expected.get("chat_template_kwargs") or
+                payload.get("reasoning_effort") != expected.get("reasoning_effort")):
+                self.send_json({"error": "profile_mismatch"}, 400)
+                return
         # One upstream operation at a time; tokenization cannot race a restart.
         if not self.server.generation_lock.acquire(blocking=False):
             self.send_json({"error": "busy"}, 429)
@@ -309,16 +328,15 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     lock = json.loads(Path("/app/config/local-cpu-lock.json").read_text())
-    model = Path("/models") / lock["model_file"]
-    command = ["/opt/llama/llama-server", "-m", str(model), "--host", "127.0.0.1",
-               "--port", "8082", "-t", os.getenv("LLAMA_THREADS", "4"),
-               "-c", "2048", "-np", "1", "-ngl", "0", "--no-ui",
-               "--no-context-shift", "--cache-ram", "0", "--no-agent",
-               "--no-ui-mcp-proxy", "--alias", "qwen2.5-1.5b-instruct-q4_k_m"]
-    child = Child(command, model, lock)
+    profile = load_profile(os.getenv("JARVIS_MODEL_PROFILE", DEFAULT_PROFILE))
+    if int(os.getenv("JARVIS_RUNTIME_MEMORY_MIB", str(profile.deployment_memory_mib))) != profile.deployment_memory_mib:
+        raise ValueError("Presupuesto de memoria incoherente con el perfil; usar scripts/profile_env.py.")
+    model = Path("/models") / profile.model_file
+    command = profile.runtime_command(model, int(os.getenv("LLAMA_THREADS", str(lock["cpu_threads"]))))
+    child = Child(command, model, {**profile.artifact(), "llama_commit": lock["llama_commit"]})
     child.start()
     child.start_monitor()
-    server = RuntimeServer(("0.0.0.0", 8081), child)
+    server = RuntimeServer(("0.0.0.0", 8081), child, profile=profile)
     try:
         server.serve_forever()
     finally:
