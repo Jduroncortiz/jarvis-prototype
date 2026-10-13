@@ -1,12 +1,28 @@
 # C: interfaz compartida
 
 Rama codex/coherent-interface. Base B / PR #32,
-f23871af491a589505f6f768faaa3efa892d546d, depende de A / #31,
-852f49cb031ad9373d42d69db9352f45e6cfe7cf y del #30 original
+b6f34d43204496c8aa90f025cef0776bb285c640, depende de A / #31,
+bfd30c8a44ab0c53c7eb787bb9330d6b4da802c7 y del #30 original
 573551a3bf87b907fcf8ed11f9ffb33824316a7f. Tres PR separados, en borrador.
 No merge ni cierres de issues/hitos/M0.
 
 ## Implementacion
+
+Hereda disponibilidad caducable de #31/#32: ultimo perfil confirmado es
+historico; readiness/status y edades/TTL5s reflejan salud vigente. Fallo vivo
+retira ready, caducidad publica unknown, busy aplaza sondas sin reiniciar.
+Se conservaron estilos, reconciliacion, foco y controles de C al resolver el
+rebase. Una operacion antigua stage:ready no muestra "Modelo preparado" si
+la disponibilidad actual ha fallado/caducado. Regresiones HTTP y de interfaz
+incluyen esa distincion; datos de sonda/identidad tambien en diagnosticos.
+
+Validacion de esta correccion: Windows/Python3.13,150 tests OK (62,408s);
+Ubuntu24.04 WSL/Python3.12.3,150 descubiertos,144 ejecutados OK y6 Compose
+omitidos (52,405s), ejecutados con cliente Windows. Compose base/completo y
+diff --check OK. readiness.cjs y model_activation.cjs pasan escritorio1280x900
+y movil390x844; capturas readiness inspeccionadas. interface.cjs tambien se
+repite tras el rebase. No daemon Docker: build/up/healthcheck reales e i7
+pendientes; ni WSL ni fixtures simulan la compatibilidad del binario real.
 
 Login, chat, modelo global, mi cuenta y administracion usan ui.css/ui.js
 locales y una cabecera compartida. Sin CDN, fuentes externas, paquetes visuales
@@ -55,12 +71,15 @@ Edge instalado, Node>=20 y dependencia Playwright1.62.1 SOLO QA:
 npm ci --prefix tests/browser --ignore-scripts
 # Terminal1, estado TEMPORAL, no sobre el i7 ni con credenciales reales:
 PYTHONPATH=src python tests/browser/serve_chat_navigation.py
-# Terminal2, ejecutar en este orden, no simultaneamente:
+# Terminal2: ejecutar SOLO UN runner por arranque del fixture.
+# Detener/reiniciar Terminal1 ANTES de cada siguiente runner (estado nuevo).
+# Los limites de login permanecen activos; no reutilizar cuentas entre runs.
 node tests/browser/interface.cjs
 node tests/browser/chat_navigation.cjs
 node tests/browser/model_activation.cjs
+node tests/browser/readiness.cjs
 node tests/browser/local_tools.cjs
-# Reiniciar fixture antes de repetir; Ctrl+C al terminar.
+# Ctrl+C al terminar. Repetir tambien exige fixture nuevo.
 ```
 
 interface cubre las cinco paginas, foco/overflow/assets locales, identidad/roles,
@@ -76,7 +95,7 @@ Resultados y SHA finales en el PR; inspeccion visual local, no ensayo de lector
 de pantalla ni prueba en un telefono fisico. Gestos tactiles/teclado requieren
 comprobacion fisica adicional; QA automatico usa rueda real en ambos viewports.
 
-Validacion final del agente: Windows/Python3.13,142 tests OK (58,729s).
+Validacion inicial anterior a correccion caducable: Windows/Python3.13,142 tests OK (58,729s).
 Ubuntu24.04 WSL/Python3.12.3:142 tests,136 ejecutados OK,6 Compose omitidos
 por no tener cliente alli (51,207s); esas seis se ejecutan en Windows.
 Compose base/completo app/tools/home/HTTPS y diff --check OK. Edge/Playwright
