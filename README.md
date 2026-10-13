@@ -2,8 +2,10 @@
 
 Plataforma modular de asistente personal para ejecutar en equipo propio mediante Docker Compose. Jarvis recibirá peticiones, recuperará contexto y ejecutará tareas con herramientas autorizadas. Voz, agentes especializados y conexiones externas se incorporarán por fases.
 
-**Estado:** primera entrega ejecutable acotada de T04-T07 en modo de prueba con
-proveedor ficticio. El usuario ha validado build, arranque, salud, chat e interfaz
+**Estado de esta rama:** autenticacion multiusuario, preferencias e historial
+privados, administracion y HTTPS local optativo; pendiente de validacion fisica.
+Incluye las entregas A-C de #28 y conserva el proveedor ficticio.
+Evidencia historica: el usuario ha validado build, arranque, salud, chat e interfaz
 en el i7 con SHA `f45c0a2af551dfd06a384955895b0c3cfdcb7957`.
 M0 sigue abierto por datos y permisos pendientes; no hay benchmark de inferencia.
 
@@ -26,6 +28,7 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [A: Configuracion persistente y activacion](docs/stage-a.md)
 - [B: Conversaciones, contexto y streaming](docs/stage-b.md)
 - [C: Consulta web y validacion integrada](docs/stage-c.md)
+- [Multiusuario: actualizacion, HTTPS y restauracion en el i7](docs/multiuser-auth.md)
 
 ## Empezar
 
@@ -33,27 +36,32 @@ Resolver T01–T03 de M0: casos de uso, inventario y autonomía/privacidad/presu
 
 ## Primera entrega ejecutable
 
-Esta rama contiene una entrega acotada de T04-T07: interfaz web de texto,
+La base contiene una entrega acotada de T04-T07: interfaz web de texto,
 coordinador, adaptador de modelos, proveedor ficticio determinista en modo de
 prueba, endpoint `/health`, registros JSON y Docker Compose.
 
-Arranque rapido:
+Arranque rapido de un despliegue NUEVO de prueba (no sobre los overlays del i7):
 
 ```bash
-docker compose up -d --build
+export JARVIS_PUBLIC_ORIGIN=http://127.0.0.1:8080
+docker compose build jarvis-web jarvis-ingress
+docker compose run --rm --no-deps jarvis-web python -m jarvis.bootstrap
+docker compose up -d
 curl http://localhost:8080/health
-curl -s -X POST http://localhost:8080/api/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"message":"Hola Jarvis"}'
+# Abrir http://127.0.0.1:8080/login con la cuenta creada interactivamente.
+# /api/chat tambien exige sesion, CSRF y Origin; no acepta la antigua clave.
 ```
 
 Pruebas automatizadas:
 
 ```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --only-binary=:all: --require-hashes -r requirements.auth.txt
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 
-El proveedor actual no es IA real. Solo valida que interfaz, coordinador y
+El proveedor del Compose basico no es IA real. Solo valida que interfaz, coordinador y
 adaptador estan conectados sin APIs externas ni dependencia de GPU.
 
 El Compose basico conserva `fake-test`. Esta rama anade el proveedor real
@@ -79,7 +87,11 @@ Mantener el tunel abierto y visitar `http://127.0.0.1:8080/` en ese PC.
 Para la LAN de este proyecto, la [guia jarvis.home](docs/lan-home.md) prepara
 publicacion optativa del relay en `10.42.0.127:80`, conservando loopback para
 diagnostico, DNS exacto en la RPi3 y reserva DHCP. No cambia el valor por defecto.
-Aplicacion remota y persistencia de este nuevo acceso pendientes de validacion.
+El usuario confirma acceso jarvis.home en la base. La transicion multiusuario y
+HTTPS, Docker de esta rama y reinicio de esta entrega siguen pendientes.
+Actualizar segun la guia multiusuario: respaldar ANTES de migrar, asignar
+explicitamente historial al primer administrador y conservar overlays externos.
+HTTP LAN transmite contrasenas y sesiones sin cifrar; no exponer a internet.
 
 ## Restricciones confirmadas — 7 de octubre de 2026
 
@@ -89,4 +101,4 @@ requiere overlays app/tools y configuracion del operador. Los Compose basicos
 y fake-test siguen disponibles. El usuario confirma jarvis.home en la base;
 persistencia/modelos/rendimiento de esta etapa no estan validados en el i7.
 
-Inventario corregido por el usuario el 12 de octubre de 2026: Ubuntu Server 24.04.5 LTS, SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 montado en /srv/data. Montaje persistente configurado; comprobacion tras reinicio pendiente. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.
+Inventario corregido por el usuario: Ubuntu Server 24.04.5 LTS, SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 en /srv/data. El usuario confirma montaje ext4 rw, 453 GiB libres y arranque healthy de la primera entrega tras reiniciar. WOL no validado. IA exclusivamente local y presupuesto de 0 EUR adicionales: sin APIs de pago, suscripciones, compras ni inferencia externa. Electricidad y conexion existentes no cuantificadas. Descargar dependencias/modelos requiere conexion de instalacion; no envia conversaciones a un proveedor. La aceptacion fisica de esta rama y rendimiento por perfil siguen pendientes. Sin fallback a nube.

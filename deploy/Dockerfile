@@ -11,6 +11,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+COPY requirements.auth.txt /app/requirements.auth.txt
+RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.auth.txt
+RUN mkdir /state && chown 10001:10001 /state && chmod 700 /state
+
 COPY src/ /app/src/
 COPY config/ /app/config/
 

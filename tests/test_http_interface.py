@@ -4,6 +4,7 @@ from http import HTTPStatus
 from http.client import HTTPResponse
 import socket
 import threading
+import tempfile
 import unittest
 from urllib import request
 from urllib.error import HTTPError
@@ -12,30 +13,40 @@ from unittest.mock import Mock, patch
 from jarvis.config import Settings
 from jarvis.interfaces.http import JarvisRequestHandler, MAX_BODY_BYTES, make_server
 from jarvis.models.errors import ModelUnavailable, ModelTimeout, ModelBusy, ModelError, ModelContextExceeded
+from auth_helpers import bootstrap, headers
+from jarvis.interfaces.http import RequestBodyError
 
 
 class HttpInterfaceTest(unittest.TestCase):
     def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        bootstrap(self.directory.name)
         settings = Settings(
             host="127.0.0.1",
             port=0,
             provider="fake-test",
             mode="test",
             log_level="CRITICAL",
+            state_dir=self.directory.name,
         )
         self.server = make_server(settings)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         host, port = self.server.server_address
         self.base_url = f"http://{host}:{port}"
+        self.server.public_origin = self.base_url
+        self.headers = headers(self.server)
+        self.opener = request.build_opener()
+        self.opener.addheaders = list(self.headers.items())
 
     def tearDown(self) -> None:
         self.server.shutdown()
         self.thread.join(timeout=2)
         self.server.server_close()
+        self.directory.cleanup()
 
     def test_health_endpoint(self) -> None:
-        with request.urlopen(f"{self.base_url}/health", timeout=2) as response:
+        with self.opener.open(f"{self.base_url}/health", timeout=2) as response:
             payload = json.loads(response.read().decode("utf-8"))
 
         self.assertEqual(response.status, 200)
@@ -47,9 +58,9 @@ class HttpInterfaceTest(unittest.TestCase):
         for error in (ModelUnavailable("no disponible"), ModelTimeout("timeout"),
                       ModelBusy("ocupado"), ModelError("malformado"), ModelContextExceeded("contexto")):
             with self.subTest(error=error), patch.object(self.server.coordinator, "handle_message", side_effect=error):
-                req = request.Request(f"{self.base_url}/api/chat", data=b'{"message":"Hola"}')
+                req = request.Request(f"{self.base_url}/api/chat", data=b'{"message":"Hola"}', headers={"Content-Type": "application/json"})
                 with self.assertRaises(HTTPError) as caught:
-                    request.urlopen(req, timeout=2)
+                    self.opener.open(req, timeout=2)
                 self.assertEqual(caught.exception.code, error.status)
                 self.assertEqual(json.loads(caught.exception.read())["code"], error.code)
                 caught.exception.close()
@@ -57,10 +68,10 @@ class HttpInterfaceTest(unittest.TestCase):
     def test_readiness_distinct_from_liveness(self):
         with patch.object(self.server.coordinator, "ready", return_value=False):
             with self.assertRaises(HTTPError) as caught:
-                request.urlopen(f"{self.base_url}/ready", timeout=2)
+                self.opener.open(f"{self.base_url}/ready", timeout=2)
             self.assertEqual(caught.exception.code, 503)
             caught.exception.close()
-            with request.urlopen(f"{self.base_url}/health", timeout=2) as response:
+            with self.opener.open(f"{self.base_url}/health", timeout=2) as response:
                 self.assertEqual(response.status, 200)
 
     def test_chat_endpoint(self) -> None:
@@ -71,7 +82,7 @@ class HttpInterfaceTest(unittest.TestCase):
             method="POST",
         )
 
-        with request.urlopen(req, timeout=2) as response:
+        with self.opener.open(req, timeout=2) as response:
             payload = json.loads(response.read().decode("utf-8"))
 
         self.assertEqual(response.status, 200)
@@ -89,7 +100,7 @@ class HttpInterfaceTest(unittest.TestCase):
         )
 
         with self.assertRaises(HTTPError) as error:
-            request.urlopen(req, timeout=2)
+            self.opener.open(req, timeout=2)
 
         self.assertEqual(error.exception.code, 400)
 
@@ -102,7 +113,7 @@ class HttpInterfaceTest(unittest.TestCase):
                 req = request.Request(f"{self.base_url}/api/chat", data=body,
                                       headers={"Content-Type": "application/json"})
                 with self.assertRaises(HTTPError) as caught:
-                    request.urlopen(req, timeout=2)
+                    self.opener.open(req, timeout=2)
                 self.assertEqual(caught.exception.code, 400)
                 self.assertIsInstance(json.loads(caught.exception.read())["error"], str)
                 caught.exception.close()
@@ -110,7 +121,8 @@ class HttpInterfaceTest(unittest.TestCase):
     def raw_post(self, length: str, body: bytes, *, finish: bool = True) -> tuple[int, dict]:
         with socket.create_connection(self.server.server_address, timeout=2) as connection:
             connection.sendall(
-                f"POST /api/chat HTTP/1.0\r\nContent-Length: {length}\r\n\r\n".encode() + body
+                (f"POST /api/chat HTTP/1.0\r\nContent-Length: {length}\r\n" +
+                 "".join(f"{key}: {value}\r\n" for key, value in self.headers.items()) + "\r\n").encode() + body
             )
             if finish:
                 connection.shutdown(socket.SHUT_WR)
@@ -161,11 +173,12 @@ class BodyLengthGuardTest(unittest.TestCase):
                 handler.connection = Mock()
                 handler.server = Mock()
                 handler._send_json = Mock()
-                handler.do_POST()
+                with self.assertRaises(RequestBodyError) as caught:
+                    handler._read_json()
                 handler.rfile.read.assert_not_called()
                 handler.connection.settimeout.assert_not_called()
                 handler.server.coordinator.handle_message.assert_not_called()
-                self.assertEqual(handler._send_json.call_args.args[1], HTTPStatus(status))
+                self.assertEqual(caught.exception.status, HTTPStatus(status))
 
 
 if __name__ == "__main__":

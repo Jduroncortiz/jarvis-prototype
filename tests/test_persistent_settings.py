@@ -13,6 +13,7 @@ from jarvis.interfaces.http import make_server
 from jarvis.models.control import ModelControl, saved_profile
 from jarvis.models.profiles import load_profile
 from jarvis.state import StateStore
+from auth_helpers import bootstrap, headers as auth_headers
 
 
 class SettingsTest(unittest.TestCase):
@@ -29,6 +30,7 @@ class SettingsTest(unittest.TestCase):
 
     def test_api_authorization_origin_and_persistence(self):
         with tempfile.TemporaryDirectory() as directory:
+            bootstrap(directory)
             token = Path(directory) / "token"
             token.write_text("a" * 48)
             server = make_server(Settings("127.0.0.1", 0, "fake-test", "test", "ERROR",
@@ -36,12 +38,14 @@ class SettingsTest(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                for key, origin, expected in (("", "http://jarvis.home", 403),
-                                              ("a" * 48, "http://evil.test", 403),
-                                              ("a" * 48, None, 403),
-                                              ("a" * 48, "http://jarvis.home", 200)):
+                authorized = auth_headers(server)
+                for cookie, origin, expected in (("", "http://jarvis.home", 401),
+                                              (authorized["Cookie"], "http://evil.test", 403),
+                                              (authorized["Cookie"], None, 403),
+                                              (authorized["Cookie"], "http://jarvis.home", 200)):
                     connection = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
-                    headers = {"Content-Type": "application/json", "X-Jarvis-Key": key}
+                    headers = {**authorized, "Cookie": cookie}
+                    headers.pop("Origin")
                     if origin:
                         headers["Origin"] = origin
                     body = '{"manual_tokens":700}'

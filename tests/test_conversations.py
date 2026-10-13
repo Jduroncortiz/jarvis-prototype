@@ -13,6 +13,7 @@ from jarvis.models.base import ModelDelta, ProviderCapabilities
 from jarvis.models.errors import ModelBusy, ModelTimeout
 from jarvis.models.fake import FakeDeterministicProvider
 from jarvis.state import StateStore
+from auth_helpers import bootstrap, headers as auth_headers
 
 
 class RecordingProvider(FakeDeterministicProvider):
@@ -154,6 +155,7 @@ class ConversationsTest(unittest.TestCase):
         self.assertEqual(self.repository.reset_options(identifier)["options"], {})
 
     def test_sse_reaches_http_and_unauthorized_cannot_read(self):
+        bootstrap(self.directory.name)
         token = Path(self.directory.name) / "token"
         token.write_text("a" * 48)
         server = make_server(Settings("127.0.0.1", 0, "fake-test", "test", "ERROR",
@@ -161,16 +163,18 @@ class ConversationsTest(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            identifier = server.sessions.repository.create()["id"]
+            headers = auth_headers(server)
+            owner = server.auth.users()[0]["id"]
+            identifier = server.sessions.owned(owner).create()["id"]
             conn = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
-            conn.request("GET", "/api/conversations/" + identifier)
+            conn.request("GET", "/api/conversations/" + identifier, headers={"Host": "jarvis.home"})
             r = conn.getresponse()
-            self.assertEqual(r.status, 403)
+            self.assertEqual(r.status, 401)
             r.read()
             conn.close()
             conn = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
             conn.request("POST", f"/api/conversations/{identifier}/stream", json.dumps({"message": "Hola"}),
-                         {"X-Jarvis-Key": "a" * 48, "Origin": "http://jarvis.home"})
+                         headers)
             r = conn.getresponse()
             self.assertEqual(r.status, 200)
             self.assertTrue(r.getheader("Content-Type").startswith("text/event-stream"))

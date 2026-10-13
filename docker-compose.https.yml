@@ -1,0 +1,17 @@
+# Opt-in, append after the current LAN overlays. Do not replace their files.
+services:
+  jarvis-web:
+    environment:
+      JARVIS_PUBLIC_ORIGIN: https://jarvis.home
+  jarvis-ingress:
+    environment:
+      JARVIS_TLS_CERT: /run/secrets/jarvis-tls-cert
+      JARVIS_TLS_KEY: /run/secrets/jarvis-tls-key
+    ports:
+      - "10.42.0.127:443:8443"
+    secrets: [jarvis-tls-cert, jarvis-tls-key]
+secrets:
+  jarvis-tls-cert:
+    file: ${JARVIS_TLS_DIR:-/srv/data/jarvis/tls}/jarvis.crt
+  jarvis-tls-key:
+    file: ${JARVIS_TLS_DIR:-/srv/data/jarvis/tls}/jarvis.key

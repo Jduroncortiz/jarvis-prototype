@@ -1,0 +1,223 @@
+"""Browser authentication and ownership boundary; internal secrets are not accepted."""
+from dataclasses import asdict
+from http.cookies import SimpleCookie, CookieError
+import hmac
+import json
+import os
+from urllib.parse import urlsplit
+
+from jarvis.auth import AuthError, SESSION_SECONDS
+from jarvis.conversations import ConversationNotFound
+from jarvis.interfaces.http import JarvisRequestHandler, RequestBodyError
+from jarvis.interfaces.account_page import LOGIN_HTML, ACCOUNT_HTML, ADMIN_HTML, SESSION_JS
+from jarvis.interfaces.chat_page import CHAT_HTML
+from jarvis.interfaces.settings_page import SETTINGS_HTML
+from jarvis.models.errors import ModelError, ModelBusy
+
+
+class AccountRequestHandler(JarvisRequestHandler):
+    def end_headers(self):
+        if getattr(self, "pending_cookie", None):
+            self.send_header("Set-Cookie", self.pending_cookie)
+        self.send_header("Referrer-Policy", "no-referrer")
+        super().end_headers()
+
+    def _origin(self, mutation=False):
+        if self.headers.get_all("Host", []) != [urlsplit(self.server.public_origin).netloc]:
+            raise AuthError("Host no permitido.", 403)
+        origins = self.headers.get_all("Origin", [])
+        if (mutation and origins != [self.server.public_origin]) or (origins and origins != [self.server.public_origin]):
+            raise AuthError("Origen no permitido.", 403)
+        if mutation and self.headers.get_content_type() != "application/json":
+            raise AuthError("Content-Type application/json requerido.", 403)
+
+    def _token(self):
+        values = self.headers.get_all("Cookie", [])
+        if len(values) != 1 or values[0].count("jarvis_session=") != 1:
+            raise AuthError()
+        try:
+            cookie = SimpleCookie(values[0])
+            return cookie["jarvis_session"].value
+        except (CookieError, KeyError):
+            raise AuthError() from None
+
+    def _session(self, mutation=False, admin=False):
+        self._origin(mutation)
+        if not self.server.auth.ready:
+            raise AuthError("Crear el primer administrador mediante el comando local.", 503)
+        self.token = self._token()
+        actor = self.server.auth.session(self.token)
+        if mutation:
+            supplied = self.headers.get_all("X-CSRF-Token", [])
+            if len(supplied) != 1 or not supplied[0].isascii() or not hmac.compare_digest(supplied[0], actor["csrf"]):
+                raise AuthError("CSRF no valido.", 403)
+        if admin and actor["role"] != "admin":
+            raise AuthError("Permiso de administrador requerido.", 403)
+        return actor
+
+    def _guard(self, token):
+        try:
+            self.server.auth.session(token, touch=False)
+        except AuthError:
+            raise InterruptedError("Sesion caducada o revocada.") from None
+
+    def _cookie(self, token="", age=0):
+        secure = "; Secure" if self.server.public_origin.startswith("https://") else ""
+        self.pending_cookie = f"jarvis_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}"
+
+    def _failure(self, error):
+        self.close_connection = True
+        if isinstance(error, AuthError):
+            status = error.status
+        elif isinstance(error, ConversationNotFound):
+            status = 404
+        elif isinstance(error, (RequestBodyError, ModelError)):
+            status = error.status
+        else:
+            status = 400
+        self._send_json({"error": str(error), "code": getattr(error, "code", "request_error")}, status)
+
+    def do_GET(self):
+        pages = {"/": CHAT_HTML, "/index.html": CHAT_HTML, "/login": LOGIN_HTML,
+                 "/settings": SETTINGS_HTML, "/account": ACCOUNT_HTML, "/admin": ADMIN_HTML}
+        if self.path in pages:
+            # Under the HTTPS configuration, redirect before rendering any password
+            # fields on an HTTP page. TLS termination stays in the fixed relay.
+            page = pages[self.path].replace("__PUBLIC_ORIGIN__", json.dumps(self.server.public_origin))
+            self._send_text(page, "text/html; charset=utf-8")
+            return
+        if self.path == "/session.js":
+            self._send_text(SESSION_JS, "text/javascript; charset=utf-8")
+            return
+        if self.path in ("/health", "/ready"):
+            super().do_GET()
+            return
+        try:
+            actor = self._session(admin=self.path == "/api/admin/users")
+            owner, auth = actor["id"], self.server.auth
+            if self.path == "/api/session":
+                self._send_json({**actor, "secure_transport": self.server.public_origin.startswith("https://")})
+            elif self.path == "/api/preferences":
+                self._send_json({"preferences": auth.preferences(owner), "effective_options": auth.effective(owner), "limits": auth.limits()})
+            elif self.path == "/api/admin/users":
+                self._send_json({"users": auth.users()})
+            elif self.path == "/api/settings":
+                provider = self.server.coordinator.provider
+                status = provider.control_status() if hasattr(provider, "control_status") else {
+                    "provider": provider.name, "status": "fake-test", "profiles": [], "operation": None}
+                if hasattr(provider, "ready"):
+                    provider.ready()
+                # Users can inspect the single global model, never its control secret.
+                self._send_json({**status, "options": self.server.store.options(), "limits": auth.limits(),
+                                 "capabilities": asdict(provider.capabilities), "role": actor["role"],
+                                 "browsing": {"enabled_in_deployment": self.server.sessions.tools is not None,
+                                              "backend": os.getenv("JARVIS_SEARCH_BACKEND", "wikipedia")}})
+            elif self.path == "/api/conversations":
+                self._send_json({"conversations": self.server.sessions.owned(owner).list()})
+            elif self.path.startswith("/api/conversations/") and len(self.path.strip("/").split("/")) == 3:
+                conversation = self.server.sessions.owned(owner).get(self.path.split("/")[-1])
+                self._send_json({**conversation, "effective_options": auth.effective(owner, conversation["options"])})
+            else:
+                self._send_json({"error": "No encontrado."}, 404)
+        except (AuthError, ValueError, ModelError) as error:
+            self._failure(error)
+
+    def do_POST(self):
+        try:
+            auth = self.server.auth
+            if self.path == "/api/login":
+                self._origin(mutation=True)
+                if not auth.ready:
+                    raise AuthError("Crear el primer administrador mediante el comando local.", 503)
+                body = self._read_json()
+                token, actor = auth.login(body.get("username"), body.get("password"), self.client_address[0])
+                self._cookie(token, SESSION_SECONDS)
+                self._send_json(actor)
+                return
+            admin = self.path.startswith("/api/admin/") or self.path in ("/api/settings", "/api/models/activate", "/api/limits")
+            actor = self._session(mutation=True, admin=admin)
+            token, owner = self.token, actor["id"]
+            body = self._read_json()
+            # Reading a slow body must not authorize a now-revoked session.
+            actor = self._session(mutation=True, admin=admin)
+            if self.path == "/api/logout":
+                auth.logout(token)
+                self.server.sessions.revoke(owner)
+                self._cookie()
+                self._send_json({"logged_out": True})
+            elif self.path == "/api/password":
+                auth.change_password(owner, body.get("old_password"), body.get("password"),
+                                     guard=lambda: self._session(mutation=True))
+                self._cookie()
+                self._send_json({"changed": True, "login_required": True})
+            elif self.path in ("/api/preferences", "/api/preferences/reset"):
+                self._send_json({"preferences": auth.update_preferences(owner, body, self.path.endswith("/reset"))})
+            elif self.path == "/api/admin/users":
+                auth.create_user(body.get("username"), body.get("password"), body.get("role", "user"),
+                                 guard=lambda: self._session(mutation=True, admin=True))
+                self._send_json({"created": True}, 201)
+            elif self.path.startswith("/api/admin/users/") and len(self.path.strip("/").split("/")) == 4:
+                auth.update_user(self.path.split("/")[-1], body,
+                                 guard=lambda: self._session(mutation=True, admin=True))
+                self._send_json({"updated": True})
+            elif self.path == "/api/settings":
+                with self.server.store.lock:
+                    self._session(mutation=True, admin=True)
+                    result = self.server.store.update_options(body)
+                self._send_json({"options": result})
+            elif self.path == "/api/limits":
+                with self.server.store.lock:
+                    self._session(mutation=True, admin=True)
+                    result = auth.update_limits(body)
+                self._send_json({"limits": result})
+            elif self.path == "/api/models/activate":
+                provider = self.server.coordinator.provider
+                if not hasattr(provider, "activate"):
+                    raise ValueError("fake-test no activa modelos reales.")
+                if not self.server.sessions.slot.acquire(blocking=False):
+                    raise ModelBusy("Terminar o cancelar la operacion activa antes de cambiar el modelo global.")
+                try:
+                    self._session(mutation=True, admin=True)
+                    self._send_json(provider.activate(body.get("profile")), 202)
+                finally:
+                    self.server.sessions.slot.release()
+            elif self.path == "/api/chat":
+                result = self.server.sessions.chat(self.server.coordinator, body.get("message"), owner,
+                                                   lambda: self._guard(token))
+                payload = asdict(result)
+                payload["usage"] = {"prompt_tokens": payload.pop("prompt_tokens"), "completion_tokens": payload.pop("completion_tokens")}
+                self._send_json({**payload, "truncated": result.finish_reason == "length",
+                                 "profile": self.server.coordinator.model_profile})
+            elif self.path == "/api/cancel":
+                self._send_json({"cancelled": self.server.sessions.cancel(body.get("request_id"), owner)})
+            elif self.path == "/api/conversations":
+                self._send_json(self.server.sessions.owned(owner).create(body.get("title", "Nueva conversacion")), 201)
+            elif self.path.startswith("/api/conversations/"):
+                parts = self.path.strip("/").split("/")
+                if len(parts) != 4:
+                    raise ConversationNotFound("Conversacion no encontrada.")
+                repository = self.server.sessions.owned(owner)
+                repository.get(parts[2])
+                action = parts[3]
+                if action == "delete":
+                    self.server.sessions.delete(parts[2], owner)
+                    self._send_json({"deleted": True})
+                elif action == "options":
+                    self._send_json(repository.update_options(parts[2], body))
+                elif action == "reset-options":
+                    self._send_json(repository.reset_options(parts[2]))
+                elif action == "stream":
+                    if type(body.get("continue", False)) is not bool or type(body.get("web_requested", False)) is not bool:
+                        raise ValueError("continue y web_requested deben ser booleanos.")
+                    if not body.get("continue", False):
+                        message = body.get("message")
+                        if not isinstance(message, str) or not message.strip() or len(message.encode("utf-8")) > 4096:
+                            raise ValueError("Mensaje no vacio y maximo 4 KiB requerido.")
+                    self._stream(self.server.sessions.stream(parts[2], body.get("message"), body.get("continue", False),
+                                                            body.get("web_requested", False), owner, lambda: self._guard(token)))
+                else:
+                    raise ConversationNotFound("Conversacion no encontrada.")
+            else:
+                self._send_json({"error": "No encontrado."}, 404)
+        except (AuthError, ValueError, ModelError, InterruptedError) as error:
+            self._failure(error)

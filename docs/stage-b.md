@@ -1,5 +1,9 @@
 # B: conversaciones, contexto y streaming
 
+Documento historico de B. La rama multiusuario agrega propietarios y sesiones,
+tambien a /api/chat: seguir [la nueva guia](multiuser-auth.md), no usar la clave
+compartida para APIs del navegador.
+
 Rama codex/persistent-conversations; base PR #26 (A), SHA
 1e6a0e51836df743e70c60764f1d02a5b1e01195. Dependencias encadenadas hasta #25.
 Sin merge ni cierre de issues/M0. Conserva todos los overlays de publicacion.

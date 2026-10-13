@@ -1,5 +1,8 @@
 # A: configuracion y activacion
 
+Documento historico de A. En la rama multiusuario, la clave ya NO autentica al
+navegador; seguir [actualizacion, HTTPS y restauracion](multiuser-auth.md).
+
 Base #25 ff222e1b2d08788fc399031efa89060a8978421e; rama
 codex/persistent-settings, PR separado contra codex/lan-dns-access.
 Plan previo en next-stage-plan.md. Sin merge ni cierre de issues/hitos.
