@@ -96,6 +96,22 @@ class Conversations:
                                 (identifier, role, content, status, request_id))
             return cursor.lastrowid
 
+    def begin_turn(self, identifier, content, request_id):
+        # Both rows exist before start is acknowledged, or neither is written.
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM conversations WHERE id=?", (identifier,)).fetchone() is None:
+                raise ValueError("Conversacion no encontrada.")
+            if db.execute("SELECT COUNT(*) FROM messages WHERE conversation_id=?", (identifier,)).fetchone()[0] > 998:
+                raise ValueError("Limite de historial alcanzado; crear otra conversacion.")
+            db.execute("UPDATE conversations SET title=? WHERE id=? AND title='Nueva conversacion'",
+                       (" ".join(content.split())[:60], identifier))
+            user = db.execute("INSERT INTO messages(conversation_id,role,content,status,request_id) VALUES(?,'user',?,'complete',?)",
+                              (identifier, content, request_id)).lastrowid
+            assistant = db.execute("INSERT INTO messages(conversation_id,role,content,status,request_id) VALUES(?,'assistant','','pending',?)",
+                                   (identifier, request_id)).lastrowid
+            return user, assistant
+
     def response(self, message_id, text, status, reason=None, usage=None):
         with self.store.connect() as db:
             db.execute("UPDATE messages SET content=?,status=?,finish_reason=?,usage=? WHERE id=?",
@@ -111,8 +127,11 @@ class Conversations:
 
     def evidence(self, identifier, request_id, result):
         with self.store.connect() as db:
-            db.execute("INSERT INTO web_runs(conversation_id,request_id,evidence) VALUES(?,?,?)",
-                       (identifier, request_id, json.dumps(result)))
+            updated = db.execute("UPDATE web_runs SET evidence=? WHERE conversation_id=? AND request_id=?",
+                                 (json.dumps(result), identifier, request_id)).rowcount
+            if not updated:
+                db.execute("INSERT INTO web_runs(conversation_id,request_id,evidence) VALUES(?,?,?)",
+                           (identifier, request_id, json.dumps(result)))
 
 
 class OwnedConversations:
@@ -153,6 +172,9 @@ class OwnedConversations:
 
     def append(self, identifier, *args, **kwargs):
         return self._call("append", identifier, *args, **kwargs)
+
+    def begin_turn(self, identifier, *args):
+        return self._call("begin_turn", identifier, *args)
 
     def summary(self, identifier, *args):
         return self._call("summary", identifier, *args)

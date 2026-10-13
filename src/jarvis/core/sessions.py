@@ -3,6 +3,7 @@ import hashlib
 import json
 import threading
 import time
+import os
 from uuid import uuid4
 
 from jarvis.conversations import Conversations
@@ -26,6 +27,21 @@ class Sessions:
             self.auth.preferences(owner)  # Disabled/missing account fails closed.
             return self.repository.for_user(owner, self.auth.limits()["conversations_per_user"])
         return self.repository  # Internal pre-migration unit tests, never HTTP.
+
+    def browsing(self, mode):
+        backend = os.getenv("JARVIS_SEARCH_BACKEND", "wikipedia")
+        labels = {"wikipedia": "Wikipedia en espanol (enciclopedica)",
+                  "duckduckgo-html": "DuckDuckGo HTML (experimental)"}
+        return {"mode": mode, "backend": backend, "engine": labels.get(backend, "Motor no reconocido"),
+                "enabled_in_deployment": self.tools is not None,
+                "availability": "configured" if self.tools is not None and backend in labels else "not_available"}
+
+    def operation(self, identifier, owner):
+        with self.lock:
+            active = self.active
+            if active and active.get("conversation") == identifier and active.get("owner") == owner:
+                return {"request_id": active["id"]}
+        return None
 
     def revoke(self, owner):
         with self.lock:
@@ -143,6 +159,7 @@ class Sessions:
         active = {"id": request_id, "conversation": identifier, "cancel": threading.Event(), "owner": owner, "guard": guard}
         assistant, text, reason, usage = None, "", "error", None
         stream = None
+        navigation = None
         with self.lock:
             self.active = active
         try:
@@ -158,19 +175,36 @@ class Sessions:
             options = self.auth.effective(owner, conversation["options"]) if self.auth else {**self.store.options(), **conversation["options"]}
             deadline = time.monotonic() + options["timeout"]
             self._check(active, deadline)
-            repository.append(identifier, "user", message.strip(), request_id=request_id)
-            yield {"type": "start", "request_id": request_id, "conversation_id": identifier}
+            user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id)
+            navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
+            repository.evidence(identifier, request_id, navigation)
+            yield {"type": "start", "request_id": request_id, "conversation_id": identifier,
+                   "user_message_id": user_message, "assistant_message_id": assistant, "message": message.strip()}
+            yield {"type": "navigation", **navigation}
             self._check(active, deadline)
             if hasattr(self.provider, "ready") and not self.provider.ready():
                 raise ModelUnavailable("Runtime no disponible.")
             rows = [row for row in repository.get(identifier)["messages"] if row["content"]]
             plan = None if continuing else plan_query(message, options["web_mode"], web_requested)
             if plan:
+                navigation = {**navigation, "state": "querying"}
+                repository.evidence(identifier, request_id, navigation)
+                yield {"type": "navigation", **navigation}
+                self._check(active, deadline)
                 if self.tools:
                     evidence = self.tools.query(plan, deadline)
                 else:
                     evidence = {"found": [], "read": [], "error": "Componente de navegacion no habilitado en este despliegue."}
-                repository.evidence(identifier, request_id, evidence)
+                # A result link/snippet is not evidence of a completed page read.
+                evidence = {**evidence, "read": [source for source in evidence["read"]
+                            if isinstance(source, dict) and source.get("status") == "read"
+                            and isinstance(source.get("text"), str) and source["text"].strip()]}
+                if not evidence["read"] and not evidence.get("error"):
+                    evidence["error"] = "Sin contenido leido; los resultados no verifican la respuesta."
+                navigation = {**navigation, **evidence, "state": "sources_read" if evidence["read"] else "failed"}
+                repository.evidence(identifier, request_id, navigation)
+                yield {"type": "navigation", **{k: v for k, v in navigation.items() if k != "read"},
+                       "read": [{k: v for k, v in source.items() if k != "text"} for source in evidence["read"]]}
                 yield {"type": "sources", "found": evidence["found"],
                        "sources": [{k: v for k, v in source.items() if k != "text"} for source in evidence["read"]],
                        "error": evidence.get("error")}
@@ -186,7 +220,6 @@ class Sessions:
             if notice:
                 yield {"type": "context", **notice}
             self._check(active, deadline)
-            assistant = repository.append(identifier, "assistant", "", "pending", request_id)
             sampling = {key: options[key] for key in self.provider.capabilities.sampling}
             request = ModelRequest(request_id, message.strip(), turns, limit, sampling, deadline-time.monotonic())
             stream = self.provider.stream(request)
@@ -208,9 +241,16 @@ class Sessions:
             yield {"type": "done", "finish_reason": reason, "usage": usage, "truncated": reason == "length"}
         except (ModelError, ValueError, InterruptedError) as error:
             reason = "cancelled" if active["cancel"].is_set() else "timeout" if isinstance(error, ModelTimeout) else "error"
+            if navigation and navigation["state"] == "querying":
+                navigation = {**navigation, "state": "failed", "error": "Consulta interrumpida; sin evidencia de lectura."}
+                repository.evidence(identifier, request_id, navigation)
+                yield {"type": "navigation", **navigation}
             if assistant is not None:
                 repository.response(assistant, text, reason, reason, usage)
             yield {"type": "done", "finish_reason": reason, "error": str(error), "code": getattr(error, "code", reason)}
+        except GeneratorExit:
+            reason = "cancelled"
+            raise
         finally:
             if stream is not None:
                 stream.close()
@@ -218,6 +258,9 @@ class Sessions:
                 self.cancel(request_id, owner)
                 if assistant is not None:
                     repository.response(assistant, text, reason, reason, usage)
+            if navigation and navigation["state"] == "querying":
+                navigation = {**navigation, "state": "failed", "error": "Consulta interrumpida; sin evidencia de lectura."}
+                repository.evidence(identifier, request_id, navigation)
             with self.lock:
                 self.active = None
             self.slot.release()
