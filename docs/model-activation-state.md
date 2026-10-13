@@ -21,6 +21,43 @@ arranque/recovery; control devuelve activo confirmado, configurado y objetivo,
 loading/ready/busy/restoring/unavailable. El adaptador sincroniza el perfil y
 salud web consulta control, sin segunda sonda durante settings.
 
+### Correccion de disponibilidad caducable
+
+La identidad del ultimo modelo confirmado (`last_confirmed_profile` y su
+generacion) es historica, NO disponibilidad. `active_profile` solo existe si
+la comprobacion actual del mismo hijo/generacion/perfil sigue vigente.
+`readiness` publica status/reason, edad de ultima sonda, edad de confirmacion,
+vigencia5s y sonda en curso. Reloj monotonic: sin depender de cambios de NTP.
+Sonda negativa con proceso vivo -> unavailable; confirmacion caducada -> unknown.
+Una recuperacion requiere de nuevo health200, alias, SHA de plantilla y contexto.
+Snapshots control/health no realizan red, no adquieren lifecycle ni esperan
+hashes, carga o inferencia. Observer y wait comparten una sola sonda en vuelo,
+con plazo absoluto2s y pausa0,5s; identificada ANTES de red por hijo/generacion
+mas secuencia. Reemplazo o cancelacion invalidan resultados tardios, incluso
+si un hijo distinto reutiliza el mismo numero de generacion.
+
+Inferencia ocupada: se aplazan sondas; una confirmacion puede caducar a unknown
+mientras runtime.state sigue busy. Si una sonda ya en vuelo falla al comenzar
+inferencia, publica unknown/probe_failed_while_busy, NO una caida demostrada.
+Ninguno de esos casos llama stop/restart/Popen ni modifica la recuperacion de
+salidas reales del hijo. Operaciones de activacion mantienen loading/restoring.
+El perfil historico no se usa para afirmar que se puede conversar.
+
+Runtime `/health` reutiliza la MISMA vista que `/control`:200 si hay salud
+vigente, incluso busy,503 unknown/unavailable. Web `/health` es liveness de la
+aplicacion:200 con provider_status/readiness e identidad historica separados.
+Web `/ready` exige salud vigente Y runtime.state ready:503 tambien si busy.
+Settings muestra disponibilidad y antiguedad; no confirma con datos de logs.
+Actualizar web y runtime juntos, tambien en ramas dependientes B/C.
+
+Regresiones locales nuevas con reloj fijado, barreras e HTTP controlado:
+ready/fallo vivo/recuperacion, caducidad sin otra sonda, observer negativo,
+sondas viejas tras reemplazo/cancelacion, busy sin reinicios, polling100 veces
+durante carga/inferencia con tolerancia0,5s (NO benchmark i7), y coherencia
+de control/health/ready/settings. Props incorrectos no recuperan ready.
+Resultados de esta correccion y nuevos SHA en los tres PR, sin merge/cierres.
+Docker build/up e i7 siguen pendientes; pruebas locales no los sustituyen.
+
 ACK202 solo devuelve operacion aceptada, sin llamar snapshot. ID UUID del
 cliente hace reintentos idempotentes; registro acotado a32 operaciones en
 activation-operations.json, persistido ANTES de cambios. Reinicio marca
@@ -61,9 +98,14 @@ QA escritorio1280x900/movil390x844 usa estado SINTETICO: selector4B, foco/edicio
 respuesta perdida/reload/polling maximo1, sin afirmar modelo real cargado.
 Resultados finales y SHA en el PR. Docker build/up e i7 pendientes si no daemon.
 
-Validacion del agente: Windows/Python3.13,131 tests OK,53,980s. Edge/Playwright
+Validacion inicial (antes de correccion caducable): Windows/Python3.13,131 tests OK,53,980s. Edge/Playwright
 1.62.1 pasa ambas resoluciones; capturas inspeccionadas. Compose base/completo
 y diff --check OK. Docker info confirma daemon ausente; ningun acceso remoto.
+
+Correccion caducable #31: Windows/Python3.13,139 tests OK,59,333s (incluidas
+las ocho regresiones nuevas). Compose base/completo y diff --check OK.
+La misma correccion se propaga rebajando B sobre este head y C sobre B, sin
+fusionar PR ni cerrar issues. Nuevos SHA/resultados dependientes en sus PR.
 
 ## Actualizacion y restauracion fisica
 

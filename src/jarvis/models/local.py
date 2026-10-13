@@ -37,6 +37,9 @@ class LocalProvider:
         self.control_key = None
         self.dynamic_profiles = False
         self.confirmed_profile = None
+        self.last_confirmed_profile = None
+        self.readiness = {"status": "unknown", "reason": "not_checked", "probe_age_seconds": None,
+                          "confirmation_age_seconds": None}
 
     @property
     def name(self) -> str:
@@ -116,6 +119,12 @@ class LocalProvider:
             return result
 
     def ready(self) -> bool:
+        if self.dynamic_profiles:
+            try:
+                status = self.control_status()
+                return status.get("readiness", {}).get("status") == "ready" and status.get("runtime", {}).get("state") == "ready"
+            except ModelError:
+                return False
         try:
             health = self._json("GET", "/health", None, time.monotonic() + 2)
             self._sync_profile(health)
@@ -145,10 +154,19 @@ class LocalProvider:
                     raise ModelUnavailable("Identidad del perfil activo invalida.")
                 self.profile = self.confirmed_profile = candidate
             self.availability = status.get("runtime", {}).get("state", "unknown")
+            self.readiness = status.get("readiness", {"status": "unknown", "reason": "missing_readiness"})
+            previous = status.get("last_confirmed_profile")
+            if previous is not None:
+                candidate = load_profile(previous.get("id"))
+                if candidate.summary() != previous:
+                    raise ModelUnavailable("Identidad historica del perfil invalida.")
+                self.last_confirmed_profile = candidate
             return status
         except ModelError:
             self.confirmed_profile = None
             self.availability = "unknown"
+            self.readiness = {"status": "unknown", "reason": "control_transport_failed", "probe_age_seconds": None,
+                              "confirmation_age_seconds": None}
             raise
 
     def _payload(self, request, stream=False):

@@ -13,6 +13,7 @@ output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;c
 <section><a href="/account">Mis preferencias</a> <a href="/admin" data-admin hidden>Cuentas</a> <span id="identity"></span> <button id="logout">Salir</button><p>Modelo global: una sola carga para todas las cuentas. Solo administradores pueden cambiarlo. La administracion no permite leer conversaciones ajenas.</p><output id="notice" role="status"></output></section>
 <div id="settings" hidden><section><h2>Modelo y runtime</h2><p id="active"></p><p id="operation"></p>
 <label>Perfil registrado<select id="profile"></select></label><button id="activate">Activar</button>
+<p id="readiness" role="status"></p>
 <p id="deployment"></p><p id="artifact"></p><p id="browsing"></p></section>
 <section data-admin hidden><h2>Defaults globales</h2><form id="options"><div class="fields">
 <label>Longitud<select name="length_mode"><option value="auto">Automatica</option><option value="manual">Manual</option></select></label>
@@ -29,8 +30,9 @@ output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;c
 let polling=null, data=null, selectedByUser=false, initialized=false, sending=false, uncertain=false;
 let intent=JSON.parse(sessionStorage.getItem('jarvis-model-operation')||'null'), refreshing=null;uncertain=!!intent; const q=s=>document.querySelector(s);
 const pending=p=>['verifying','loading','rolling_back'].includes(p?.stage);
-const states={loading:'Cargando',ready:'Preparado',busy:'Ocupado',restoring:'Restaurando',unavailable:'No disponible',exhausted:'No disponible',verifying:'Verificando'};
+const states={loading:'Cargando',ready:'Preparado',busy:'Ocupado',restoring:'Restaurando',unavailable:'No disponible',unknown:'Desconocido',exhausted:'No disponible',verifying:'Verificando'};
 function buttons(){q('#activate').disabled=sending||data?.role!=='admin'||!q('#profile').value||q('#profile').selectedOptions[0]?.disabled||pending(data?.operation)||(!uncertain&&q('#profile').value===data?.active);q('#activate').textContent=uncertain?'Reconciliar activacion':'Activar'}
+function readiness(p){let r=p.readiness;if(!r){q('#readiness').textContent='Sin sonda de modelo real en modo de prueba';return}const age=v=>v===null||v===undefined?'sin comprobar':v.toFixed(1)+' s';q('#readiness').textContent=`Disponibilidad: ${states[r.status]||'Desconocido'}. Edad de sonda: ${age(r.probe_age_seconds)}; confirmacion: ${age(r.confirmation_age_seconds)} (vigencia ${r.ttl_seconds} s). Ultima identidad confirmada: ${p.last_confirmed_profile?.display_name||'ninguna'}; no implica disponibilidad actual.`}
 function status(p){data=p;q('#active').textContent=`Activo confirmado: ${p.active||p.provider||'Ninguno'} | ${states[p.runtime?.state]||p.status||'Estado desconocido'} | Contexto: ${p.capabilities.context_tokens} tokens`;
 q('#browsing').textContent=`Navegacion: ${p.browsing?.enabled_in_deployment?(p.browsing.backend==='wikipedia'?'Wikipedia en espanol (enciclopedica)':p.browsing.backend):'No instalada'}`;
 let op=intent?(p.operations||[]).find(o=>o.id===intent.id):p.operation;
@@ -39,7 +41,7 @@ q('#operation').textContent=uncertain?'Respuesta no confirmada. Consulta el esta
 q('#deployment').textContent='Requieren reinicio del operador: memoria, hilos y contexto. Sin descarga ni eliminacion de artefactos desde esta pagina.';
 for(let item of p.profiles||[]){let o=[...q('#profile').options].find(o=>o.value===item.profile.id);if(!o){o=document.createElement('option');o.value=item.profile.id;q('#profile').append(o)}o.textContent=`${item.profile.display_name} (${item.present?(item.size_matches?'presente, hash por verificar':'tamano incorrecto'):'no instalado'})`;o.disabled=!item.size_matches||!item.within_memory_budget}
 if(!initialized){q('#profile').selectedIndex=-1;initialized=true}if(!selectedByUser&&p.active)q('#profile').value=p.active;buttons();
-q('#artifact').textContent='Perfiles fijados por revision y SHA-256. La presencia no confirma checksum ni compatibilidad fisica.'}
+q('#artifact').textContent='Perfiles fijados por revision y SHA-256. La presencia no confirma checksum ni compatibilidad fisica.';readiness(p)}
 async function refresh(fill=false){if(!refreshing)refreshing=api('/api/settings').finally(()=>refreshing=null);let p=await refreshing;status(p);if(fill){for(let [k,v] of Object.entries(p.options)){let e=q(`#options [name="${k}"]`);if(e)e.value=v}for(let [k,v] of Object.entries(p.limits)){let e=q(`#limits [name="${k}"]`);if(e)e.value=v}}q('#settings').hidden=false}
 async function poll(){try{await refresh()}catch(e){q('#notice').textContent='Estado no confirmado. Se volvera a consultar; no implica fallo de activacion.'}finally{polling=setTimeout(poll,2000)}}
 sessionReady.then(async()=>{await refresh(true);polling=setTimeout(poll,2000)}).catch(showError);

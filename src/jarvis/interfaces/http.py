@@ -49,10 +49,14 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"status": "ok", "mode": self.server.coordinator.mode,
                              "provider": self.server.coordinator.provider_name,
                              "provider_status": self.server.coordinator.provider_status,
+                             "readiness": getattr(provider, "readiness", None),
+                             "last_confirmed_profile": getattr(provider, "last_confirmed_profile", None).summary()
+                                 if getattr(provider, "last_confirmed_profile", None) else None,
                              "profile": self.server.coordinator.model_profile})
         elif self.path == "/ready":
             ready = self.server.coordinator.ready()
-            self._send_json({"status": "ok" if ready else "unavailable"}, 200 if ready else 503)
+            self._send_json({"status": "ok" if ready else self.server.coordinator.provider_status,
+                             "readiness": getattr(self.server.coordinator.provider, "readiness", None)}, 200 if ready else 503)
         else:
             self._send_json({"error": "No encontrado."}, 404)
 

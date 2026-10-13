@@ -230,6 +230,7 @@ class RuntimeServer(ThreadingHTTPServer):
         self.active_id = None
         self.active_generation = None
         self.state_lock = threading.Lock()
+        self.identity_lock = threading.RLock()
         self.generation_lock = threading.Lock()
         self.control = None
         self.access = None
@@ -268,6 +269,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/health":
             self.send_json({"error": "not_found"}, 404)
             return
+        if self.server.control:
+            view = self.server.control.view()
+            ready = view["readiness"]["status"] == "ready"
+            self.send_json({"status": "ok" if ready else view["readiness"]["status"],
+                            "profile": view["active_profile"], "last_confirmed_profile": view["last_confirmed_profile"],
+                            "readiness": view["readiness"], **view["runtime"]}, 200 if ready else 503)
+            return
         child, profile = self.server.child, self.server.profile
         snapshot = child.snapshot()
         if not snapshot["running"]:
@@ -294,12 +302,10 @@ class Handler(BaseHTTPRequestHandler):
             connection.close()
         if ready:
             ready = child.mark_ready(snapshot["generation"])
-            if self.server.control:
-                ready = self.server.control.confirm(child, profile, snapshot["generation"]) and ready
             snapshot = child.snapshot()
         self.send_json({"status": "ok" if ready else "unavailable",
                         "profile": profile.summary() if profile else None,
-                        **snapshot}, 200 if ready else 503)
+                        **snapshot, "state": "ready" if ready else "unavailable"}, 200 if ready else 503)
 
     def do_POST(self):
         if self.path == "/activate" and (not self.server.control or not self.server.access.allows(self.headers)):
