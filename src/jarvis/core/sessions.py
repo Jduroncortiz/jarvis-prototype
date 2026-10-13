@@ -12,6 +12,7 @@ from jarvis.models.errors import ModelBusy, ModelContextExceeded, ModelError, Mo
 from jarvis.tools.client import plan_query
 from jarvis.tools.clock import ClockTool, unsupported_live_request
 from jarvis.tools.relevance import assess, public_evidence
+from jarvis.tools.weather import weather_plan
 
 
 class Sessions:
@@ -64,6 +65,15 @@ class Sessions:
         try:
             deadline = time.monotonic() + options["timeout"]
             self._check(active, deadline)
+            plan = weather_plan(message) if isinstance(message, str) else None
+            if plan:
+                active['uses_model'] = False
+                result = self.weather(plan, options, deadline, active)
+                self._check(active, deadline)
+                from jarvis.core.coordinator import ChatResult
+                complete = True
+                return ChatResult(identifier, 'local-tool', 'Open-Meteo',
+                                  result.get('reply') or result.get('error'), finish_reason='stop')
             result = coordinator.handle_message(message, options=options, request_id=identifier)
             self._check(active, deadline)
             complete = True
@@ -84,11 +94,23 @@ class Sessions:
                 return True
             active["cancel"].set()
         try:
+            if self.tools and active.get('uses_tools'):
+                self.tools.cancel(identifier, active.get('owner'))
             if active.get("uses_model", True):
                 self.provider.cancel(identifier)
         except ModelError:
             pass  # Supervisor watchdog remains independent.
         return True
+
+    def weather(self, plan, options, deadline, active):
+        if options['web_mode'] == 'disabled':
+            return {'tool': 'weather', 'state': 'unsupported', 'found': [], 'read': [], 'sources': [],
+                    'reply': 'Meteorologia requiere consultar Open-Meteo. Activa navegacion en tus preferencias o en esta conversacion.'}
+        if not self.tools:
+            return {'tool': 'weather', 'state': 'unsupported', 'found': [], 'read': [], 'sources': [],
+                    'reply': 'Open-Meteo no esta instalado: el administrador debe habilitar el servicio de herramientas.'}
+        active['uses_tools'] = True
+        return self.tools.execute(plan, deadline, active['id'], active.get('owner'))
 
     def delete(self, identifier, owner=None):
         repository = self.owned(owner)
@@ -181,8 +203,11 @@ class Sessions:
             deadline = time.monotonic() + options["timeout"]
             self._check(active, deadline)
             local = None if continuing else self.clock.answer(message)
+            previous = next((r['evidence'].get('weather_location') for r in reversed(conversation['web_runs'])
+                             if r['evidence'].get('weather_location')), None)
+            weather = None if continuing or local else weather_plan(message, previous)
             unavailable = None if continuing or local else unsupported_live_request(message)
-            active["uses_model"] = not (local or unavailable)
+            active["uses_model"] = not (local or unavailable or weather)
             user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id)
             navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
             repository.evidence(identifier, request_id, navigation)
@@ -190,6 +215,25 @@ class Sessions:
                    "user_message_id": user_message, "assistant_message_id": assistant, "message": message.strip()}
             yield {"type": "navigation", **navigation}
             self._check(active, deadline)
+            if weather:
+                navigation = {**navigation, 'state': 'querying', 'tool': 'weather'}
+                repository.evidence(identifier, request_id, navigation)
+                yield {'type': 'navigation', **navigation}
+                result = self.weather(weather, options, deadline, active)
+                self._check(active, deadline)
+                navigation = {**navigation, **result, 'tool': 'weather',
+                              'state': result.get('state', 'failed' if result.get('error') else 'api_data')}
+                repository.evidence(identifier, request_id, navigation)
+                yield {'type': 'navigation', **navigation}
+                text = result.get('reply') or result.get('error') or 'Prevision no disponible; no se han obtenido datos.'
+                reason = 'error' if result.get('error') else 'stop'
+                repository.response(assistant, text, 'complete' if reason == 'stop' else 'error', reason, None)
+                yield {'type': 'delta', 'text': text}
+                yield {'type': 'done', 'finish_reason': reason, 'usage': None, 'truncated': False,
+                       'provider': 'local-tool', 'tool_seconds': result.get('tool_seconds'),
+                       'total_seconds': round(options['timeout'] - (deadline - time.monotonic()), 4),
+                       'code': 'capability_unavailable' if result.get('state') == 'unsupported' else reason}
+                return
             if local or unavailable:
                 navigation = {**navigation, "local_tool": local or {"tool": "capability-router", "state": "unsupported"}}
                 repository.evidence(identifier, request_id, navigation)

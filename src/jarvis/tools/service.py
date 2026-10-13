@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import threading
 from jarvis.tools.web import lookup, WebError
+from jarvis.tools.execution import Engine
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -31,11 +32,12 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             self.send_json({"error": "unauthorized"}, 403)
             return
-        if self.path != "/query":
+        if self.path not in ('/query', '/execute', '/cancel'):
             self.close_connection = True
             self.send_json({"error": "not_found"}, 404)
             return
-        if not self.server.slot.acquire(blocking=False):
+        needs_slot = self.path != '/cancel'
+        if needs_slot and not self.server.slot.acquire(blocking=False):
             self.close_connection = True
             self.send_json({"error": "tools_busy"}, 429)
             return
@@ -54,16 +56,26 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) != size:
                 raise WebError("incomplete_body")
             payload = json.loads(body)
-            if not isinstance(payload, dict) or set(payload) - {"query", "url", "seconds"}:
+            if not isinstance(payload, dict):
                 raise WebError("invalid_payload")
-            result = lookup(payload.get("query"), payload.get("url"), payload.get("seconds", 20))
+            if self.path == '/execute':
+                result = self.server.engine.execute(payload)
+            elif self.path == '/cancel':
+                if set(payload) != {'partition', 'request_id'}:
+                    raise WebError('invalid_payload')
+                result = self.server.engine.cancel(payload)
+            else:
+                if set(payload) - {'query', 'url', 'seconds'}:
+                    raise WebError('invalid_payload')
+                result = lookup(payload.get('query'), payload.get('url'), payload.get('seconds', 20))
         except (ValueError, OSError, RecursionError) as error:
             self.close_connection = True
             category = str(error) if isinstance(error, WebError) else "invalid_body_or_network"
             result = {"found": [], "read": [], "errors": [category], "error": "Consulta web no disponible."}
             status = 413 if category == "body_too_large" else 400
         finally:
-            self.server.slot.release()
+            if needs_slot:
+                self.server.slot.release()
         # A slow/disconnected client must not retain the single outgoing-tool slot.
         try:
             self.send_json(result, status)
@@ -78,6 +90,7 @@ def main():
     server = ThreadingHTTPServer(("0.0.0.0", 8090), Handler)
     server.daemon_threads = True
     server.key, server.slot = key, threading.Lock()
+    server.engine = Engine()
     try:
         server.serve_forever()
     finally:
