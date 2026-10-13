@@ -1,12 +1,29 @@
 from hashlib import sha256
 
-from jarvis.models.base import ModelRequest, ModelResponse, ProviderCapabilities
+from jarvis.models.base import ModelRequest, ModelResponse, ProviderCapabilities, ModelDelta
 
 
 class FakeDeterministicProvider:
     """Provider for infrastructure tests; it is not an AI model."""
 
     capabilities = ProviderCapabilities(2048, 1536, True)
+
+    def count_tokens(self, turns, request_id, deadline):
+        # Synthetic tokenization only; not a substitute for a model tokenizer.
+        return 40 + sum(len(turn.content.split()) + 8 for turn in turns)
+
+    def cancel(self, request_id):
+        return True
+
+    def stream(self, request):
+        response = self.generate(request)
+        words = response.text.split()
+        limit = request.max_tokens or len(words)
+        for word in words[:limit]:
+            yield ModelDelta(text=word + " ")
+        yield ModelDelta(finish_reason="length" if len(words) > limit else "stop",
+                         prompt_tokens=self.count_tokens(request.turns, request.request_id, 0),
+                         completion_tokens=min(len(words), limit))
 
     @property
     def name(self) -> str:

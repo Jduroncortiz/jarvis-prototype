@@ -1,8 +1,10 @@
 from dataclasses import dataclass
 import logging
+import time
 from uuid import uuid4
 
-from jarvis.models.base import ModelProvider, ModelRequest
+from jarvis.models.base import ModelProvider, ModelRequest, Turn
+from jarvis.models.errors import ModelContextExceeded, ModelUnavailable
 
 LOGGER = logging.getLogger("jarvis.coordinator")
 
@@ -22,6 +24,7 @@ class Coordinator:
     def __init__(self, provider: ModelProvider, mode: str) -> None:
         self._provider = provider
         self._mode = mode
+        self.options_store = None
 
     @property
     def provider_name(self) -> str:
@@ -57,9 +60,24 @@ class Coordinator:
             extra={"request_id": request_id, "message_length": len(cleaned_message)},
         )
 
-        response = self._provider.generate(
-            ModelRequest(request_id=request_id, message=cleaned_message)
-        )
+        request = ModelRequest(request_id=request_id, message=cleaned_message)
+        if self.options_store:
+            options = self.options_store.options()
+            deadline = time.monotonic() + options["timeout"]
+            if not self.ready():
+                raise ModelUnavailable("Modelo no disponible.")
+            turns = (Turn("user", cleaned_message),)
+            tokens = self._provider.count_tokens(turns, request_id, deadline)
+            reserve = getattr(getattr(self._provider, "profile", None), "reserve_tokens", 0)
+            available = self._provider.capabilities.context_tokens - tokens - reserve
+            desired = options["manual_tokens"] if options["length_mode"] == "manual" else 768
+            limit = min(desired, available, self._provider.capabilities.max_output_tokens)
+            if limit < 1 or (options["length_mode"] == "manual" and limit < desired):
+                raise ModelContextExceeded("Mensaje y salida manual exceden el contexto.")
+            request = ModelRequest(request_id, cleaned_message, turns, limit,
+                                   {key: options[key] for key in self._provider.capabilities.sampling},
+                                   deadline - time.monotonic())
+        response = self._provider.generate(request)
 
         LOGGER.info(
             "chat_response_ready",

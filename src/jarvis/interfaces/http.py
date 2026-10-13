@@ -11,6 +11,8 @@ from jarvis.models.errors import ModelError
 from jarvis.state import StateStore
 from jarvis.security import AccessPolicy
 from jarvis.interfaces.settings_page import SETTINGS_HTML
+from jarvis.interfaces.chat_page import CHAT_HTML
+from jarvis.core.sessions import Sessions
 from dataclasses import asdict
 
 LOGGER = logging.getLogger("jarvis.http")
@@ -208,6 +210,7 @@ class JarvisHttpServer(ThreadingHTTPServer):
         self.coordinator = coordinator
         self.store = None
         self.access = None
+        self.sessions = None
 
 
 class JarvisRequestHandler(BaseHTTPRequestHandler):
@@ -220,6 +223,21 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         )
 
     def do_GET(self) -> None:
+        if self.path.startswith("/api/conversations"):
+            if not self._authorize():
+                return
+            try:
+                parts = self.path.strip("/").split("/")
+                if len(parts) == 2:
+                    self._send_json({"conversations": self.server.sessions.repository.list()})
+                elif len(parts) == 3:
+                    conversation = self.server.sessions.repository.get(parts[2])
+                    self._send_json({**conversation, "effective_options": {**self.server.store.options(), **conversation["options"]}})
+                else:
+                    self._send_json({"error": "No encontrado"}, HTTPStatus.NOT_FOUND)
+            except ValueError as error:
+                self._send_json({"error": str(error)}, HTTPStatus.NOT_FOUND)
+            return
         if self.path == "/settings":
             self._send_text(SETTINGS_HTML, "text/html; charset=utf-8")
             return
@@ -237,7 +255,7 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": str(error), "code": error.code}, HTTPStatus(error.status))
             return
         if self.path == "/" or self.path == "/index.html":
-            self._send_text(INDEX_HTML, "text/html; charset=utf-8")
+            self._send_text(CHAT_HTML if self.server.sessions else INDEX_HTML, "text/html; charset=utf-8")
             return
         if self.path == "/health":
             self._send_json(
@@ -258,6 +276,36 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         self._send_json({"error": "No encontrado."}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
+        if self.path.startswith("/api/conversations") or self.path == "/api/cancel":
+            if not self._authorize(mutation=True):
+                self.close_connection = True
+                return
+            try:
+                payload = self._read_json()
+                parts = self.path.strip("/").split("/")
+                if self.path == "/api/cancel":
+                    self._send_json({"cancelled": self.server.sessions.cancel(payload.get("request_id"))})
+                elif len(parts) == 2:
+                    self._send_json(self.server.sessions.repository.create(payload.get("title", "Nueva conversacion")), HTTPStatus.CREATED)
+                elif len(parts) == 4 and parts[3] == "delete":
+                    self.server.sessions.delete(parts[2])
+                    self._send_json({"deleted": True})
+                elif len(parts) == 4 and parts[3] == "options":
+                    self._send_json(self.server.sessions.repository.update_options(parts[2], payload))
+                elif len(parts) == 4 and parts[3] == "stream":
+                    if type(payload.get("continue", False)) is not bool:
+                        raise ValueError("continue debe ser booleano.")
+                    self._stream(self.server.sessions.stream(parts[2], payload.get("message"), payload.get("continue", False)))
+                else:
+                    self._send_json({"error": "No encontrado"}, HTTPStatus.NOT_FOUND)
+            except RequestBodyError as error:
+                self.close_connection = True
+                self._send_json({"error": str(error)}, error.status)
+            except ValueError as error:
+                self._send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+            except ModelError as error:
+                self._send_json({"error": str(error), "code": error.code}, HTTPStatus(error.status))
+            return
         if self.path in ("/api/settings", "/api/models/activate"):
             if not self._authorize(mutation=True):
                 self.close_connection = True
@@ -353,6 +401,27 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _stream(self, events):
+        # Start the generator before committing headers (busy can remain HTTP429).
+        try:
+            first = next(events)
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            def write(event):
+                self.wfile.write(("data: " + json.dumps(event, ensure_ascii=True) + "\n\n").encode())
+                self.wfile.flush()
+            write(first)
+            for event in events:
+                write(event)
+        except (BrokenPipeError, ConnectionError, TimeoutError):
+            pass
+        finally:
+            events.close()  # Generator cleanup cancels its own request, never another.
+
     def _send_json(
         self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK
     ) -> None:
@@ -385,6 +454,8 @@ def make_server(settings: Settings) -> JarvisHttpServer:
     if settings.state_dir:
         server.access = AccessPolicy(settings.admin_token_file, settings.public_origin)
         server.store = StateStore(settings.state_dir)
+        coordinator.options_store = server.store
+        server.sessions = Sessions(server.store, provider)
         if hasattr(provider, "control_key"):
             provider.control_key = server.access.token
             provider.dynamic_profiles = True
