@@ -31,6 +31,9 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [Multiusuario: actualizacion, HTTPS y restauracion en el i7](docs/multiuser-auth.md)
 - [Chat progresivo y estados de navegacion](docs/chat-navigation-fixes.md)
 - [Propuesta de buscador general autohospedado](docs/general-search-proposal.md)
+- [A: activacion asincrona y estado confirmado](docs/model-activation-state.md)
+- [B: reloj local y pertinencia de fuentes](docs/local-tools-relevance.md)
+- [C: interfaz compartida, QA y restauracion](docs/coherent-interface.md)
 
 ## Empezar
 
@@ -60,6 +63,7 @@ Pruebas automatizadas:
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --only-binary=:all: --require-hashes -r requirements.auth.txt
+python -m pip install --only-binary=:all: --require-hashes -r requirements.tools-local.txt
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 

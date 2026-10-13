@@ -31,7 +31,7 @@ require('fs').mkdirSync('.validation',{recursive:true});
   const partial=await page.locator('#history .turn .content').nth(1).innerText();
   await page.reload();await page.waitForFunction(()=>!document.querySelector('#send').disabled);
   if(await page.locator('#history .turn .content').nth(1).innerText()!==partial)throw Error('lost partial');
-  await page.locator('details').evaluate(el=>el.open=true);await page.locator('[name=web_mode]').selectOption('requested');await page.getByRole('button',{name:'Guardar para esta conversacion'}).click();await page.getByText('Opciones guardadas',{exact:true}).waitFor();
+  await page.locator('.conversation-options').evaluate(el=>el.open=true);await page.locator('[name=web_mode]').selectOption('requested');await page.getByRole('button',{name:'Guardar para esta conversacion'}).click();await page.getByText('Opciones guardadas',{exact:true}).waitFor();
   if(await page.locator('#web-requested').isDisabled())throw Error('requested checkbox disabled');
   await page.locator('#web-requested').check();await page.locator('#message').fill('Busca prueba');await page.locator('#send').click();
   await page.locator('.navigation-state').getByText('Consultando',{exact:true}).waitFor();

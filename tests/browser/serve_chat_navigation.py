@@ -12,7 +12,7 @@ class Provider(FakeDeterministicProvider):
         count = 20 if 'SLOW' in request.message else 3
         for n in range(count):
             time.sleep(.25)
-            yield ModelDelta(f'fragmento {n}. ')
+            yield ModelDelta(f'fragmento {n}. '+(('Linea sintetica para comprobar el scroll.\n'*6) if 'LONG' in request.message else ''))
         yield ModelDelta(finish_reason='stop',prompt_tokens=10,completion_tokens=count)
 
 class Tools:
