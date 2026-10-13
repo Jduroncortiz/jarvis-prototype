@@ -26,14 +26,21 @@ class Conversations:
             ''')
             db.execute("UPDATE messages SET status='interrupted', finish_reason='interrupted' WHERE status='pending'")
 
-    def create(self, title="Nueva conversacion"):
+    def for_user(self, owner, limit=100):
+        return OwnedConversations(self, owner, limit)
+
+    def create(self, title="Nueva conversacion", owner=None, limit=100):
         if not isinstance(title, str) or not title.strip() or len(title) > 120:
             raise ValueError("Titulo invalido.")
         identifier = str(uuid4())
         with self.store.connect() as db:
-            if db.execute("SELECT COUNT(*) FROM conversations").fetchone()[0] >= 100:
-                raise ValueError("Limite de 100 conversaciones; eliminar alguna primero.")
-            db.execute("INSERT INTO conversations VALUES(?,?,?,?)", (identifier, title.strip(), time.time(), "{}"))
+            count = db.execute("SELECT COUNT(*) FROM conversations WHERE owner_id=?", (owner,)).fetchone()[0] if owner else db.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
+            if count >= limit:
+                raise ValueError(f"Limite de {limit} conversaciones; eliminar alguna primero.")
+            if owner:
+                db.execute("INSERT INTO conversations(id,title,created,options,owner_id) VALUES(?,?,?,?,?)", (identifier, title.strip(), time.time(), "{}", owner))
+            else:
+                db.execute("INSERT INTO conversations(id,title,created,options) VALUES(?,?,?,?)", (identifier, title.strip(), time.time(), "{}"))
         return self.get(identifier)
 
     def list(self):
@@ -106,3 +113,62 @@ class Conversations:
         with self.store.connect() as db:
             db.execute("INSERT INTO web_runs(conversation_id,request_id,evidence) VALUES(?,?,?)",
                        (identifier, request_id, json.dumps(result)))
+
+
+class OwnedConversations:
+    """No administrative bypass. Check and operation share the SQLite store lock."""
+    def __init__(self, repository, owner, limit):
+        if not isinstance(owner, str) or not owner:
+            raise ValueError("Propietario requerido.")
+        self.repository, self.owner, self.limit = repository, owner, limit
+
+    def create(self, title="Nueva conversacion"):
+        return self.repository.create(title, self.owner, self.limit)
+
+    def list(self):
+        with self.repository.store.connect() as db:
+            return [dict(row) for row in db.execute("SELECT id,title,created FROM conversations WHERE owner_id=? ORDER BY created DESC", (self.owner,))]
+
+    def _require(self, db, identifier):
+        if db.execute("SELECT 1 FROM conversations WHERE id=? AND owner_id=?", (identifier, self.owner)).fetchone() is None:
+            raise ConversationNotFound("Conversacion no encontrada.")
+
+    def get(self, identifier):
+        return self._call("get", identifier)
+
+    def _call(self, method, identifier, *args, **kwargs):
+        with self.repository.store.lock:
+            with self.repository.store.connect() as db:
+                self._require(db, identifier)
+            return getattr(self.repository, method)(identifier, *args, **kwargs)
+
+    def update_options(self, identifier, options):
+        return self._call("update_options", identifier, options)
+
+    def delete(self, identifier):
+        return self._call("delete", identifier)
+
+    def reset_options(self, identifier):
+        return self._call("reset_options", identifier)
+
+    def append(self, identifier, *args, **kwargs):
+        return self._call("append", identifier, *args, **kwargs)
+
+    def summary(self, identifier, *args):
+        return self._call("summary", identifier, *args)
+
+    def evidence(self, identifier, *args):
+        return self._call("evidence", identifier, *args)
+
+    def response(self, message_id, *args):
+        with self.repository.store.lock:
+            with self.repository.store.connect() as db:
+                row = db.execute("SELECT conversation_id FROM messages WHERE id=?", (message_id,)).fetchone()
+                if row is None:
+                    raise ConversationNotFound("Conversacion no encontrada.")
+                self._require(db, row[0])
+            return self.repository.response(message_id, *args)
+
+
+class ConversationNotFound(ValueError):
+    pass

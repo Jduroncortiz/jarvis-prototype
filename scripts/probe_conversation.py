@@ -1,20 +1,33 @@
 """Explicit synthetic physical probe; prints metrics, never reply text or keys."""
 import argparse
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPSConnection
+from http.cookies import SimpleCookie
+import getpass
 import json
-from pathlib import Path
 import time
+import sys
 from urllib.parse import urlsplit
 
 
-def probe(base, token_file):
+def probe(base, username, password):
     target = urlsplit(base)
-    if target.scheme != "http" or target.hostname not in ("jarvis.home", "127.0.0.1") or target.path or target.query or target.fragment or target.username:
+    if target.scheme not in ("http", "https") or target.hostname not in ("jarvis.home", "127.0.0.1") or target.path or target.query or target.fragment or target.username:
         raise ValueError("Origen de Jarvis no permitido.")
-    key = Path(token_file).read_text(encoding="ascii").strip()
-    headers = {"X-Jarvis-Key": key, "Origin": base, "Content-Type": "application/json"}
-    connection = HTTPConnection(target.hostname, target.port or 80, timeout=150)
+    headers = {"Origin": base, "Content-Type": "application/json"}
+    connection_type = HTTPSConnection if target.scheme == "https" else HTTPConnection
+    port = target.port or (443 if target.scheme == "https" else 80)
+    connection = connection_type(target.hostname, port, timeout=150)
     try:
+        connection.request("POST", "/api/login", json.dumps({"username": username, "password": password}), headers)
+        response = connection.getresponse()
+        actor = json.loads(response.read(65537))
+        if response.status != 200:
+            raise ValueError("No se pudo iniciar sesion.")
+        cookie = SimpleCookie(response.getheader("Set-Cookie"))
+        headers.update({"Cookie": "jarvis_session=" + cookie["jarvis_session"].value,
+                        "X-CSRF-Token": actor["csrf"]})
+        connection.close()
+        connection = connection_type(target.hostname, port, timeout=150)
         connection.request("POST", "/api/conversations", json.dumps({"title": "Validacion sintetica streaming"}), headers)
         response = connection.getresponse()
         conversation = json.loads(response.read(65537))
@@ -23,7 +36,7 @@ def probe(base, token_file):
         identifier = conversation["id"]
         connection.close()
         started, first_delta, final = time.monotonic(), None, None
-        connection = HTTPConnection(target.hostname, target.port or 80, timeout=150)
+        connection = connection_type(target.hostname, port, timeout=150)
         connection.connect()
         active_socket = connection.sock
         connection.request("POST", f"/api/conversations/{identifier}/stream", json.dumps({
@@ -57,11 +70,22 @@ def probe(base, token_file):
                 "truncated": final.get("truncated", False), "error_code": final.get("code")}
     finally:
         connection.close()
+        if "Cookie" in headers:
+            connection = connection_type(target.hostname, port, timeout=5)
+            try:
+                connection.request("POST", "/api/logout", "{}", headers)
+                response = connection.getresponse()
+                response.read(65537)
+                response.close()
+            finally:
+                connection.close()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="http://jarvis.home")
-    parser.add_argument("--token-file", required=True)
+    parser.add_argument("--user", required=True)
     args = parser.parse_args()
-    print(json.dumps(probe(args.base, args.token_file)))
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        parser.error("Terminal interactiva requerida para la contrasena.")
+    print(json.dumps(probe(args.base, args.user, getpass.getpass("Contrasena: "))))

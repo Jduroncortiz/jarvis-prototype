@@ -1,5 +1,9 @@
 # C: consulta web e integracion
 
+Documento historico de C. La rama multiusuario sustituye la clave del navegador
+por sesiones: seguir [la nueva guia](multiuser-auth.md). Probe ahora usa --user
+y contrasena interactiva, no --token-file.
+
 Rama codex/web-tools; base #27/B 8f33fc51c1a92206d708ed68c04cb1ef45082682.
 Depende de #26/A y #25; PR separado/en borrador. Sin merge ni cierres.
 Plan previo next-stage-plan.md. Base LAN jarvis.home confirmada por usuario;

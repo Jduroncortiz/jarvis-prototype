@@ -10,6 +10,14 @@ services:
       JARVIS_MODEL_PROVIDER: fake-test
       JARVIS_MODE: test
       JARVIS_LOG_LEVEL: INFO
+      JARVIS_STATE_DIR: /state
+      JARVIS_PUBLIC_ORIGIN: ${JARVIS_PUBLIC_ORIGIN:-http://jarvis.home}
+    volumes:
+      - jarvis-state:/state
+    mem_limit: 256m
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     networks: [local-only]
     restart: unless-stopped
     healthcheck:
@@ -51,3 +59,6 @@ networks:
     internal: true
   ingress-only:
     internal: false
+
+volumes:
+  jarvis-state:

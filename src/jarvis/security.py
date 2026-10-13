@@ -1,6 +1,7 @@
-"""Shared LAN operator key, never a query parameter or cookie."""
+"""Internal runtime control secret. Not accepted as a browser credential."""
 import hmac
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 class AccessPolicy:
@@ -8,7 +9,8 @@ class AccessPolicy:
         self.token = Path(token_file).read_text(encoding="ascii").strip()
         if len(self.token) < 32 or len(self.token) > 256 or not self.token.isalnum():
             raise ValueError("Clave administrativa invalida.")
-        if not origin.startswith("http://") or "/" in origin[7:]:
+        parsed = urlsplit(origin)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.path or parsed.query or parsed.fragment or parsed.username:
             raise ValueError("Origen LAN exacto requerido.")
         self.origin = origin
 

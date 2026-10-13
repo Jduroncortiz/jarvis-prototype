@@ -51,22 +51,24 @@ class Coordinator:
         profile = getattr(self._provider, "profile", None)
         return profile.summary() if profile else None
 
-    def handle_message(self, message: str) -> ChatResult:
+    def handle_message(self, message: str, options=None, request_id=None) -> ChatResult:
         if not isinstance(message, str):
             raise ValueError("El mensaje debe ser una cadena de texto.")
         cleaned_message = message.strip()
         if not cleaned_message:
             raise ValueError("El mensaje no puede estar vacio.")
+        if len(cleaned_message.encode("utf-8")) > 4096:
+            raise ValueError("Mensaje supera 4 KiB.")
 
-        request_id = str(uuid4())
+        request_id = request_id or str(uuid4())
         LOGGER.info(
             "chat_request_received",
             extra={"request_id": request_id, "message_length": len(cleaned_message)},
         )
 
         request = ModelRequest(request_id=request_id, message=cleaned_message)
-        if self.options_store:
-            options = self.options_store.options()
+        if options is not None or self.options_store:
+            options = options if options is not None else self.options_store.options()
             deadline = time.monotonic() + options["timeout"]
             if not self.ready():
                 raise ModelUnavailable("Modelo no disponible.")
@@ -75,6 +77,7 @@ class Coordinator:
             reserve = getattr(getattr(self._provider, "profile", None), "reserve_tokens", 0)
             available = self._provider.capabilities.context_tokens - tokens - reserve
             desired = options["manual_tokens"] if options["length_mode"] == "manual" else 768
+            desired = min(desired, options.get("output_limit", 1536))
             limit = min(desired, available, self._provider.capabilities.max_output_tokens)
             if limit < 1 or (options["length_mode"] == "manual" and limit < desired):
                 raise ModelContextExceeded("Mensaje y salida manual exceden el contexto.")
