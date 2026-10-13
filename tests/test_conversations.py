@@ -77,10 +77,39 @@ class ConversationsTest(unittest.TestCase):
 
     def test_context_exceeded_is_controlled_and_original_remains(self):
         identifier = self.repository.create()["id"]
-        events = self.send(identifier, "word " * 2200)
+        self.provider.capabilities = ProviderCapabilities(1024, 512, True)
+        events = self.send(identifier, "w " * 1700)
         self.assertEqual(events[-1]["finish_reason"], "error")
         self.assertEqual(events[-1]["code"], "context_exceeded")
         self.assertEqual(len(self.repository.get(identifier)["messages"]), 1)
+
+    def test_transport_guard_summarizes_before_oversized_tokenizer_request(self):
+        identifier = self.repository.create()["id"]
+        for n in range(70):
+            self.repository.append(identifier, "user" if n % 2 == 0 else "assistant", "x" * 1000)
+        original = self.provider.count_tokens
+        sizes = []
+        def count(turns, *args):
+            sizes.append(sum(len(t.content.encode()) for t in turns))
+            return original(turns, *args)
+        self.provider.count_tokens = count
+        events = self.send(identifier, "Nuevo turno")
+        self.assertTrue(any(e["type"] == "context" for e in events))
+        self.assertTrue(all(size <= 48000 for size in sizes))
+        self.assertEqual(self.repository.get(identifier)["messages"][0]["content"], "x" * 1000)
+
+    def test_message_size_limit_and_response_size_cleanup(self):
+        identifier = self.repository.create()["id"]
+        events = self.send(identifier, "x" * 4097)
+        self.assertEqual(events[-1]["finish_reason"], "error")
+        self.assertEqual(self.repository.get(identifier)["messages"], [])
+        # A real provider stream is a closable generator.
+        def stream(request):
+            yield ModelDelta("x" * 16385)
+        self.provider.stream = stream
+        events = self.send(identifier, "Hola")
+        self.assertEqual(events[-1]["finish_reason"], "error")
+        self.assertFalse(self.service.slot.locked())
 
     def test_cancel_busy_and_generator_disconnect_cleanup(self):
         identifier = self.repository.create()["id"]
@@ -122,6 +151,7 @@ class ConversationsTest(unittest.TestCase):
         self.assertIn("primera parte", str(request.turns))
         self.assertEqual(request.max_tokens, 600)
         self.assertEqual(self.store.options()["length_mode"], "auto")
+        self.assertEqual(self.repository.reset_options(identifier)["options"], {})
 
     def test_sse_reaches_http_and_unauthorized_cannot_read(self):
         token = Path(self.directory.name) / "token"

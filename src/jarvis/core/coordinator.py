@@ -27,6 +27,10 @@ class Coordinator:
         self.options_store = None
 
     @property
+    def provider(self):
+        return self._provider
+
+    @property
     def provider_name(self) -> str:
         return self._provider.name
 

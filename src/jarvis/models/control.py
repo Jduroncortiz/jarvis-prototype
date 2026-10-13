@@ -38,7 +38,7 @@ def ready_profile(port, profile):
         return (isinstance(template, str) and hashlib.sha256(template.encode()).hexdigest() == profile.template_sha256
                 and data.get("default_generation_settings", {}).get("n_ctx") == profile.context_tokens
                 and (data.get("model_alias") == profile.alias or profile.alias in data.get("model_aliases", [])))
-    except (OSError, ValueError, TypeError, AttributeError, HTTPException):
+    except (OSError, ValueError, TypeError, AttributeError, RecursionError, HTTPException):
         return False
     finally:
         connection.close()
@@ -106,6 +106,9 @@ class ModelControl:
         if getattr(self.server.child, "process", None) is not None:
             raise RuntimeError("previous_child_still_running")
         self.server.child = self.factory(profile)
+        if self.shutdown.is_set():
+            self.server.child.stop()
+            raise RuntimeError("shutdown")
         self.server.profile = profile
         if not self.server.child.start():
             raise RuntimeError("verified_launch_failed")

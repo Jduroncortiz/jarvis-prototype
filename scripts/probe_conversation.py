@@ -1,0 +1,67 @@
+"""Explicit synthetic physical probe; prints metrics, never reply text or keys."""
+import argparse
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import time
+from urllib.parse import urlsplit
+
+
+def probe(base, token_file):
+    target = urlsplit(base)
+    if target.scheme != "http" or target.hostname not in ("jarvis.home", "127.0.0.1") or target.path or target.query or target.fragment or target.username:
+        raise ValueError("Origen de Jarvis no permitido.")
+    key = Path(token_file).read_text(encoding="ascii").strip()
+    headers = {"X-Jarvis-Key": key, "Origin": base, "Content-Type": "application/json"}
+    connection = HTTPConnection(target.hostname, target.port or 80, timeout=150)
+    try:
+        connection.request("POST", "/api/conversations", json.dumps({"title": "Validacion sintetica streaming"}), headers)
+        response = connection.getresponse()
+        conversation = json.loads(response.read(65537))
+        if response.status != 201:
+            raise ValueError("No se pudo crear conversacion de prueba.")
+        identifier = conversation["id"]
+        connection.close()
+        started, first_delta, final = time.monotonic(), None, None
+        connection = HTTPConnection(target.hostname, target.port or 80, timeout=150)
+        connection.connect()
+        active_socket = connection.sock
+        connection.request("POST", f"/api/conversations/{identifier}/stream", json.dumps({
+            "message": "Explica en espanol de forma desarrollada cinco diferencias entre RAM y SSD, con ejemplos y una conclusion."}), headers)
+        response = connection.getresponse()
+        if response.status != 200:
+            raise ValueError("Stream no disponible.")
+        headers_seconds = time.monotonic()-started
+        while True:
+            remaining = 150 - (time.monotonic()-started)
+            if remaining <= 0:
+                raise TimeoutError("Plazo de prueba agotado.")
+            active_socket.settimeout(remaining)
+            line = response.readline(65537)
+            if len(line) > 65536:
+                raise ValueError("Evento excesivo.")
+            if not line:
+                break
+            if not line.startswith(b"data: "):
+                continue
+            event = json.loads(line[6:])
+            if event["type"] == "delta" and event.get("text") and first_delta is None:
+                first_delta = time.monotonic()-started
+            if event["type"] == "done":
+                final = event
+        if final is None:
+            raise ValueError("Stream incompleto.")
+        return {"conversation_id": identifier, "http_headers_seconds": headers_seconds,
+                "chat_first_content_seconds": first_delta, "chat_complete_seconds": time.monotonic()-started,
+                "finish_reason": final["finish_reason"], "usage": final.get("usage"),
+                "truncated": final.get("truncated", False), "error_code": final.get("code")}
+    finally:
+        connection.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default="http://jarvis.home")
+    parser.add_argument("--token-file", required=True)
+    args = parser.parse_args()
+    print(json.dumps(probe(args.base, args.token_file)))

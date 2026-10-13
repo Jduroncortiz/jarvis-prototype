@@ -20,6 +20,9 @@ class Conversations:
                 CREATE TABLE IF NOT EXISTS summaries (
                   id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL,
                   covered TEXT NOT NULL, content TEXT NOT NULL, digest TEXT NOT NULL, created REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS web_runs (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL,
+                  request_id TEXT NOT NULL, evidence TEXT NOT NULL);
             ''')
             db.execute("UPDATE messages SET status='interrupted', finish_reason='interrupted' WHERE status='pending'")
 
@@ -47,6 +50,8 @@ class Conversations:
             result["messages"] = [dict(row) for row in db.execute("SELECT * FROM messages WHERE conversation_id=? ORDER BY id", (identifier,))]
             result["summaries"] = [{**dict(row), "covered": json.loads(row["covered"])} for row in
                                    db.execute("SELECT * FROM summaries WHERE conversation_id=? ORDER BY id", (identifier,))]
+            result["web_runs"] = [{"request_id": row["request_id"], "evidence": json.loads(row["evidence"])} for row in
+                                  db.execute("SELECT * FROM web_runs WHERE conversation_id=? ORDER BY id", (identifier,))]
             return result
 
     def update_options(self, identifier, options):
@@ -61,16 +66,25 @@ class Conversations:
 
     def delete(self, identifier):
         with self.store.connect() as db:
-            for table in ("messages", "summaries"):
+            for table in ("messages", "summaries", "web_runs"):
                 db.execute(f"DELETE FROM {table} WHERE conversation_id=?", (identifier,))
             db.execute("DELETE FROM conversations WHERE id=?", (identifier,))
+
+    def reset_options(self, identifier):
+        with self.store.connect() as db:
+            if db.execute("UPDATE conversations SET options='{}' WHERE id=?", (identifier,)).rowcount != 1:
+                raise ValueError("Conversacion no encontrada.")
+        return self.get(identifier)
 
     def append(self, identifier, role, content, status="complete", request_id=None):
         with self.store.connect() as db:
             if db.execute("SELECT id FROM conversations WHERE id=?", (identifier,)).fetchone() is None:
                 raise ValueError("Conversacion no encontrada.")
-            if db.execute("SELECT COUNT(*) FROM messages WHERE conversation_id=?", (identifier,)).fetchone()[0] >= 2000:
+            if db.execute("SELECT COUNT(*) FROM messages WHERE conversation_id=?", (identifier,)).fetchone()[0] >= 1000:
                 raise ValueError("Limite de historial alcanzado; crear otra conversacion.")
+            if role == "user":
+                db.execute("UPDATE conversations SET title=? WHERE id=? AND title='Nueva conversacion'",
+                           (" ".join(content.split())[:60] or "Nueva conversacion", identifier))
             cursor = db.execute("INSERT INTO messages(conversation_id,role,content,status,request_id) VALUES(?,?,?,?,?)",
                                 (identifier, role, content, status, request_id))
             return cursor.lastrowid
@@ -87,3 +101,8 @@ class Conversations:
                 return row[0]
             return db.execute("INSERT INTO summaries(conversation_id,covered,content,digest,created) VALUES(?,?,?,?,?)",
                               (identifier, json.dumps(covered), text, digest, time.time())).lastrowid
+
+    def evidence(self, identifier, request_id, result):
+        with self.store.connect() as db:
+            db.execute("INSERT INTO web_runs(conversation_id,request_id,evidence) VALUES(?,?,?)",
+                       (identifier, request_id, json.dumps(result)))

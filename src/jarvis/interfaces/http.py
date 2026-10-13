@@ -13,7 +13,9 @@ from jarvis.security import AccessPolicy
 from jarvis.interfaces.settings_page import SETTINGS_HTML
 from jarvis.interfaces.chat_page import CHAT_HTML
 from jarvis.core.sessions import Sessions
+from jarvis.tools.client import ToolsClient
 from dataclasses import asdict
+import os
 
 LOGGER = logging.getLogger("jarvis.http")
 MAX_BODY_BYTES = 64 * 1024
@@ -244,13 +246,15 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         if self.path == "/api/settings":
             if not self._authorize():
                 return
-            provider = self.server.coordinator._provider
+            provider = self.server.coordinator.provider
             try:
                 status = provider.control_status() if hasattr(provider, "control_status") else {
                     "provider": provider.name, "status": "fake-test", "profiles": [], "operation": None}
                 provider.ready() if hasattr(provider, "ready") else None
                 self._send_json({**status, "options": self.server.store.options(),
-                                 "capabilities": asdict(provider.capabilities)})
+                                 "capabilities": asdict(provider.capabilities),
+                                 "browsing": {"enabled_in_deployment": self.server.sessions.tools is not None,
+                                              "backend": os.getenv("JARVIS_SEARCH_BACKEND", "wikipedia")}})
             except ModelError as error:
                 self._send_json({"error": str(error), "code": error.code}, HTTPStatus(error.status))
             return
@@ -292,10 +296,19 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
                     self._send_json({"deleted": True})
                 elif len(parts) == 4 and parts[3] == "options":
                     self._send_json(self.server.sessions.repository.update_options(parts[2], payload))
+                elif len(parts) == 4 and parts[3] == "reset-options":
+                    self._send_json(self.server.sessions.repository.reset_options(parts[2]))
                 elif len(parts) == 4 and parts[3] == "stream":
                     if type(payload.get("continue", False)) is not bool:
                         raise ValueError("continue debe ser booleano.")
-                    self._stream(self.server.sessions.stream(parts[2], payload.get("message"), payload.get("continue", False)))
+                    if type(payload.get("web_requested", False)) is not bool:
+                        raise ValueError("web_requested debe ser booleano.")
+                    if not payload.get("continue", False):
+                        message = payload.get("message")
+                        if not isinstance(message, str) or not message.strip() or len(message.encode("utf-8")) > 4096:
+                            raise ValueError("Mensaje no vacio y maximo 4 KiB requerido.")
+                    self._stream(self.server.sessions.stream(parts[2], payload.get("message"), payload.get("continue", False),
+                                                            payload.get("web_requested", False)))
                 else:
                     self._send_json({"error": "No encontrado"}, HTTPStatus.NOT_FOUND)
             except RequestBodyError as error:
@@ -315,10 +328,17 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
                 if self.path == "/api/settings":
                     self._send_json({"options": self.server.store.update_options(payload)})
                 else:
-                    provider = self.server.coordinator._provider
+                    provider = self.server.coordinator.provider
                     if not hasattr(provider, "activate"):
                         raise ValueError("fake-test no activa modelos reales.")
-                    self._send_json(provider.activate(payload.get("profile")), HTTPStatus.ACCEPTED)
+                    if not self.server.sessions.slot.acquire(blocking=False):
+                        from jarvis.models.errors import ModelBusy
+                        raise ModelBusy("Terminar o cancelar la conversacion activa antes de cambiar modelo.")
+                    try:
+                        operation = provider.activate(payload.get("profile"))
+                        self._send_json(operation, HTTPStatus.ACCEPTED)
+                    finally:
+                        self.server.sessions.slot.release()
             except RequestBodyError as error:
                 self.close_connection = True
                 self._send_json({"error": str(error)}, error.status)
@@ -455,7 +475,7 @@ def make_server(settings: Settings) -> JarvisHttpServer:
         server.access = AccessPolicy(settings.admin_token_file, settings.public_origin)
         server.store = StateStore(settings.state_dir)
         coordinator.options_store = server.store
-        server.sessions = Sessions(server.store, provider)
+        server.sessions = Sessions(server.store, provider, ToolsClient(settings.tools_token_file) if settings.tools_token_file else None)
         if hasattr(provider, "control_key"):
             provider.control_key = server.access.token
             provider.dynamic_profiles = True
