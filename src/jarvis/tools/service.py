@@ -39,6 +39,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             self.send_json({"error": "tools_busy"}, 429)
             return
+        status = 200
         try:
             lengths = self.headers.get_all("Content-Length", [])
             if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit()
@@ -47,8 +48,7 @@ class Handler(BaseHTTPRequestHandler):
             size = int(lengths[0])
             if size > 4096:
                 self.close_connection = True
-                self.send_json({"error": "body_too_large"}, 413)
-                return
+                raise WebError("body_too_large")
             self.connection.settimeout(5)
             body = self.rfile.read(size)
             if len(body) != size:
@@ -56,13 +56,19 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(body)
             if not isinstance(payload, dict) or set(payload) - {"query", "url", "seconds"}:
                 raise WebError("invalid_payload")
-            self.send_json(lookup(payload.get("query"), payload.get("url"), payload.get("seconds", 20)))
+            result = lookup(payload.get("query"), payload.get("url"), payload.get("seconds", 20))
         except (ValueError, OSError, RecursionError) as error:
             self.close_connection = True
             category = str(error) if isinstance(error, WebError) else "invalid_body_or_network"
-            self.send_json({"found": [], "read": [], "errors": [category], "error": "Consulta web no disponible."}, 400)
+            result = {"found": [], "read": [], "errors": [category], "error": "Consulta web no disponible."}
+            status = 413 if category == "body_too_large" else 400
         finally:
             self.server.slot.release()
+        # A slow/disconnected client must not retain the single outgoing-tool slot.
+        try:
+            self.send_json(result, status)
+        except OSError:
+            pass
 
 
 def main():

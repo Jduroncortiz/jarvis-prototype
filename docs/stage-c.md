@@ -47,6 +47,12 @@ socket<=3 s/restante, 512 KiB por documento, extracto2400 caracteres/pagina
 (1200 por fuente enviados al modelo). Content-Encoding comprimido rechazado.
 JSON solo se admite para API enciclopedica fijada, no para lectura arbitraria.
 
+Correccion posterior en la MISMA rama #28: [plazo absoluto HTTP/TLS](web-deadline-fix.md)
+interrumpe tambien connect/handshake/cabeceras y metadatos chunked lentos;
+no basta el timeout por lectura. Cierra recursos/join del vigilante y libera
+slot antes de escribir al cliente. Regresiones locales y Docker/i7 pendientes
+se distinguen en esa guia; el SHA inicial no contenia esta correccion.
+
 SSRF: esquema/puerto/credenciales/control chars validados; TODAS las direcciones
 DNS deben ser globales. Bloquear privados/loopback/link-local/metadatos, Azure
 168.63.129.16, IPv4-mapped privado, 6to4/Teredo, multicast/reservados. Resolver

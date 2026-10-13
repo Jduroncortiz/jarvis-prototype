@@ -34,6 +34,9 @@ class Response:
         part, self.body = self.body[:count], self.body[count:]
         return part
 
+    def close(self):
+        pass
+
 
 class WebToolsTest(unittest.TestCase):
     def test_service_unauthorized_and_invalid_lengths_do_not_read_body(self):

@@ -9,6 +9,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import threading
 import time
 from urllib.parse import parse_qs, quote, urlencode, urljoin, urlsplit
 
@@ -69,23 +70,117 @@ def resolve_public(host, deadline):
         raise WebError("dns_failed_or_timeout") from None
 
 
+class NetworkDeadline:
+    """Own sockets before blocking I/O; abort without locking buffered readers."""
+    def __init__(self, deadline):
+        self.deadline = deadline
+        self.lock = threading.Lock()
+        self.sockets = []
+        self.expired = threading.Event()
+        self.closed = False
+        self.timer = None
+
+    def _close_sockets(self, interrupting=False):
+        for sock in self.sockets:
+            try:
+                # Bypass SSLSocket.shutdown: it mutates the live SSL object.
+                socket.socket.shutdown(sock, socket.SHUT_RDWR)
+            except OSError:
+                pass
+            if interrupting and isinstance(sock, ssl.SSLSocket):
+                continue  # Its I/O owner closes the wrapper after shutdown wakes it.
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+    def _check_locked(self):
+        remaining = self.deadline - time.monotonic()
+        if self.expired.is_set() or remaining <= 0:
+            self.expired.set()
+            self._close_sockets(interrupting=True)
+            raise WebError("web_timeout")
+        if self.closed:
+            raise WebError("web_timeout")
+        return remaining
+
+    def remaining(self):
+        with self.lock:
+            return min(3, self._check_locked())
+
+    def track(self, sock):
+        with self.lock:
+            self.sockets.append(sock)
+            self._check_locked()
+
+    def wrap_tls(self, context, sock, host):
+        # wrap_socket transfers the descriptor. Publish its new owner atomically;
+        # the handshake must happen OUTSIDE this lock so the timer can abort it.
+        with self.lock:
+            self._check_locked()
+            wrapped = context.wrap_socket(sock, server_hostname=host, do_handshake_on_connect=False)
+            self.sockets.append(wrapped)
+            self._check_locked()
+            return wrapped
+
+    def _expire(self):
+        with self.lock:
+            if not self.closed:
+                self.expired.set()
+                self._close_sockets(interrupting=True)
+
+    def start(self):
+        with self.lock:
+            remaining = self._check_locked()
+        # The watchdog uses the full budget, not the capped socket inactivity wait.
+        self.timer = threading.Timer(remaining, self._expire)
+        self.timer.name = "jarvis-web-deadline"
+        self.timer.daemon = True
+        try:
+            self.timer.start()
+        except RuntimeError as error:
+            raise WebError("deadline_worker_unavailable") from error
+        return self
+
+    def close(self):
+        if self.timer is not None:
+            self.timer.cancel()
+            if self.timer.ident is not None:
+                self.timer.join()  # Never let a callback outlive its connection or the slot.
+        with self.lock:
+            self.closed = True
+            self._close_sockets()
+
+
 class PinnedConnection(HTTPConnection):
     def __init__(self, host, address, port, timeout, tls):
         super().__init__(host, port, timeout=timeout)
         self.address, self.tls = address, tls
+        self.deadline_guard = None
 
     def connect(self):
-        self.sock = socket.create_connection((self.address, self.port), timeout=self.timeout)
+        guard = self.deadline_guard
+        if guard is None:
+            raise WebError("missing_deadline")
+        family = socket.AF_INET6 if ipaddress.ip_address(self.address).version == 6 else socket.AF_INET
+        self.sock = socket.socket(family, socket.SOCK_STREAM)
+        guard.track(self.sock)  # Must be visible to abort even while connect blocks.
+        self.sock.settimeout(guard.remaining())
+        self.sock.connect((self.address, self.port))  # Literal verified IP, no second DNS lookup.
+        guard.remaining()
         peer = self.sock.getpeername()[0]
         if not public_address(peer) or ipaddress.ip_address(peer) != ipaddress.ip_address(self.address):
             self.sock.close()
             raise WebError("blocked_peer")
+        # A raw control descriptor survives HTTPConnection.close on a buffered
+        # TLS response. shutdown on this duplicate interrupts the same TCP stream.
+        guard.track(self.sock.dup())
         if self.tls:
-            try:
-                self.sock = ssl.create_default_context().wrap_socket(self.sock, server_hostname=self.host)
-            except Exception:
-                self.sock.close()
-                raise
+            context = ssl.create_default_context()  # Keep CA verification and hostname/SNI.
+            self.sock = guard.wrap_tls(context, self.sock, self.host)
+            self.sock.settimeout(guard.remaining())
+            self.sock.do_handshake()
+            guard.remaining()
 
 
 class Fetcher:
@@ -102,14 +197,18 @@ class Fetcher:
             self.remaining -= 1
             connection = PinnedConnection(host, addresses[0], 443 if parts.scheme == "https" else 80,
                                           min(3, self.deadline - time.monotonic()), parts.scheme == "https")
+            response = None
+            guard = NetworkDeadline(self.deadline)
             try:
+                guard.start()
+                connection.deadline_guard = guard
                 path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
                 if parts.query:
                     path += "?" + parts.query
                 connection.request("GET", path, headers={"User-Agent": "JarvisPrototype/0.1 (https://github.com/Jduroncortiz/jarvis-prototype)", "Accept-Encoding": "identity",
                                                           "Accept": "text/html,text/plain,application/xhtml+xml"})
-                active_socket = connection.sock
                 response = connection.getresponse()
+                guard.remaining()
                 if response.status in (301, 302, 303, 307, 308):
                     destination = response.getheader("Location")
                     if not destination or hop == 2:
@@ -128,13 +227,10 @@ class Fetcher:
                     raise WebError("body_too_large_or_invalid")
                 data = bytearray()
                 while True:
-                    remaining = self.deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise WebError("web_timeout")
-                    if active_socket:
-                        active_socket.settimeout(min(3, remaining))
+                    guard.remaining()
                     # read1 does not wait to fill an entire block on a slow peer.
                     chunk = response.read1(8192)
+                    guard.remaining()
                     if not chunk:
                         break
                     data.extend(chunk)
@@ -147,11 +243,20 @@ class Fetcher:
                     text = data.decode(charset, errors="replace")
                 except LookupError:
                     raise WebError("invalid_charset") from None
+                guard.remaining()
                 return {"url": url, "media": media, "text": text}
             except (OSError, HTTPException) as error:
+                guard.remaining()  # Deadline expiry is distinct from an inactivity/network error.
                 raise WebError("network_failed_or_timeout") from error
             finally:
-                connection.close()
+                try:
+                    guard.close()
+                finally:
+                    try:
+                        if response is not None:
+                            response.close()
+                    finally:
+                        connection.close()
         raise WebError("redirect_limit")
 
 
