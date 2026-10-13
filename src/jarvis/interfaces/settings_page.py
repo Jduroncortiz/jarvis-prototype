@@ -26,17 +26,25 @@ output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;c
 <label>Navegacion<select name="web_mode"><option value="disabled">Desactivada</option><option value="automatic">Automatica</option><option value="requested">Bajo peticion</option></select></label>
 </div><button>Guardar</button></form><h2>Limites globales</h2><form id="limits" class="fields"><label>Timeout maximo<input name="timeout" type="number" min="1" max="120" required></label><label>Salida maxima<input name="output_tokens" type="number" min="1" max="1536" required></label><label>Conversaciones por cuenta<input name="conversations_per_user" type="number" min="1" max="100" required></label><button>Guardar limites</button></form></section></div></main>
 <script src="/session.js"></script><script>
-let polling=null, data=null; const q=s=>document.querySelector(s);
-function status(p){data=p;q('#active').textContent=`Activo: ${p.active||p.provider} | Estado: ${p.runtime?.state||p.status} | Contexto: ${p.capabilities.context_tokens} tokens`;
+let polling=null, data=null, selectedByUser=false, initialized=false, sending=false, uncertain=false;
+let intent=JSON.parse(sessionStorage.getItem('jarvis-model-operation')||'null'), refreshing=null;uncertain=!!intent; const q=s=>document.querySelector(s);
+const pending=p=>['verifying','loading','rolling_back'].includes(p?.stage);
+const states={loading:'Cargando',ready:'Preparado',busy:'Ocupado',restoring:'Restaurando',unavailable:'No disponible',exhausted:'No disponible',verifying:'Verificando'};
+function buttons(){q('#activate').disabled=sending||data?.role!=='admin'||!q('#profile').value||q('#profile').selectedOptions[0]?.disabled||pending(data?.operation)||(!uncertain&&q('#profile').value===data?.active);q('#activate').textContent=uncertain?'Reconciliar activacion':'Activar'}
+function status(p){data=p;q('#active').textContent=`Activo confirmado: ${p.active||p.provider||'Ninguno'} | ${states[p.runtime?.state]||p.status||'Estado desconocido'} | Contexto: ${p.capabilities.context_tokens} tokens`;
 q('#browsing').textContent=`Navegacion: ${p.browsing?.enabled_in_deployment?(p.browsing.backend==='wikipedia'?'Wikipedia en espanol (enciclopedica)':p.browsing.backend):'No instalada'}`;
-q('#operation').textContent=p.operation?`Operacion ${p.operation.id}: ${p.operation.stage}${p.operation.error?' / '+p.operation.error:''}`:'Sin operaciones';
+let op=intent?(p.operations||[]).find(o=>o.id===intent.id):p.operation;
+if(op&&intent){uncertain=false;if(!pending(op)){sessionStorage.removeItem('jarvis-model-operation');intent=null}}
+q('#operation').textContent=uncertain?'Respuesta no confirmada. Consulta el estado o reintenta con el mismo identificador.':op?`Objetivo: ${op.target} | ${op.stage}${op.error?' / '+op.error:''}`:'Sin operaciones';
 q('#deployment').textContent='Requieren reinicio del operador: memoria, hilos y contexto. Sin descarga ni eliminacion de artefactos desde esta pagina.';
-let selected=q('#profile').value;q('#profile').replaceChildren();for(let item of p.profiles||[]){let o=document.createElement('option');o.value=item.profile.id;o.textContent=`${item.profile.display_name} (${item.present?(item.size_matches?'presente, hash por verificar':'tamano incorrecto'):'no instalado'})`;o.disabled=!item.size_matches||!item.within_memory_budget;q('#profile').append(o)}if(selected)q('#profile').value=selected;
-q('#activate').disabled=p.role!=='admin'||!p.profiles?.length||['verifying','loading','rolling_back'].includes(p.operation?.stage);
+for(let item of p.profiles||[]){let o=[...q('#profile').options].find(o=>o.value===item.profile.id);if(!o){o=document.createElement('option');o.value=item.profile.id;q('#profile').append(o)}o.textContent=`${item.profile.display_name} (${item.present?(item.size_matches?'presente, hash por verificar':'tamano incorrecto'):'no instalado'})`;o.disabled=!item.size_matches||!item.within_memory_budget}
+if(!initialized){q('#profile').selectedIndex=-1;initialized=true}if(!selectedByUser&&p.active)q('#profile').value=p.active;buttons();
 q('#artifact').textContent='Perfiles fijados por revision y SHA-256. La presencia no confirma checksum ni compatibilidad fisica.'}
-async function refresh(fill=false){let p=await api('/api/settings');status(p);if(fill){for(let [k,v] of Object.entries(p.options)){let e=q(`#options [name="${k}"]`);if(e)e.value=v}for(let [k,v] of Object.entries(p.limits)){let e=q(`#limits [name="${k}"]`);if(e)e.value=v}}q('#settings').hidden=false}
-sessionReady.then(async()=>{await refresh(true);polling=setInterval(()=>refresh().catch(showError),2000)}).catch(showError);
+async function refresh(fill=false){if(!refreshing)refreshing=api('/api/settings').finally(()=>refreshing=null);let p=await refreshing;status(p);if(fill){for(let [k,v] of Object.entries(p.options)){let e=q(`#options [name="${k}"]`);if(e)e.value=v}for(let [k,v] of Object.entries(p.limits)){let e=q(`#limits [name="${k}"]`);if(e)e.value=v}}q('#settings').hidden=false}
+async function poll(){try{await refresh()}catch(e){q('#notice').textContent='Estado no confirmado. Se volvera a consultar; no implica fallo de activacion.'}finally{polling=setTimeout(poll,2000)}}
+sessionReady.then(async()=>{await refresh(true);polling=setTimeout(poll,2000)}).catch(showError);
+q('#profile').onchange=()=>{selectedByUser=true;buttons()};
 q('#limits').onsubmit=async e=>{e.preventDefault();let p=Object.fromEntries(new FormData(e.target));for(let k in p)p[k]=Number(p[k]);try{await api('/api/limits',p);q('#notice').textContent='Limites guardados';await refresh(true)}catch(e){showError(e)}};
 q('#options').onsubmit=async e=>{e.preventDefault();let body=Object.fromEntries(new FormData(e.target));for(let k of ['manual_tokens','timeout','temperature','top_p','top_k','min_p','seed'])body[k]=Number(body[k]);try{await api('/api/settings',body);q('#notice').textContent='Configuracion guardada';await refresh(true)}catch(e){q('#notice').textContent=e.message}};
-q('#activate').onclick=async()=>{try{await api('/api/models/activate',{profile:q('#profile').value});await refresh()}catch(e){q('#notice').textContent=e.message}};
+q('#activate').onclick=async()=>{if(sending)return;if(!intent){intent={id:crypto.randomUUID(),profile:q('#profile').value};sessionStorage.setItem('jarvis-model-operation',JSON.stringify(intent))}sending=true;buttons();try{await api('/api/models/activate',{profile:intent.profile,operation_id:intent.id});uncertain=false;await refresh()}catch(e){uncertain=true;q('#notice').textContent='No se ha confirmado la respuesta. El timeout de transporte no confirma fallo de activacion. Consultando el runtime.'}finally{sending=false;buttons()}};
 </script></html>"""

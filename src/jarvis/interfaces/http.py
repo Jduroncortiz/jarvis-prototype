@@ -8,6 +8,7 @@ from jarvis.config import Settings
 from jarvis.core.coordinator import Coordinator
 from jarvis.core.sessions import Sessions
 from jarvis.models.registry import build_provider
+from jarvis.models.errors import ModelError
 from jarvis.security import AccessPolicy
 from jarvis.state import StateStore
 from jarvis.tools.client import ToolsClient
@@ -39,6 +40,12 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
+            provider = self.server.coordinator.provider
+            if hasattr(provider, "control_status"):
+                try:
+                    provider.control_status()
+                except ModelError:
+                    pass  # Transport uncertainty is not an activation failure.
             self._send_json({"status": "ok", "mode": self.server.coordinator.mode,
                              "provider": self.server.coordinator.provider_name,
                              "provider_status": self.server.coordinator.provider_status,

@@ -2,10 +2,11 @@
 from http.client import HTTPConnection, HTTPException
 import json
 import os
+import socket
 from pathlib import Path
 import threading
 import time
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from jarvis.models.profiles import PROFILE_PATH, load_profile, verify_artifact
 
@@ -21,12 +22,30 @@ def saved_profile(directory, fallback):
 
 def ready_profile(port, profile):
     connection = HTTPConnection("127.0.0.1", port, timeout=1)
+    expired = threading.Event()
+    sockets = []
+    def abort():
+        expired.set()
+        for active in sockets:
+            try:
+                active.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        connection.close()
+    timer = threading.Timer(2, abort)
+    timer.daemon = True
+    timer.start()
     try:
+        connection.connect()
+        sockets.append(connection.sock)
         connection.request("GET", "/health")
         response = connection.getresponse()
         if response.status != 200:
             return False
         response.read(4096)
+        if connection.sock is None:
+            connection.connect()
+            sockets.append(connection.sock)
         connection.request("GET", "/props")
         response = connection.getresponse()
         raw = response.read(65537)
@@ -35,12 +54,14 @@ def ready_profile(port, profile):
         import hashlib
         data = json.loads(raw)
         template = data.get("chat_template")
-        return (isinstance(template, str) and hashlib.sha256(template.encode()).hexdigest() == profile.template_sha256
+        return (not expired.is_set() and isinstance(template, str) and hashlib.sha256(template.encode()).hexdigest() == profile.template_sha256
                 and data.get("default_generation_settings", {}).get("n_ctx") == profile.context_tokens
                 and (data.get("model_alias") == profile.alias or profile.alias in data.get("model_aliases", [])))
     except (OSError, ValueError, TypeError, AttributeError, RecursionError, HTTPException):
         return False
     finally:
+        timer.cancel()
+        timer.join()
         connection.close()
 
 
@@ -53,11 +74,33 @@ class ModelControl:
         self.lock = threading.Lock()
         self.operation = None
         self.worker = None
+        self.observer = None
+        self.confirmed = None
+        self.operations = {}
+        journal = self.directory / "activation-operations.json"
+        if journal.exists():
+            records = json.loads(journal.read_text())["operations"]
+            for record in records[-32:]:
+                if record["stage"] in ("verifying", "loading", "rolling_back"):
+                    record.update(stage="interrupted", error="runtime_restarted")
+                self.operations[record["id"]] = record
+            self.operation = next(reversed(self.operations.values()), None)
         self.shutdown = threading.Event()
 
     def status(self):
         with self.lock:
             operation = dict(self.operation) if self.operation else None
+            recent = [dict(item) for item in self.operations.values()]
+            confirmed = self.confirmed
+        child = self.server.child
+        snapshot = child.snapshot()
+        active = (confirmed[2] if confirmed and confirmed[0] is child and
+                  confirmed[1] == snapshot.get("generation") and snapshot.get("state") == "ready" else None)
+        state = snapshot.get("state")
+        if operation and operation["stage"] in ("verifying", "loading", "rolling_back"):
+            state = "restoring" if operation["stage"] == "rolling_back" else "loading"
+        elif active and self.server.generation_lock.locked():
+            state = "busy"
         available = []
         for profile in profiles():
             path = self.models / profile.model_file
@@ -69,30 +112,72 @@ class ModelControl:
             available.append({"profile": profile.summary(), "present": size is not None,
                               "size_matches": size == profile.model_bytes,
                               "within_memory_budget": profile.deployment_memory_mib <= self.memory_mib})
-        return {"active": self.server.profile.id, "operation": operation,
-                "profiles": available, "runtime": self.server.child.snapshot(),
+        return {"active": active.id if active else None, "active_profile": active.summary() if active else None,
+                "configured": self.server.profile.id, "operation": operation, "operations": recent,
+                "profiles": available, "runtime": {**snapshot, "state": state},
                 "deployment": {"memory_mib": self.memory_mib, "restart_required": ["threads", "memory", "context"]}}
 
-    def activate(self, profile_id):
+    def activate(self, profile_id, operation_id=None):
         profile = load_profile(profile_id)
+        if operation_id is not None and not isinstance(operation_id, str):
+            raise ValueError("ID de operacion invalido.")
+        operation_id = str(UUID(operation_id)) if operation_id is not None else str(uuid4())
         if profile.deployment_memory_mib > self.memory_mib:
             raise ValueError("Perfil supera el limite de memoria del despliegue; requiere reinicio del operador.")
-        if not self.server.generation_lock.acquire(blocking=False):
-            raise BlockingIOError("Runtime ocupado; terminar o cancelar la peticion antes de activar.")
         with self.lock:
-            self.operation = {"id": str(uuid4()), "stage": "verifying", "target": profile.id, "error": None}
-        self.worker = threading.Thread(target=self._activate, args=(profile,), daemon=True)
-        self.worker.start()
-        return self.status()["operation"]
+            if operation_id in self.operations:
+                existing = self.operations[operation_id]
+                if existing["target"] != profile.id:
+                    raise ValueError("ID de operacion utilizado para otro perfil.")
+                return dict(existing)
+            if not self.server.generation_lock.acquire(blocking=False):
+                raise BlockingIOError("Runtime ocupado; terminar o cancelar la peticion antes de activar.")
+            self.operation = {"id": operation_id, "stage": "verifying", "target": profile.id, "error": None}
+            self.operations[operation_id] = self.operation
+            while len(self.operations) > 32:
+                del self.operations[next(iter(self.operations))]
+            accepted = dict(self.operation)
+            self.worker = threading.Thread(target=self._activate, args=(profile,), daemon=True)
+            self.worker.start()
+        # Acknowledge without snapshot, file IO, or waiting for the worker.
+        return accepted
 
     def _stage(self, stage, error=None):
         with self.lock:
             self.operation.update(stage=stage, error=error)
+        self._journal()
+
+    def _journal(self):
+        with self.lock:
+            records = [dict(item) for item in self.operations.values()]
+        self._atomic("activation-operations.json", {"version": 1, "operations": records})
+
+    def confirm(self, child, profile, generation):
+        if child is not self.server.child or profile is not self.server.profile:
+            return False
+        if not child.mark_ready(generation):
+            return False
+        with self.lock:
+            self.confirmed = (child, generation, profile)
+        return True
+
+    def start_observer(self):
+        def observe():
+            while not self.shutdown.is_set():
+                child, profile = self.server.child, self.server.profile
+                snapshot = child.snapshot()
+                if snapshot.get("running") and ready_profile(self.server.upstream_port, profile):
+                    self.confirm(child, profile, snapshot["generation"])
+                self.shutdown.wait(.5)
+        self.observer = threading.Thread(target=observe, name="runtime-readiness", daemon=True)
+        self.observer.start()
 
     def _wait(self, profile):
         deadline = time.monotonic() + self.timeout
         while not self.shutdown.is_set() and time.monotonic() < deadline:
             if ready_profile(self.server.upstream_port, profile):
+                child = self.server.child
+                self.confirm(child, profile, child.snapshot()["generation"])
                 return
             if self.server.child.snapshot().get("state") in ("exhausted", "unavailable"):
                 raise RuntimeError("runtime_unavailable")
@@ -116,11 +201,14 @@ class ModelControl:
         self._wait(profile)
 
     def _save(self, profile):
-        target = self.directory / "active-profile.json"
+        self._atomic("active-profile.json", {"profile": profile.id})
+
+    def _atomic(self, name, payload):
+        target = self.directory / name
         temp = self.directory / ("active-" + uuid4().hex + ".tmp")
         try:
             with temp.open("x", encoding="utf-8") as output:
-                json.dump({"profile": profile.id}, output)
+                json.dump(payload, output)
                 output.flush()
                 os.fsync(output.fileno())
             os.replace(temp, target)
@@ -131,6 +219,9 @@ class ModelControl:
         previous = self.server.profile
         changed = False
         try:
+            # Persist acceptance before any destructive work; retries after restart
+            # return interrupted, never silently launch the same operation twice.
+            self._journal()
             verify_artifact(self.models / profile.model_file, profile.model_bytes, profile.model_sha256)
             if self.shutdown.is_set():
                 return
@@ -159,3 +250,5 @@ class ModelControl:
         self.shutdown.set()
         if self.worker:
             self.worker.join(timeout=5)
+        if self.observer:
+            self.observer.join(timeout=5)

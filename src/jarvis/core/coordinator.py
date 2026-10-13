@@ -48,7 +48,7 @@ class Coordinator:
 
     @property
     def model_profile(self):
-        profile = getattr(self._provider, "profile", None)
+        profile = getattr(self._provider, "confirmed_profile", getattr(self._provider, "profile", None))
         return profile.summary() if profile else None
 
     def handle_message(self, message: str, options=None, request_id=None) -> ChatResult:

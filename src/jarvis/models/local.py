@@ -36,6 +36,7 @@ class LocalProvider:
         self.availability = "unknown"
         self.control_key = None
         self.dynamic_profiles = False
+        self.confirmed_profile = None
 
     @property
     def name(self) -> str:
@@ -131,9 +132,24 @@ class LocalProvider:
             if candidate.summary() != configured:
                 raise ModelUnavailable("Identidad del perfil activo invalida.")
             self.profile = candidate
+            self.confirmed_profile = candidate
 
     def control_status(self):
-        return self._json("GET", "/control", None, time.monotonic() + 2)
+        try:
+            status = self._json("GET", "/control", None, time.monotonic() + 2)
+            active = status.get("active_profile")
+            self.confirmed_profile = None
+            if active is not None:
+                candidate = load_profile(active.get("id"))
+                if candidate.summary() != active:
+                    raise ModelUnavailable("Identidad del perfil activo invalida.")
+                self.profile = self.confirmed_profile = candidate
+            self.availability = status.get("runtime", {}).get("state", "unknown")
+            return status
+        except ModelError:
+            self.confirmed_profile = None
+            self.availability = "unknown"
+            raise
 
     def _payload(self, request, stream=False):
         payload = self.profile.payload(request.message, SYSTEM_MESSAGE, stream=stream)
@@ -244,12 +260,15 @@ class LocalProvider:
                     pass
             self._slot.release()
 
-    def activate(self, profile):
+    def activate(self, profile, operation_id=None):
         load_profile(profile)  # Fail before network for unknown/unregistered artifacts.
         if not self._slot.acquire(blocking=False):
             raise ModelBusy("Peticion al proveedor activa.")
         try:
-            return self._json("POST", "/activate", {"profile": profile}, time.monotonic() + 2)
+            payload = {"profile": profile}
+            if operation_id is not None:
+                payload["operation_id"] = operation_id
+            return self._json("POST", "/activate", payload, time.monotonic() + 2)
         finally:
             self._slot.release()
 

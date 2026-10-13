@@ -23,6 +23,10 @@ class Child:
         self.model, self.model_lock = model, model_lock
         self.process = None
         self.lock = threading.Lock()
+        self.status_lock = threading.Lock()
+        self.cached_status = {"generation": 0, "state": "unavailable", "restarts": 0,
+                              "recovery_attempts": 0, "running": False}
+        self.ready_generation = None
         self.restarts = 0
         self.generation = 0
         self.state = "unavailable"
@@ -60,6 +64,8 @@ class Child:
 
     def _launch(self, reason):
         # The only Popen path, including all recovery and cancellation launches.
+        self.state = "verifying"
+        self._publish()
         try:
             verify_model(self.model, self.model_lock)
         except (OSError, ValueError) as error:
@@ -68,6 +74,7 @@ class Child:
             self._event("model_verification_failed", reason=reason,
                         failure="missing_or_unreadable" if isinstance(error, OSError) else str(error),
                         errno=getattr(error, "errno", None))
+            self._publish()
             return False
         try:
             if self.shutdown.is_set():
@@ -78,12 +85,14 @@ class Child:
             self.state = "unavailable"
             self._event("runtime_spawn_failed", reason=reason, errno=error.errno)
             self._schedule_recovery()
+            self._publish()
             return False
         self.generation += 1
         if self.generation > 1:
             self.restarts += 1
         self.state = "loading"
         self.retry_at = None
+        self._publish()
         self._event("runtime_started", reason=reason, pid=self.process.pid,
                     commit=self.model_lock.get("llama_commit"), attempts=self.recovery_attempts)
         threading.Thread(target=self._diagnostics, args=(self.process, self.generation), daemon=True).start()
@@ -137,6 +146,7 @@ class Child:
             if self.retry_at is not None and self.clock() >= self.retry_at:
                 self.recovery_attempts += 1
                 self._launch("recovery")
+            self._publish()
 
     def start_monitor(self):
         def monitor():
@@ -146,10 +156,27 @@ class Child:
         self.monitor.start()
 
     def snapshot(self):
-        with self.lock:
-            return {"generation": self.generation, "state": self.state,
-                    "restarts": self.restarts, "recovery_attempts": self.recovery_attempts,
-                    "running": self.state == "loading" and self.process is not None and self.process.poll() is None}
+        # Never acquire the lifecycle lock: checksum/start/stop may take minutes.
+        with self.status_lock:
+            return dict(self.cached_status)
+
+    def _publish(self):
+        running = self.state == "loading" and self.process is not None and self.process.poll() is None
+        with self.status_lock:
+            if not running:
+                self.ready_generation = None
+            self.cached_status = {"generation": self.generation,
+                                  "state": "ready" if running and self.ready_generation == self.generation else self.state,
+                                  "restarts": self.restarts, "recovery_attempts": self.recovery_attempts,
+                                  "running": running}
+
+    def mark_ready(self, generation):
+        with self.status_lock:
+            if self.cached_status["running"] and self.cached_status["generation"] == generation:
+                self.ready_generation = generation
+                self.cached_status["state"] = "ready"
+                return True
+            return False
 
     def connect(self, connection):
         with self.lock:
@@ -171,11 +198,13 @@ class Child:
                 except (OSError, subprocess.TimeoutExpired):
                     self.state = "unavailable"
                     self._event("runtime_stop_failed", reason=reason)
+                    self._publish()
                     return False  # Never launch a second child while the old one may live.
             except ProcessLookupError:
                 self.process.wait()
             self._event("runtime_intentional_exit", reason=reason, exit_code=self.process.returncode)
             self.process = None
+        self._publish()
         return True
 
     def stop(self):
@@ -186,6 +215,7 @@ class Child:
             self.retry_at = None
             self._stop("shutdown")
             self.state = "unavailable"
+            self._publish()
 
 
 class RuntimeServer(ThreadingHTTPServer):
@@ -238,7 +268,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/health":
             self.send_json({"error": "not_found"}, 404)
             return
-        snapshot = self.server.child.snapshot()
+        child, profile = self.server.child, self.server.profile
+        snapshot = child.snapshot()
         if not snapshot["running"]:
             self.send_json({"status": "unavailable", **snapshot}, 503)
             return
@@ -248,11 +279,10 @@ class Handler(BaseHTTPRequestHandler):
             response = connection.getresponse()
             ready = response.status == 200
             response.read(4096)
-            if ready and self.server.profile is not None:
+            if ready and profile is not None:
                 connection.request("GET", "/props")
                 props_response = connection.getresponse()
                 props = json.loads(props_response.read(65537))
-                profile = self.server.profile
                 template = props.get("chat_template")
                 ready = (props_response.status == 200 and isinstance(template, str) and
                          hashlib.sha256(template.encode()).hexdigest() == profile.template_sha256 and
@@ -262,8 +292,13 @@ class Handler(BaseHTTPRequestHandler):
             ready = False
         finally:
             connection.close()
+        if ready:
+            ready = child.mark_ready(snapshot["generation"])
+            if self.server.control:
+                ready = self.server.control.confirm(child, profile, snapshot["generation"]) and ready
+            snapshot = child.snapshot()
         self.send_json({"status": "ok" if ready else "unavailable",
-                        "profile": self.server.profile.summary() if self.server.profile else None,
+                        "profile": profile.summary() if profile else None,
                         **snapshot}, 200 if ready else 503)
 
     def do_POST(self):
@@ -296,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/activate":
             try:
-                operation = self.server.control.activate(payload.get("profile"))
+                operation = self.server.control.activate(payload.get("profile"), payload.get("operation_id"))
                 self.send_json(operation, 202)
             except BlockingIOError:
                 self.send_json({"error": "busy"}, 429)
@@ -384,8 +419,6 @@ def main():
     model = Path("/models") / profile.model_file
     command = profile.runtime_command(model, int(os.getenv("LLAMA_THREADS", str(lock["cpu_threads"]))))
     child = Child(command, model, {**profile.artifact(), "llama_commit": lock["llama_commit"]})
-    child.start()
-    child.start_monitor()
     server = RuntimeServer(("0.0.0.0", 8081), child, profile=profile)
     if control_dir:
         server.access = AccessPolicy(os.environ["JARVIS_ADMIN_TOKEN_FILE"], os.getenv("JARVIS_PUBLIC_ORIGIN", "http://jarvis.home"))
@@ -394,6 +427,10 @@ def main():
             return Child(selected.runtime_command(path, int(os.getenv("LLAMA_THREADS", str(lock["cpu_threads"])))),
                          path, {**selected.artifact(), "llama_commit": lock["llama_commit"]})
         server.control = ModelControl(server, factory, control_dir, "/models", budget)
+        server.control.start_observer()
+    child.start_monitor()
+    launcher = threading.Thread(target=child.start, name="runtime-startup", daemon=True)
+    launcher.start()
     try:
         server.serve_forever()
     finally:

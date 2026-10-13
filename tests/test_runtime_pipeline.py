@@ -30,6 +30,9 @@ class ChildMock:
         connection.connect()
         return self.restarts
 
+    def mark_ready(self, generation):
+        return generation == self.restarts
+
     def restart(self, expected_generation):
         self.restarts += 1
         self.release.set()
