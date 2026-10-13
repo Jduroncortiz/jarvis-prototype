@@ -50,14 +50,36 @@ def valid_url(url):
 RESOLVE_CODE = "import socket,json,sys;print(json.dumps(sorted({r[4][0] for r in socket.getaddrinfo(sys.argv[1],None,type=socket.SOCK_STREAM)})))"
 
 
-def resolve_public(host, deadline):
+def resolve_public(host, deadline, cancel=None):
     # Killable, fixed DNS helper: no shell and no model-provided commands.
     remaining = min(2, deadline - time.monotonic())
     if remaining <= 0:
         raise WebError("web_timeout")
     try:
-        result = subprocess.run([sys.executable, "-c", RESOLVE_CODE, host],
-                                capture_output=True, timeout=remaining, check=True)
+        if cancel is None:
+            result = subprocess.run([sys.executable, "-c", RESOLVE_CODE, host],
+                                    capture_output=True, timeout=remaining, check=True)
+        else:
+            limit = time.monotonic() + remaining
+            with subprocess.Popen([sys.executable, '-c', RESOLVE_CODE, host], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+                try:
+                    while True:
+                        cancel.check()
+                        wait = min(.05, limit - time.monotonic())
+                        if wait <= 0:
+                            raise WebError('dns_failed_or_timeout')
+                        try:
+                            output, _ = child.communicate(timeout=wait)
+                            if child.returncode != 0:
+                                raise WebError('dns_failed_or_timeout')
+                            result = subprocess.CompletedProcess([], 0, stdout=output)
+                            break
+                        except subprocess.TimeoutExpired:
+                            pass
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+                        child.communicate()
         if len(result.stdout) > 65536:
             raise ValueError()
         addresses = json.loads(result.stdout)
@@ -184,14 +206,17 @@ class PinnedConnection(HTTPConnection):
 
 
 class Fetcher:
-    def __init__(self, deadline=None, requests=6):
+    def __init__(self, deadline=None, requests=6, cancel=None):
         self.deadline = deadline if deadline is not None else time.monotonic() + 20
         self.remaining = requests
+        self.cancel = cancel
 
     def fetch(self, url, allowed_media=("text/html", "text/plain", "application/xhtml+xml")):
         for hop in range(3):
+            if self.cancel:
+                self.cancel.check()
             parts, host = valid_url(url)
-            addresses = resolve_public(host, self.deadline)  # EVERY redirect and fetch.
+            addresses = resolve_public(host, self.deadline, self.cancel) if self.cancel else resolve_public(host, self.deadline)
             if self.remaining <= 0 or time.monotonic() >= self.deadline:
                 raise WebError("query_budget_exceeded")
             self.remaining -= 1
@@ -200,6 +225,8 @@ class Fetcher:
             response = None
             guard = NetworkDeadline(self.deadline)
             try:
+                if self.cancel:
+                    self.cancel.add(guard)
                 guard.start()
                 connection.deadline_guard = guard
                 path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
@@ -244,6 +271,8 @@ class Fetcher:
                 except LookupError:
                     raise WebError("invalid_charset") from None
                 guard.remaining()
+                if self.cancel:
+                    self.cancel.check()
                 return {"url": url, "media": media, "text": text}
             except (OSError, HTTPException) as error:
                 guard.remaining()  # Deadline expiry is distinct from an inactivity/network error.
@@ -251,6 +280,8 @@ class Fetcher:
             finally:
                 try:
                     guard.close()
+                    if self.cancel:
+                        self.cancel.remove(guard)
                 finally:
                     try:
                         if response is not None:
@@ -314,8 +345,8 @@ def wiki_json(fetcher, parameters):
         raise WebError("invalid_search_response") from None
 
 
-def wiki_lookup(query, seconds):
-    fetcher = Fetcher(time.monotonic() + seconds)
+def wiki_lookup(query, seconds, cancel=None):
+    fetcher = Fetcher(time.monotonic() + seconds, cancel=cancel)
     try:
         result = wiki_json(fetcher, {"list": "search", "srsearch": query, "srlimit": 3})
         entries = result["query"]["search"]
@@ -346,17 +377,17 @@ def wiki_lookup(query, seconds):
         raise WebError(str(error) if isinstance(error, WebError) else "invalid_search_response") from None
 
 
-def lookup(query, url=None, seconds=20):
+def lookup(query, url=None, seconds=20, cancel=None, backend=None):
     if not isinstance(query, str) or len(query) > 240 or not query.strip():
         raise WebError("invalid_query")
     if type(seconds) not in (int, float) or not 1 <= seconds <= 20:
         raise WebError("invalid_timeout")
-    backend = os.getenv("JARVIS_SEARCH_BACKEND", "wikipedia")
+    backend = backend or os.getenv("JARVIS_SEARCH_BACKEND", "wikipedia")
     if url is None and backend == "wikipedia":
-        return wiki_lookup(query, seconds)
+        return wiki_lookup(query, seconds, cancel)
     if backend not in ("wikipedia", "duckduckgo-html"):
         raise WebError("unknown_search_backend")
-    fetcher = Fetcher(time.monotonic() + seconds)
+    fetcher = Fetcher(time.monotonic() + seconds, cancel=cancel)
     found, read, failures = [], [], []
     if url is None:
         response = fetcher.fetch("https://html.duckduckgo.com/html/?" + urlencode({"q": query}))
