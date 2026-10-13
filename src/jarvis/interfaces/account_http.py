@@ -105,8 +105,6 @@ class AccountRequestHandler(JarvisRequestHandler):
                 provider = self.server.coordinator.provider
                 status = provider.control_status() if hasattr(provider, "control_status") else {
                     "provider": provider.name, "status": "fake-test", "profiles": [], "operation": None}
-                if hasattr(provider, "ready"):
-                    provider.ready()
                 # Users can inspect the single global model, never its control secret.
                 self._send_json({**status, "options": self.server.store.options(), "limits": auth.limits(),
                                  "capabilities": asdict(provider.capabilities), "role": actor["role"],
@@ -181,7 +179,8 @@ class AccountRequestHandler(JarvisRequestHandler):
                     raise ModelBusy("Terminar o cancelar la operacion activa antes de cambiar el modelo global.")
                 try:
                     self._session(mutation=True, admin=True)
-                    self._send_json(provider.activate(body.get("profile")), 202)
+                    args = (body.get("profile"), body["operation_id"]) if "operation_id" in body else (body.get("profile"),)
+                    self._send_json(provider.activate(*args), 202)
                 finally:
                     self.server.sessions.slot.release()
             elif self.path == "/api/chat":

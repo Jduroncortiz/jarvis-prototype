@@ -66,7 +66,9 @@ class StreamPipelineTest(unittest.TestCase):
         class Child:
             generation = 0
             def snapshot(self):
-                return {"running": True, "state": "loading"}
+                return {"running": True, "state": "loading", "generation": self.generation}
+            def mark_ready(self, generation):
+                return self.generation == generation
             def connect(self, connection):
                 connection.connect()
                 return self.generation
