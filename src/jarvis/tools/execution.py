@@ -2,12 +2,14 @@
 from collections import OrderedDict, deque
 import copy
 import json
+import os
 import re
 import threading
 import time
 
 from jarvis.tools.web import Fetcher, WebError, lookup
 from jarvis.tools.weather import Weather
+from jarvis.tools.general import general_lookup
 
 
 class Cancellation:
@@ -118,8 +120,18 @@ class Engine:
                 args = payload['arguments']
                 if not isinstance(args, dict) or set(args) - {'query', 'url'}:
                     raise WebError('invalid_tool_arguments')
-                result = lookup(args.get('query'), args.get('url'), seconds, cancel=cancellation,
-                                backend='wikipedia' if payload['tool'] == 'wikipedia' else None)
+                query, url = args.get('query'), args.get('url')
+                if not isinstance(query, str) or not query.strip() or len(query) > 240:
+                    raise WebError('invalid_query')
+                if payload['tool'] == 'read' and not isinstance(url, str):
+                    raise WebError('invalid_url')
+                if payload['tool'] in ('search', 'wikipedia') and url is not None:
+                    raise WebError('invalid_tool_arguments')
+                if payload['tool'] != 'wikipedia' and (url is not None or os.getenv('JARVIS_SEARCH_BACKEND') == 'searxng'):
+                    result = general_lookup(query, url, started + seconds, cancellation, self.cache, key[0])
+                else:
+                    result = lookup(query, url, max(1, started + seconds - time.monotonic()), cancel=cancellation,
+                                    backend='wikipedia' if payload['tool'] == 'wikipedia' else None)
                 result['tool'] = payload['tool']
             else:
                 raise WebError('tool_not_available')

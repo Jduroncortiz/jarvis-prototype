@@ -1,6 +1,7 @@
 # Jarvis Prototype
 
 Entrega Internet encadenada: [meteorologia estructurada](docs/internet-weather.md).
+Segunda entrega: [SearXNG privado y lectura publica](docs/internet-search.md).
 Pruebas locales y consultas externas no sustituyen validacion Docker/i7.
 
 Plataforma modular de asistente personal para ejecutar en equipo propio mediante Docker Compose. Jarvis recibirá peticiones, recuperará contexto y ejecutará tareas con herramientas autorizadas. Voz, agentes especializados y conexiones externas se incorporarán por fases.

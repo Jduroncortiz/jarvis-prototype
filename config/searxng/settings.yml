@@ -1,0 +1,39 @@
+use_default_settings:
+  engines:
+    keep_only: [duckduckgo, bing]
+general:
+  debug: false
+  enable_metrics: false
+search:
+  formats: [json]
+  autocomplete: ""
+  favicon_resolver: ""
+  default_lang: es
+  safe_search: 1
+  max_page: 1
+server:
+  secret_key: overridden-from-file-in-wrapper
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  method: POST
+valkey:
+  url: false
+outgoing:
+  request_timeout: 3.0
+  max_request_timeout: 5.0
+  pool_connections: 4
+  retries: 0
+  max_redirects: 0
+  verify: true
+  enable_http2: false
+plugins: {}
+engines:
+  - name: duckduckgo
+    disabled: false
+    timeout: 3.0
+    enable_http3: false
+  - name: bing
+    disabled: false
+    timeout: 3.0
+    enable_http3: false
