@@ -172,7 +172,9 @@ class WebToolsTest(unittest.TestCase):
             self.assertEqual(events[-1]["finish_reason"], "stop")
             self.assertEqual(len(service.repository.get(identifier)["web_runs"]), 1)
             restarted = Sessions(store, provider, tools)
-            self.assertEqual(restarted.repository.get(identifier)["web_runs"][0]["evidence"], evidence)
+            saved = restarted.repository.get(identifier)["web_runs"][0]["evidence"]
+            self.assertEqual(saved["read"], evidence["read"])
+            self.assertEqual(saved["state"], "sources_read")
 
     def test_network_failure_skips_inference_and_returns_explicit_error(self):
         with tempfile.TemporaryDirectory() as directory:

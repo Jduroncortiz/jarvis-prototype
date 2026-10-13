@@ -29,6 +29,8 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [B: Conversaciones, contexto y streaming](docs/stage-b.md)
 - [C: Consulta web y validacion integrada](docs/stage-c.md)
 - [Multiusuario: actualizacion, HTTPS y restauracion en el i7](docs/multiuser-auth.md)
+- [Chat progresivo y estados de navegacion](docs/chat-navigation-fixes.md)
+- [Propuesta de buscador general autohospedado](docs/general-search-proposal.md)
 
 ## Empezar
 

@@ -82,7 +82,9 @@ class ConversationsTest(unittest.TestCase):
         events = self.send(identifier, "w " * 1700)
         self.assertEqual(events[-1]["finish_reason"], "error")
         self.assertEqual(events[-1]["code"], "context_exceeded")
-        self.assertEqual(len(self.repository.get(identifier)["messages"]), 1)
+        messages = self.repository.get(identifier)["messages"]
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(messages[-1]["finish_reason"], "error")
 
     def test_transport_guard_summarizes_before_oversized_tokenizer_request(self):
         identifier = self.repository.create()["id"]

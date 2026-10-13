@@ -116,7 +116,10 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self._send_json({"conversations": self.server.sessions.owned(owner).list()})
             elif self.path.startswith("/api/conversations/") and len(self.path.strip("/").split("/")) == 3:
                 conversation = self.server.sessions.owned(owner).get(self.path.split("/")[-1])
-                self._send_json({**conversation, "effective_options": auth.effective(owner, conversation["options"])})
+                effective = auth.effective(owner, conversation["options"])
+                self._send_json({**conversation, "effective_options": effective,
+                                 "browsing": self.server.sessions.browsing(effective["web_mode"]),
+                                 "operation": self.server.sessions.operation(conversation["id"], owner)})
             else:
                 self._send_json({"error": "No encontrado."}, 404)
         except (AuthError, ValueError, ModelError) as error:

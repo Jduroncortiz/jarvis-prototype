@@ -4,5 +4,6 @@ __pycache__/
 .venv/
 venv/
 .validation/
+node_modules/
 evaluation/results/
 .env.local
