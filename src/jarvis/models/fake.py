@@ -1,10 +1,12 @@
 from hashlib import sha256
 
-from jarvis.models.base import ModelRequest, ModelResponse
+from jarvis.models.base import ModelRequest, ModelResponse, ProviderCapabilities
 
 
 class FakeDeterministicProvider:
     """Provider for infrastructure tests; it is not an AI model."""
+
+    capabilities = ProviderCapabilities(2048, 1536, True)
 
     @property
     def name(self) -> str:

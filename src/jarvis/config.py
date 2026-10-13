@@ -12,6 +12,9 @@ class Settings:
     log_level: str
     model_timeout: float = 120
     model_profile: str = DEFAULT_PROFILE
+    state_dir: str | None = None
+    admin_token_file: str | None = None
+    public_origin: str = "http://jarvis.home"
 
 
 def load_settings() -> Settings:
@@ -23,4 +26,7 @@ def load_settings() -> Settings:
         log_level=os.getenv("JARVIS_LOG_LEVEL", "INFO"),
         model_timeout=float(os.getenv("JARVIS_MODEL_TIMEOUT", "120")),
         model_profile=os.getenv("JARVIS_MODEL_PROFILE", DEFAULT_PROFILE),
+        state_dir=os.getenv("JARVIS_STATE_DIR"),
+        admin_token_file=os.getenv("JARVIS_ADMIN_TOKEN_FILE"),
+        public_origin=os.getenv("JARVIS_PUBLIC_ORIGIN", "http://jarvis.home"),
     )

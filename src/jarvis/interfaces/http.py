@@ -8,6 +8,10 @@ from jarvis.config import Settings
 from jarvis.core.coordinator import Coordinator
 from jarvis.models.registry import build_provider
 from jarvis.models.errors import ModelError
+from jarvis.state import StateStore
+from jarvis.security import AccessPolicy
+from jarvis.interfaces.settings_page import SETTINGS_HTML
+from dataclasses import asdict
 
 LOGGER = logging.getLogger("jarvis.http")
 MAX_BODY_BYTES = 64 * 1024
@@ -135,6 +139,7 @@ INDEX_HTML = """<!doctype html>
     <main>
       <header>
         <h1>Jarvis</h1>
+        <a href="/settings">Configuracion</a>
         <p id="provider-status">Consultando proveedor...</p>
         <p>Cada mensaje es independiente; no se conserva historial.</p>
       </header>
@@ -201,6 +206,8 @@ class JarvisHttpServer(ThreadingHTTPServer):
     def __init__(self, server_address: tuple[str, int], coordinator: Coordinator) -> None:
         super().__init__(server_address, JarvisRequestHandler)
         self.coordinator = coordinator
+        self.store = None
+        self.access = None
 
 
 class JarvisRequestHandler(BaseHTTPRequestHandler):
@@ -213,6 +220,22 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         )
 
     def do_GET(self) -> None:
+        if self.path == "/settings":
+            self._send_text(SETTINGS_HTML, "text/html; charset=utf-8")
+            return
+        if self.path == "/api/settings":
+            if not self._authorize():
+                return
+            provider = self.server.coordinator._provider
+            try:
+                status = provider.control_status() if hasattr(provider, "control_status") else {
+                    "provider": provider.name, "status": "fake-test", "profiles": [], "operation": None}
+                provider.ready() if hasattr(provider, "ready") else None
+                self._send_json({**status, "options": self.server.store.options(),
+                                 "capabilities": asdict(provider.capabilities)})
+            except ModelError as error:
+                self._send_json({"error": str(error), "code": error.code}, HTTPStatus(error.status))
+            return
         if self.path == "/" or self.path == "/index.html":
             self._send_text(INDEX_HTML, "text/html; charset=utf-8")
             return
@@ -235,6 +258,27 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         self._send_json({"error": "No encontrado."}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
+        if self.path in ("/api/settings", "/api/models/activate"):
+            if not self._authorize(mutation=True):
+                self.close_connection = True
+                return
+            try:
+                payload = self._read_json()
+                if self.path == "/api/settings":
+                    self._send_json({"options": self.server.store.update_options(payload)})
+                else:
+                    provider = self.server.coordinator._provider
+                    if not hasattr(provider, "activate"):
+                        raise ValueError("fake-test no activa modelos reales.")
+                    self._send_json(provider.activate(payload.get("profile")), HTTPStatus.ACCEPTED)
+            except RequestBodyError as error:
+                self.close_connection = True
+                self._send_json({"error": str(error)}, error.status)
+            except ValueError as error:
+                self._send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+            except ModelError as error:
+                self._send_json({"error": str(error), "code": error.code}, HTTPStatus(error.status))
+            return
         if self.path != "/api/chat":
             self._send_json({"error": "No encontrado."}, HTTPStatus.NOT_FOUND)
             return
@@ -300,6 +344,15 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("El cuerpo debe ser un objeto JSON.")
         return payload
 
+    def _authorize(self, mutation=False):
+        if self.server.store is None or self.server.access is None:
+            self._send_json({"error": "Configuracion persistente no habilitada."}, HTTPStatus.SERVICE_UNAVAILABLE)
+            return False
+        if not self.server.access.allows(self.headers, mutation):
+            self._send_json({"error": "No autorizado u origen invalido."}, HTTPStatus.FORBIDDEN)
+            return False
+        return True
+
     def _send_json(
         self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK
     ) -> None:
@@ -319,6 +372,8 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(body)
 
@@ -326,7 +381,14 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
 def make_server(settings: Settings) -> JarvisHttpServer:
     provider = build_provider(settings.provider, settings.model_timeout, settings.model_profile)
     coordinator = Coordinator(provider=provider, mode="local-cpu" if settings.provider == "llama-cpp-local" else "test")
-    return JarvisHttpServer((settings.host, settings.port), coordinator)
+    server = JarvisHttpServer((settings.host, settings.port), coordinator)
+    if settings.state_dir:
+        server.access = AccessPolicy(settings.admin_token_file, settings.public_origin)
+        server.store = StateStore(settings.state_dir)
+        if hasattr(provider, "control_key"):
+            provider.control_key = server.access.token
+            provider.dynamic_profiles = True
+    return server
 
 
 def serve(settings: Settings) -> None:

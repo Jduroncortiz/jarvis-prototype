@@ -1,0 +1,29 @@
+# Apply before the preserved operator LAN overrides. State paths must exist.
+services:
+  jarvis-web:
+    environment:
+      JARVIS_STATE_DIR: /state
+      JARVIS_ADMIN_TOKEN_FILE: /run/secrets/jarvis-admin
+      JARVIS_PUBLIC_ORIGIN: ${JARVIS_PUBLIC_ORIGIN:-http://jarvis.home}
+    secrets: [jarvis-admin]
+    volumes:
+      - type: bind
+        source: ${JARVIS_STATE_ROOT:-/srv/data/jarvis/state}/web
+        target: /state
+        bind: {create_host_path: false}
+  llama-runtime:
+    environment:
+      JARVIS_RUNTIME_STATE_DIR: /state
+      JARVIS_ADMIN_TOKEN_FILE: /run/secrets/jarvis-admin
+      JARVIS_PUBLIC_ORIGIN: ${JARVIS_PUBLIC_ORIGIN:-http://jarvis.home}
+      JARVIS_RUNTIME_MEMORY_MIB: 6144
+    mem_limit: 6144m
+    secrets: [jarvis-admin]
+    volumes:
+      - type: bind
+        source: ${JARVIS_STATE_ROOT:-/srv/data/jarvis/state}/runtime
+        target: /state
+        bind: {create_host_path: false}
+secrets:
+  jarvis-admin:
+    file: ${JARVIS_ADMIN_TOKEN_PATH:-/srv/data/jarvis/state/admin-token}

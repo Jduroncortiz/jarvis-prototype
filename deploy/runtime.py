@@ -9,6 +9,8 @@ import subprocess
 import threading
 import time
 from jarvis.models.profiles import DEFAULT_PROFILE, load_profile, verify_artifact
+from jarvis.models.control import ModelControl, saved_profile
+from jarvis.security import AccessPolicy
 
 
 def verify_model(model, lock):
@@ -68,6 +70,8 @@ class Child:
                         errno=getattr(error, "errno", None))
             return False
         try:
+            if self.shutdown.is_set():
+                return False
             self.process = subprocess.Popen(self.command, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT)
         except OSError as error:
@@ -197,6 +201,8 @@ class RuntimeServer(ThreadingHTTPServer):
         self.active_generation = None
         self.state_lock = threading.Lock()
         self.generation_lock = threading.Lock()
+        self.control = None
+        self.access = None
 
     def cancel(self, request_id):
         with self.state_lock:
@@ -223,6 +229,12 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_GET(self):
+        if self.path == "/control" and self.server.control:
+            if not self.server.access.allows(self.headers):
+                self.send_json({"error": "unauthorized"}, 403)
+            else:
+                self.send_json(self.server.control.status())
+            return
         if self.path != "/health":
             self.send_json({"error": "not_found"}, 404)
             return
@@ -255,7 +267,10 @@ class Handler(BaseHTTPRequestHandler):
                         **snapshot}, 200 if ready else 503)
 
     def do_POST(self):
-        if self.path not in ("/cancel", "/v1/chat/completions", "/v1/chat/completions/input_tokens"):
+        if self.path == "/activate" and (not self.server.control or not self.server.access.allows(self.headers)):
+            self.send_json({"error": "unauthorized"}, 403)
+            return
+        if self.path not in ("/activate", "/cancel", "/v1/chat/completions", "/v1/chat/completions/input_tokens"):
             self.send_json({"error": "not_found"}, 404)
             return
         try:
@@ -278,6 +293,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/cancel":
             self.send_json({"cancelled": self.server.cancel(payload.get("request_id"))})
+            return
+        if self.path == "/activate":
+            try:
+                operation = self.server.control.activate(payload.get("profile"))
+                self.send_json(operation, 202)
+            except BlockingIOError:
+                self.send_json({"error": "busy"}, 429)
+            except (ValueError, TypeError):
+                self.send_json({"error": "invalid_profile_or_memory"}, 400)
             return
         if self.server.profile is not None:
             profile = self.server.profile
@@ -329,7 +353,11 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     lock = json.loads(Path("/app/config/local-cpu-lock.json").read_text())
     profile = load_profile(os.getenv("JARVIS_MODEL_PROFILE", DEFAULT_PROFILE))
-    if int(os.getenv("JARVIS_RUNTIME_MEMORY_MIB", str(profile.deployment_memory_mib))) != profile.deployment_memory_mib:
+    control_dir = os.getenv("JARVIS_RUNTIME_STATE_DIR")
+    if control_dir:
+        profile = load_profile(saved_profile(control_dir, profile.id))
+    budget = int(os.getenv("JARVIS_RUNTIME_MEMORY_MIB", str(profile.deployment_memory_mib)))
+    if (budget < profile.deployment_memory_mib if control_dir else budget != profile.deployment_memory_mib):
         raise ValueError("Presupuesto de memoria incoherente con el perfil; usar scripts/profile_env.py.")
     model = Path("/models") / profile.model_file
     command = profile.runtime_command(model, int(os.getenv("LLAMA_THREADS", str(lock["cpu_threads"]))))
@@ -337,10 +365,19 @@ def main():
     child.start()
     child.start_monitor()
     server = RuntimeServer(("0.0.0.0", 8081), child, profile=profile)
+    if control_dir:
+        server.access = AccessPolicy(os.environ["JARVIS_ADMIN_TOKEN_FILE"], os.getenv("JARVIS_PUBLIC_ORIGIN", "http://jarvis.home"))
+        def factory(selected):
+            path = Path("/models") / selected.model_file
+            return Child(selected.runtime_command(path, int(os.getenv("LLAMA_THREADS", str(lock["cpu_threads"])))),
+                         path, {**selected.artifact(), "llama_commit": lock["llama_commit"]})
+        server.control = ModelControl(server, factory, control_dir, "/models", budget)
     try:
         server.serve_forever()
     finally:
-        child.stop()
+        if server.control:
+            server.control.close()
+        server.child.stop()
         server.server_close()
 
 
