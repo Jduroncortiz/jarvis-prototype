@@ -12,6 +12,7 @@ from jarvis.interfaces.http import JarvisRequestHandler, RequestBodyError
 from jarvis.interfaces.account_page import LOGIN_HTML, ACCOUNT_HTML, ADMIN_HTML, SESSION_JS
 from jarvis.interfaces.chat_page import CHAT_HTML
 from jarvis.interfaces.settings_page import SETTINGS_HTML
+from jarvis.interfaces.ui import NAV, UI_CSS, UI_JS
 from jarvis.models.errors import ModelError, ModelBusy
 
 
@@ -83,11 +84,15 @@ class AccountRequestHandler(JarvisRequestHandler):
         if self.path in pages:
             # Under the HTTPS configuration, redirect before rendering any password
             # fields on an HTTP page. TLS termination stays in the fixed relay.
-            page = pages[self.path].replace("__PUBLIC_ORIGIN__", json.dumps(self.server.public_origin))
+            page = pages[self.path].replace("__PUBLIC_ORIGIN__", json.dumps(self.server.public_origin)).replace("__NAV__", NAV)
             self._send_text(page, "text/html; charset=utf-8")
             return
         if self.path == "/session.js":
             self._send_text(SESSION_JS, "text/javascript; charset=utf-8")
+            return
+        if self.path in ("/ui.css", "/ui.js"):
+            self._send_text(UI_CSS if self.path == "/ui.css" else UI_JS,
+                            "text/css; charset=utf-8" if self.path == "/ui.css" else "text/javascript; charset=utf-8")
             return
         if self.path in ("/health", "/ready"):
             super().do_GET()

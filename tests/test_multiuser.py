@@ -42,12 +42,15 @@ class MultiuserTest(unittest.TestCase):
         self.server.server_close()
         self.assertFalse(self.thread.is_alive())
 
-    def call(self, path, body=None, actor=None, extra=None):
+    def call(self, path, body=None, actor=None, extra=None, headers_only=False):
         conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=3)
         h = dict(actor or {"Host": "jarvis.home", "Origin": "http://jarvis.home", "Content-Type": "application/json"})
         h.update(extra or {})
+        encoded = None if body is None else json.dumps(body)
+        if headers_only:
+            h["Content-Length"] = str(len(encoded.encode()))
         try:
-            conn.request("GET" if body is None else "POST", path, None if body is None else json.dumps(body), h)
+            conn.request("GET" if body is None else "POST", path, None if headers_only else encoded, h)
             response = conn.getresponse()
             raw = response.read()
             payload = [json.loads(line[6:]) for line in raw.splitlines() if line.startswith(b"data: ")] if response.getheader("Content-Type", "").startswith("text/event-stream") else json.loads(raw)
@@ -123,7 +126,10 @@ class MultiuserTest(unittest.TestCase):
         self.assertNotIn("Secure", cookie)
         for extra in ({"Origin": "http://evil.test"}, {"Origin": ""}, {"Host": "evil.test"},
                       {"X-CSRF-Token": "wrong"}, {"Content-Type": "text/plain"}):
-            self.assertEqual(self.call("/api/preferences", {"timeout": 1}, self.alice, extra)[0], 403)
+            # Header rejection precedes body reads. Sending an unread body while
+            # the server closes creates a TCP reset race on Windows, not an
+            # authentication result. Keep the advertised length, send no body.
+            self.assertEqual(self.call("/api/preferences", {"timeout": 1}, self.alice, extra, headers_only=True)[0], 403)
         self.assertEqual(self.call("/api/logout", {}, self.alice)[0], 200)
         self.assertEqual(self.call("/api/session", actor=self.alice)[0], 401)
         self.assertEqual(self.call("/api/session", actor=self.bob)[0], 200)
