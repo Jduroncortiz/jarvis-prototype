@@ -21,6 +21,7 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [Propuesta de conversacion local por CPU](docs/local-cpu-proposal.md)
 - [Entrega local CPU y validacion fisica pendiente](docs/local-cpu-delivery.md)
 - [Perfiles CPU, prueba 4B y acceso estable](docs/model-profiles-delivery.md)
+- [Acceso LAN optativo por jarvis.home y restauracion](docs/lan-home.md)
 
 ## Empezar
 
@@ -70,6 +71,11 @@ ssh -N -L 8080:127.0.0.1:8080 usuario@servidor
 ```
 
 Mantener el tunel abierto y visitar `http://127.0.0.1:8080/` en ese PC.
+
+Para la LAN de este proyecto, la [guia jarvis.home](docs/lan-home.md) prepara
+publicacion optativa del relay en `10.42.0.127:80`, conservando loopback para
+diagnostico, DNS exacto en la RPi3 y reserva DHCP. No cambia el valor por defecto.
+Aplicacion remota y persistencia de este nuevo acceso pendientes de validacion.
 
 ## Restricciones confirmadas — 7 de octubre de 2026
 

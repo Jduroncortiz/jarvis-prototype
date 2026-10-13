@@ -1,0 +1,4 @@
+# Clear ALL previous ingress publications before applying the home ports.
+services:
+  jarvis-ingress:
+    ports: !reset []

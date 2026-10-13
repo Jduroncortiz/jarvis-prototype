@@ -10,7 +10,9 @@ Los entregables completos de T05, T19 y T21 no estan cerrados.
 Objetivo inicial x86-64 en el PC i7. Inventario aportado: Ubuntu Server 24.04.5 LTS,
 kernel 6.8.0-146-generic, amd64; Docker 29.9.0 y Compose 5.6.0.
 SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 en `/srv/data`.
-Espacio libre y comprobacion del montaje persistente tras reinicio pendientes.
+El usuario confirma ext4 rw, 453 GiB libres y montaje automatico tras reinicio,
+ademas de arranque healthy de Jarvis. La nueva publicacion jarvis.home sigue
+pendiente de aplicacion y prueba tras reiniciar; WOL no validado.
 Versiones declaradas por el usuario, no verificadas por el agente en el servidor.
 
 ## Entrega ejecutable actual
@@ -55,7 +57,9 @@ ssh -N -L 8080:127.0.0.1:8080 usuario@servidor
 ```
 
 Mantener la sesion SSH abierta y visitar `http://127.0.0.1:8080/` en ese PC.
-El servicio no publica el puerto en las interfaces LAN.
+El despliegue por defecto no publica el puerto en las interfaces LAN.
+La [guia de acceso LAN optativo](lan-home.md) prepara `http://jarvis.home`
+mediante el relay, DNS local y reserva DHCP; no expone web/runtime.
 
 Parada:
 
@@ -68,7 +72,7 @@ La medicion puntual del proveedor ficticio no valida inferencia ni completa T02/
 
 ## Guía final requerida
 
-Instalación de prerrequisitos; obtención del código; configuración; construcción/arranque; comprobación de salud; primera prueba; parada/reinicio; actualización y recuperación; copia/restauración. Acceso local inicialmente; habilitar LAN requiere autenticación y configuración expresa.
+Instalación de prerrequisitos; obtención del código; configuración; construcción/arranque; comprobación de salud; primera prueba; parada/reinicio; actualización y recuperación; copia/restauración. Acceso local inicialmente. La habilitacion LAN solicitada es expresa, sin autenticacion ni TLS en esta entrega, limitada a dispositivos de confianza; no equivale a publicacion en Internet.
 
 ## Copias
 
