@@ -1,6 +1,6 @@
 # B: reloj local y pertinencia
 
-Dependencia: entrega A / PR #31, SHA852f49cb031ad9373d42d69db9352f45e6cfe7cf.
+Dependencia actual: entrega A / PR #31, SHAbfd30c8a44ab0c53c7eb787bb9330d6b4da802c7.
 Rama codex/local-clock-source-relevance. No SearXNG, nuevas APIs externas,
 fuentes de tarifas, pagos, voz, agentes ni acciones del modelo.
 
@@ -11,6 +11,16 @@ Carlota Casiraghi y Esther Vaquero, sin responder la hora. El agente no ejecuto
 esa consulta en el i7; no es prueba de este SHA.
 
 ## Implementacion y limites
+
+Hereda la correccion caducable de #31: identidad historica separada de salud
+vigente, edades/TTL5s, unknown/unavailable al fallar/caducar y proteccion frente
+a sondas de hijos/generaciones anteriores. Busy no dispara reinicios de runtime.
+Reloj, fuentes y privacidad conservan el alcance de B; no necesitan que una
+identidad historica del modelo se presente como ready. Regresiones de A y
+coherencia control/health/ready/settings se ejecutan tambien en esta rama.
+
+Correccion heredada: Windows/Python3.13,148 tests OK (59,443s), Compose
+base/completo y diff --check OK. El i7 y Docker real siguen pendientes.
 
 Router determinista del coordinador antes de web, readiness/tokenizer/inferencia.
 Reloj real datetime.now(UTC) del servidor, zoneinfo y zona explicita. Bruselas y
