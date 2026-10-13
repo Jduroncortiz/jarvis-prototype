@@ -5,7 +5,7 @@ import socket
 import threading
 import time
 
-from jarvis.models.base import ModelRequest, ModelResponse
+from jarvis.models.base import ModelRequest, ModelResponse, ProviderCapabilities
 from jarvis.models.profiles import DEFAULT_PROFILE, load_profile
 from jarvis.models.errors import (
     ModelError, ModelUnavailable, ModelTimeout, ModelBusy, ModelContextExceeded,
@@ -31,10 +31,16 @@ class LocalProvider:
         self.host, self.port = host, port
         self._slot = threading.Lock()
         self.availability = "unknown"
+        self.control_key = None
+        self.dynamic_profiles = False
 
     @property
     def name(self) -> str:
         return f"IA local CPU: {self.profile.display_name}"
+
+    @property
+    def capabilities(self):
+        return ProviderCapabilities(self.profile.context_tokens, self.profile.context_tokens - 512, True)
 
     @contextmanager
     def _connection(self, deadline: float):
@@ -83,6 +89,7 @@ class LocalProvider:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
             connection.request(method, path, body, {
                 "Content-Type": "application/json", "X-Request-ID": request_id,
+                **({"X-Jarvis-Key": self.control_key} if self.control_key else {}),
             })
             response = connection.getresponse()
             if response.status == 503:
@@ -91,7 +98,7 @@ class LocalProvider:
                 raise ModelBusy("El modelo local esta ocupado.")
             if response.status == 504:
                 raise ModelTimeout("Se agoto el plazo del modelo local.")
-            if response.status != 200:
+            if response.status not in (200, 202):
                 raise ModelError("Respuesta inesperada del runtime local.")
             raw = response.read(256 * 1024 + 1)
             if len(raw) > 256 * 1024:
@@ -107,11 +114,26 @@ class LocalProvider:
     def ready(self) -> bool:
         try:
             health = self._json("GET", "/health", None, time.monotonic() + 2)
+            self._sync_profile(health)
             ready = self._matches_runtime(health)
         except ModelError:
             ready = False
         self.availability = "ready" if ready else "unavailable"
         return ready
+
+    def _sync_profile(self, health):
+        if self.dynamic_profiles and health.get("status") == "ok":
+            configured = health.get("profile", {})
+            candidate = load_profile(configured.get("id"))
+            if candidate.summary() != configured:
+                raise ModelUnavailable("Identidad del perfil activo invalida.")
+            self.profile = candidate
+
+    def control_status(self):
+        return self._json("GET", "/control", None, time.monotonic() + 2)
+
+    def activate(self, profile):
+        return self._json("POST", "/activate", {"profile": profile}, time.monotonic() + 2)
 
     def _matches_runtime(self, health):
         configured = health.get("profile")
@@ -122,7 +144,9 @@ class LocalProvider:
             raise ModelBusy("El modelo local esta ocupado.")
         try:
             deadline = time.monotonic() + self.timeout
-            if not self._matches_runtime(self._json("GET", "/health", None, deadline)):
+            health = self._json("GET", "/health", None, deadline)
+            self._sync_profile(health)
+            if not self._matches_runtime(health):
                 raise ModelUnavailable("El runtime no coincide con el perfil seleccionado.")
             payload = self.profile.payload(request.message, SYSTEM_MESSAGE)
             count = self._json("POST", "/v1/chat/completions/input_tokens", payload, deadline, request.request_id)
