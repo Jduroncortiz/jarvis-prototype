@@ -3,6 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src PYTHONTZPAT
 WORKDIR /app
 COPY requirements.tools-local.txt /app/requirements.tools-local.txt
 RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.tools-local.txt
+COPY requirements.reader.txt /app/requirements.reader.txt
+RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.reader.txt
 COPY src/ /app/src/
 USER 10001:10001
 CMD ["python", "-m", "jarvis.tools.service"]

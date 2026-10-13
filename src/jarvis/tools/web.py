@@ -383,6 +383,9 @@ def lookup(query, url=None, seconds=20, cancel=None, backend=None):
     if type(seconds) not in (int, float) or not 1 <= seconds <= 20:
         raise WebError("invalid_timeout")
     backend = backend or os.getenv("JARVIS_SEARCH_BACKEND", "wikipedia")
+    if backend == 'searxng':
+        from jarvis.tools.general import general_lookup
+        return general_lookup(query, url, time.monotonic() + seconds, cancel)
     if url is None and backend == "wikipedia":
         return wiki_lookup(query, seconds, cancel)
     if backend not in ("wikipedia", "duckduckgo-html"):

@@ -1,6 +1,7 @@
 # Propuesta: busqueda web general
 
-Propuesta tecnica, NO implementada ni desplegada en este PR. Fecha de revision:
+Propuesta historica. Implementacion posterior en [Internet B](internet-search.md),
+con digest fijado y broker cancelable; Docker/i7 siguen pendientes. Fecha de revision:
 13 de octubre de2026. No sustituye Wikipedia silenciosamente. Inferencia sigue
 local/CPU; buscar en internet envia la consulta actual a servicios externos,
 no es inferencia en nube. No enviar cookies de Jarvis, identidad ni historial.

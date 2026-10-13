@@ -1,0 +1,51 @@
+# Append to the existing tools/LAN/HTTPS set; no ingress publication changes.
+services:
+  jarvis-web:
+    environment:
+      JARVIS_SEARCH_BACKEND: searxng
+  jarvis-tools:
+    environment:
+      JARVIS_SEARCH_BACKEND: searxng
+    networks: [search-internal]
+    mem_limit: 192m
+  searxng:
+    # Version 2026.10.13-22c64b8d3, revision 22c64b8d394b680c7ea96be25f36dad14126420a.
+    image: docker.io/searxng/searxng@sha256:70f100d04af1ac841d59ffc1b6354e9e264c161ae47d5251be4e598013386065
+    platform: linux/amd64
+    user: "977:977"
+    entrypoint: [/usr/local/searxng/.venv/bin/python]
+    command: [/app/searxng_broker.py]
+    environment:
+      PYTHONPATH: /app:/usr/local/searxng
+      PYTHONDONTWRITEBYTECODE: "1"
+      SEARXNG_SETTINGS_PATH: /etc/searxng/settings.yml
+    volumes:
+      - ./config/searxng/settings.yml:/etc/searxng/settings.yml:ro
+      - ./deploy/searxng_app.py:/app/searxng_app.py:ro
+      - ./deploy/searxng_broker.py:/app/searxng_broker.py:ro
+      - ./deploy/searxng_job.py:/app/searxng_job.py:ro
+    secrets: [searxng-secret]
+    networks: [search-internal, search-egress]
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+      - /var/cache/searxng:size=64m,uid=977,gid=977,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 64
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, /usr/local/searxng/.venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+networks:
+  search-internal:
+    internal: true
+  search-egress:
+    internal: false
+secrets:
+  searxng-secret:
+    file: ${JARVIS_SEARXNG_SECRET_PATH:-/srv/data/jarvis/state/searxng-secret}
