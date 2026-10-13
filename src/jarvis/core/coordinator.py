@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from jarvis.models.base import ModelProvider, ModelRequest, Turn
 from jarvis.models.errors import ModelContextExceeded, ModelUnavailable
+from jarvis.tools.clock import ClockTool, unsupported_live_request
 
 LOGGER = logging.getLogger("jarvis.coordinator")
 
@@ -25,6 +26,7 @@ class Coordinator:
         self._provider = provider
         self._mode = mode
         self.options_store = None
+        self.clock = ClockTool()
 
     @property
     def provider(self):
@@ -61,6 +63,11 @@ class Coordinator:
             raise ValueError("Mensaje supera 4 KiB.")
 
         request_id = request_id or str(uuid4())
+        local = self.clock.answer(cleaned_message)
+        unavailable = unsupported_live_request(cleaned_message) if local is None else None
+        if local or unavailable:
+            return ChatResult(request_id, "local-tool", "Reloj local" if local else "Capacidad no disponible",
+                              local["reply"] if local else unavailable, finish_reason="stop")
         LOGGER.info(
             "chat_request_received",
             extra={"request_id": request_id, "message_length": len(cleaned_message)},

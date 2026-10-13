@@ -19,7 +19,7 @@ class Tools:
     def query(self, plan, deadline):
         time.sleep(.4)
         found=[{'url':'https://example.org/','title':'Resultado sintetico'}]
-        read=[] if 'FAIL' in plan['query'] else [{'url':'https://example.org/','title':'Fuente sintetica','text':'Contenido sintetico','status':'read'}]
+        read=[] if 'FAIL' in plan['query'] else [{'url':'https://example.org/','title':'Cugnot' if 'IRRELEVANT' in plan['query'] else 'Fuente sintetica','text':'Ingeniero frances' if 'IRRELEVANT' in plan['query'] else 'Contenido sintetico de prueba','status':'read'}]
         return {'found':found,'read':read,'error':None}
 
 with tempfile.TemporaryDirectory() as directory:

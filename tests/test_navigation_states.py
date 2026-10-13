@@ -76,8 +76,8 @@ class NavigationStatesTest(unittest.TestCase):
     def test_querying_precedes_tool_call_and_sources_are_bound_to_request(self):
         self.store.update_options({"web_mode": "requested"})
         self.tools.query.return_value = {"found": [{"url": "https://example.org/", "title": "Resultado"}],
-                                        "read": [{"url": "https://example.org/", "title": "Fuente", "status": "read", "text": "Contenido leido"}], "error": None}
-        generator = self.service.stream(self.identifier, "Busca informacion", web_requested=True)
+                                        "read": [{"url": "https://example.org/", "title": "Intel", "status": "read", "text": "Contenido leido sobre Intel"}], "error": None}
+        generator = self.service.stream(self.identifier, "Busca Intel", web_requested=True)
         start = next(generator)
         self.assertEqual(next(generator)["state"], "no_query")
         self.assertEqual(next(generator)["state"], "querying")
@@ -96,7 +96,7 @@ class NavigationStatesTest(unittest.TestCase):
         self.tools.query.return_value = {"found": [{"url": "https://example.org/"}],
                                         "read": [{"url": "https://example.org/", "status": "read", "text": ""}], "error": None}
         self.provider.stream = Mock()
-        events = list(self.service.stream(self.identifier, "Busca precios", web_requested=True))
+        events = list(self.service.stream(self.identifier, "Busca Intel", web_requested=True))
         self.assertEqual(self.states(events), ["no_query", "querying", "failed"])
         self.provider.stream.assert_not_called()
         self.assertEqual(events[-1]["finish_reason"], "error")

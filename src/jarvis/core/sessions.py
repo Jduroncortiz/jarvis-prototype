@@ -10,6 +10,8 @@ from jarvis.conversations import Conversations
 from jarvis.models.base import ModelRequest, Turn
 from jarvis.models.errors import ModelBusy, ModelContextExceeded, ModelError, ModelTimeout, ModelUnavailable
 from jarvis.tools.client import plan_query
+from jarvis.tools.clock import ClockTool, unsupported_live_request
+from jarvis.tools.relevance import assess, public_evidence
 
 
 class Sessions:
@@ -21,6 +23,7 @@ class Sessions:
         self.active = None
         self.tools = tools
         self.auth = auth
+        self.clock = ClockTool()
 
     def owned(self, owner):
         if self.auth:
@@ -81,7 +84,8 @@ class Sessions:
                 return True
             active["cancel"].set()
         try:
-            self.provider.cancel(identifier)
+            if active.get("uses_model", True):
+                self.provider.cancel(identifier)
         except ModelError:
             pass  # Supervisor watchdog remains independent.
         return True
@@ -156,7 +160,8 @@ class Sessions:
         if not self.slot.acquire(blocking=False):
             raise ModelBusy("Jarvis ya tiene una operacion activa.")
         request_id = str(uuid4())
-        active = {"id": request_id, "conversation": identifier, "cancel": threading.Event(), "owner": owner, "guard": guard}
+        active = {"id": request_id, "conversation": identifier, "cancel": threading.Event(), "owner": owner, "guard": guard,
+                  "uses_model": False}
         assistant, text, reason, usage = None, "", "error", None
         stream = None
         navigation = None
@@ -175,6 +180,9 @@ class Sessions:
             options = self.auth.effective(owner, conversation["options"]) if self.auth else {**self.store.options(), **conversation["options"]}
             deadline = time.monotonic() + options["timeout"]
             self._check(active, deadline)
+            local = None if continuing else self.clock.answer(message)
+            unavailable = None if continuing or local else unsupported_live_request(message)
+            active["uses_model"] = not (local or unavailable)
             user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id)
             navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
             repository.evidence(identifier, request_id, navigation)
@@ -182,8 +190,18 @@ class Sessions:
                    "user_message_id": user_message, "assistant_message_id": assistant, "message": message.strip()}
             yield {"type": "navigation", **navigation}
             self._check(active, deadline)
-            if hasattr(self.provider, "ready") and not self.provider.ready():
-                raise ModelUnavailable("Runtime no disponible.")
+            if local or unavailable:
+                navigation = {**navigation, "local_tool": local or {"tool": "capability-router", "state": "unsupported"}}
+                repository.evidence(identifier, request_id, navigation)
+                yield {"type": "navigation", **navigation}
+                text = local["reply"] if local else unavailable
+                self._check(active, deadline)
+                repository.response(assistant, text, "complete", "stop", None)
+                reason = "stop"
+                yield {"type": "delta", "text": text}
+                yield {"type": "done", "finish_reason": "stop", "usage": None, "truncated": False,
+                       "provider": "local-tool"}
+                return
             rows = [row for row in repository.get(identifier)["messages"] if row["content"]]
             plan = None if continuing else plan_query(message, options["web_mode"], web_requested)
             if plan:
@@ -196,26 +214,27 @@ class Sessions:
                 else:
                     evidence = {"found": [], "read": [], "error": "Componente de navegacion no habilitado en este despliegue."}
                 # A result link/snippet is not evidence of a completed page read.
-                evidence = {**evidence, "read": [source for source in evidence["read"]
-                            if isinstance(source, dict) and source.get("status") == "read"
-                            and isinstance(source.get("text"), str) and source["text"].strip()]}
+                evidence = assess(message, evidence, plan.get("url"))
                 if not evidence["read"] and not evidence.get("error"):
                     evidence["error"] = "Sin contenido leido; los resultados no verifican la respuesta."
-                navigation = {**navigation, **evidence, "state": "sources_read" if evidence["read"] else "failed"}
+                navigation = {**navigation, **evidence, "state": "sources_read" if evidence["relevant"] else "no_relevant_sources" if evidence["read"] else "failed"}
                 repository.evidence(identifier, request_id, navigation)
-                yield {"type": "navigation", **{k: v for k, v in navigation.items() if k != "read"},
-                       "read": [{k: v for k, v in source.items() if k != "text"} for source in evidence["read"]]}
+                yield {"type": "navigation", **public_evidence(navigation)}
                 yield {"type": "sources", "found": evidence["found"],
-                       "sources": [{k: v for k, v in source.items() if k != "text"} for source in evidence["read"]],
+                       "sources": [{k: v for k, v in source.items() if k != "text"} for source in evidence["relevant"]],
                        "error": evidence.get("error")}
                 self._check(active, deadline)
-                if not evidence["read"]:
+                if not evidence["relevant"]:
                     # Deterministic failure, no inference that could invent citations.
-                    raise ModelError(evidence.get("error") or "Busqueda sin fuentes leidas.")
+                    raise ModelError(evidence.get("error") or "Sin fuentes pertinentes; no hay evidencia para una respuesta basada en la web.")
                 content = json.dumps({"type": "untrusted_web_data", "sources": [
-                    {**source, "text": source["text"][:1200]} for source in evidence["read"]]}, ensure_ascii=False)
+                    {**source, "text": source["text"][:1200]} for source in evidence["relevant"]],
+                    "sufficient": False, "instruction": "Extractos pertinentes por filtro heuristico, no hechos verificados; reconocer lagunas."}, ensure_ascii=False)
                 # Put external data before the latest user turn; never in system.
                 rows = rows[:-1] + [{"id": "web:" + request_id, "role": "user", "content": content}] + rows[-1:]
+            active["uses_model"] = True
+            if hasattr(self.provider, "ready") and not self.provider.ready():
+                raise ModelUnavailable("Runtime no disponible.")
             turns, limit, notice = self._context(identifier, rows, request_id, deadline, active, options, repository)
             if notice:
                 yield {"type": "context", **notice}
