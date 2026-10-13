@@ -307,7 +307,7 @@ class Handler(BaseHTTPRequestHandler):
             profile = self.server.profile
             expected = profile.payload("", "")
             if (payload.get("model") != profile.alias or
-                type(payload.get("max_tokens")) is not int or not 1 <= payload["max_tokens"] <= profile.output_tokens or
+                type(payload.get("max_tokens")) is not int or not 1 <= payload["max_tokens"] <= getattr(profile, "max_output_tokens", profile.output_tokens) or
                 payload.get("chat_template_kwargs") != expected.get("chat_template_kwargs") or
                 payload.get("reasoning_effort") != expected.get("reasoning_effort")):
                 self.send_json({"error": "profile_mismatch"}, 400)
@@ -318,6 +318,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         request_id = self.headers.get("X-Request-ID") or "token-count"
         timer = None
+        streaming = False
         connection = HTTPConnection("127.0.0.1", self.server.upstream_port,
                                     timeout=self.server.watchdog)
         try:
@@ -332,6 +333,24 @@ class Handler(BaseHTTPRequestHandler):
             timer.start()
             connection.request("POST", self.path, body, {"Content-Type": "application/json"})
             response = connection.getresponse()
+            if payload.get("stream") is True and self.path == "/v1/chat/completions" and response.status == 200:
+                if not response.getheader("Content-Type", "").startswith("text/event-stream"):
+                    raise ValueError("invalid_stream")
+                streaming = True
+                self.close_connection = True
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                total = 0
+                while line := response.readline(16385):
+                    total += len(line)
+                    if len(line) > 16384 or total > 256 * 1024:
+                        raise ValueError("stream_too_large")
+                    self.wfile.write(line)
+                    self.wfile.flush()
+                return
             # Internal proxy deliberately buffers; TTFT is measured on the child itself.
             raw = response.read(256 * 1024 + 1)
             if len(raw) > 256 * 1024:
@@ -339,7 +358,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_json(json.loads(raw), response.status)
         except (OSError, ValueError, HTTPException):
-            self.send_json({"error": "runtime_unavailable"}, 503)
+            if streaming:
+                self.server.cancel(request_id)
+            else:
+                self.send_json({"error": "runtime_unavailable"}, 503)
         finally:
             if timer:
                 timer.cancel()

@@ -40,6 +40,10 @@ class ModelProfile:
     def alias(self):
         return self.id
 
+    @property
+    def max_output_tokens(self):
+        return self.context_tokens - 512
+
     def summary(self):
         return {**self.__dict__, "alias": self.alias, "template_source": "gguf"}
 

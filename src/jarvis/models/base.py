@@ -28,6 +28,15 @@ class ModelRequest:
     turns: tuple[Turn, ...] = ()
     max_tokens: int | None = None
     sampling: dict | None = None
+    timeout: float | None = None
+
+
+@dataclass(frozen=True)
+class ModelDelta:
+    text: str = ""
+    finish_reason: str | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -49,4 +58,13 @@ class ModelProvider(Protocol):
         raise NotImplementedError
 
     def generate(self, request: ModelRequest) -> ModelResponse:
+        raise NotImplementedError
+
+    def count_tokens(self, turns: tuple[Turn, ...], request_id: str, deadline: float) -> int:
+        raise NotImplementedError
+
+    def stream(self, request: ModelRequest):
+        raise NotImplementedError
+
+    def cancel(self, request_id: str):
         raise NotImplementedError

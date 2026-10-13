@@ -1,0 +1,145 @@
+"""Coordinate persistent turns, context, inference and explicit terminal states."""
+import hashlib
+import json
+import threading
+import time
+from uuid import uuid4
+
+from jarvis.conversations import Conversations
+from jarvis.models.base import ModelRequest, Turn
+from jarvis.models.errors import ModelBusy, ModelContextExceeded, ModelError, ModelTimeout, ModelUnavailable
+
+
+class Sessions:
+    def __init__(self, store, provider):
+        self.store, self.provider = store, provider
+        self.repository = Conversations(store)
+        self.slot = threading.Lock()
+        self.lock = threading.Lock()
+        self.active = None
+
+    def cancel(self, identifier):
+        with self.lock:
+            active = self.active
+            if not active or active["id"] != identifier:
+                return False
+            active["cancel"].set()
+        try:
+            self.provider.cancel(identifier)
+        except ModelError:
+            pass  # Supervisor watchdog remains independent.
+        return True
+
+    def delete(self, identifier):
+        if not self.slot.acquire(blocking=False):
+            raise ModelBusy("Terminar o cancelar la operacion antes de eliminar.")
+        try:
+            self.repository.delete(identifier)
+        finally:
+            self.slot.release()
+
+    def _check(self, active, deadline):
+        if active["cancel"].is_set():
+            raise InterruptedError("cancelled")
+        if time.monotonic() >= deadline:
+            raise ModelTimeout("Plazo completo de la peticion agotado.")
+
+    def _context(self, identifier, rows, request_id, deadline, active, options):
+        context = self.provider.capabilities.context_tokens
+        reserve = getattr(getattr(self.provider, "profile", None), "reserve_tokens", 0)
+        desired = min(options["manual_tokens"] if options["length_mode"] == "manual" else 768,
+                      self.provider.capabilities.max_output_tokens)
+        turns = tuple(Turn(row["role"], row["content"]) for row in rows)
+        tokens = self.provider.count_tokens(turns, request_id, deadline)
+        minimum = min(desired, 256) if options["length_mode"] == "auto" else desired
+        notice = None
+        if tokens + minimum + reserve > context and len(rows) > 1:
+            # Bounded extractive summaries: quotes only, never invented facts/system turns.
+            cut = max(1, len(rows) - 6)
+            while True:
+                self._check(active, deadline)
+                older, recent = rows[:cut], rows[cut:]
+                excerpts = [{"id": row["id"], "role": row["role"], "quote": row["content"][:180]}
+                            for row in older[-6:]]
+                text = json.dumps({"type": "partial_history_quotes", "excerpts": excerpts}, ensure_ascii=False)
+                digest = hashlib.sha256(json.dumps([(r["id"], r["content"]) for r in older]).encode()).hexdigest()
+                turns = (Turn("user", text),) + tuple(Turn(row["role"], row["content"]) for row in recent)
+                tokens = self.provider.count_tokens(turns, request_id, deadline)
+                if tokens + minimum + reserve <= context:
+                    summary_id = self.repository.summary(identifier, [row["id"] for row in older], text, digest)
+                    notice = {"strategy": "extractive_partial", "summary_id": summary_id,
+                              "covered": [row["id"] for row in older], "lossy": True}
+                    break
+                if cut >= len(rows)-1:
+                    # Explicit failure strategy: recent-only, original always retained.
+                    turns = (Turn(rows[-1]["role"], rows[-1]["content"]),)
+                    tokens = self.provider.count_tokens(turns, request_id, deadline)
+                    notice = {"strategy": "recent_only", "omitted": [r["id"] for r in rows[:-1]], "lossy": True}
+                    break
+                cut += 1
+        available = context - tokens - reserve
+        if available < 1 or (options["length_mode"] == "manual" and available < desired):
+            raise ModelContextExceeded("El ultimo turno no cabe con el presupuesto elegido; reducir mensaje o limite manual.")
+        return turns, min(desired, available), notice
+
+    def stream(self, identifier, message, continuing=False):
+        if not self.slot.acquire(blocking=False):
+            raise ModelBusy("Jarvis ya tiene una operacion activa.")
+        request_id = str(uuid4())
+        active = {"id": request_id, "conversation": identifier, "cancel": threading.Event()}
+        assistant, text, reason, usage = None, "", "error", None
+        stream = None
+        with self.lock:
+            self.active = active
+        try:
+            conversation = self.repository.get(identifier)
+            if continuing:
+                if not conversation["messages"] or conversation["messages"][-1]["finish_reason"] != "length":
+                    raise ValueError("Solo se puede continuar una respuesta truncada.")
+                message = "Continua la respuesta anterior desde donde quedo, sin repetir lo ya escrito."
+            if not isinstance(message, str) or not message.strip():
+                raise ValueError("El mensaje debe ser texto no vacio.")
+            options = {**self.store.options(), **conversation["options"]}
+            deadline = time.monotonic() + options["timeout"]
+            self.repository.append(identifier, "user", message.strip(), request_id=request_id)
+            yield {"type": "start", "request_id": request_id, "conversation_id": identifier}
+            self._check(active, deadline)
+            if hasattr(self.provider, "ready") and not self.provider.ready():
+                raise ModelUnavailable("Runtime no disponible.")
+            rows = [row for row in self.repository.get(identifier)["messages"] if row["content"]]
+            turns, limit, notice = self._context(identifier, rows, request_id, deadline, active, options)
+            if notice:
+                yield {"type": "context", **notice}
+            self._check(active, deadline)
+            assistant = self.repository.append(identifier, "assistant", "", "pending", request_id)
+            sampling = {key: options[key] for key in self.provider.capabilities.sampling}
+            request = ModelRequest(request_id, message.strip(), turns, limit, sampling, deadline-time.monotonic())
+            stream = self.provider.stream(request)
+            for delta in stream:
+                self._check(active, deadline)
+                if delta.text:
+                    text += delta.text
+                    self.repository.response(assistant, text, "pending")
+                    yield {"type": "delta", "text": delta.text}
+                if delta.finish_reason:
+                    reason = delta.finish_reason
+                    usage = {"prompt_tokens": delta.prompt_tokens, "completion_tokens": delta.completion_tokens}
+            if reason not in ("stop", "length"):
+                raise ModelError("Proveedor no envio una finalizacion valida.")
+            self.repository.response(assistant, text, "complete", reason, usage)
+            yield {"type": "done", "finish_reason": reason, "usage": usage, "truncated": reason == "length"}
+        except (ModelError, ValueError, InterruptedError) as error:
+            reason = "cancelled" if active["cancel"].is_set() else "timeout" if isinstance(error, ModelTimeout) else "error"
+            if assistant is not None:
+                self.repository.response(assistant, text, reason, reason, usage)
+            yield {"type": "done", "finish_reason": reason, "error": str(error), "code": getattr(error, "code", reason)}
+        finally:
+            if stream is not None:
+                stream.close()
+            if reason not in ("stop", "length"):
+                self.cancel(request_id)
+                if assistant is not None:
+                    self.repository.response(assistant, text, reason, reason, usage)
+            with self.lock:
+                self.active = None
+            self.slot.release()
