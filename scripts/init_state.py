@@ -15,12 +15,13 @@ if __name__ == "__main__":
         if path.is_symlink():
             raise ValueError("No se admite estado mediante enlace simbolico.")
         path.mkdir(exist_ok=True)
-    token = root / "admin-token"
-    try:
-        descriptor = os.open(token, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        print("Clave existente conservada.")
-    else:
-        with os.fdopen(descriptor, "w") as output:
-            output.write(secrets.token_hex(32) + "\n")
-    print("Estado inicializado. Clave administrativa en", token)
+    for name in ("admin-token", "tools-token"):
+        token = root / name
+        try:
+            descriptor = os.open(token, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            print("Clave existente conservada:", name)
+        else:
+            with os.fdopen(descriptor, "w") as output:
+                output.write(secrets.token_hex(32) + "\n")
+    print("Estado inicializado. Clave administrativa en", root / "admin-token")

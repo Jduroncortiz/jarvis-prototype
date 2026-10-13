@@ -13,7 +13,7 @@ output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;c
 <button id="connect">Acceder</button><output id="notice" role="status"></output></section>
 <div id="settings" hidden><section><h2>Modelo y runtime</h2><p id="active"></p><p id="operation"></p>
 <label>Perfil registrado<select id="profile"></select></label><button id="activate">Activar</button>
-<p id="deployment"></p><p id="artifact"></p></section>
+<p id="deployment"></p><p id="artifact"></p><p id="browsing"></p></section>
 <section><h2>Opciones globales</h2><form id="options"><div class="fields">
 <label>Longitud<select name="length_mode"><option value="auto">Automatica</option><option value="manual">Manual</option></select></label>
 <label>Limite manual (tokens)<input name="manual_tokens" type="number" min="1" max="1536"></label>
@@ -29,6 +29,7 @@ output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;c
 let key='', polling=null, data=null; const q=s=>document.querySelector(s);
 async function api(path,body){let r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Jarvis-Key':key},body:body?JSON.stringify(body):undefined});let p=await r.json();if(!r.ok)throw Error(p.error||p.code||'No disponible');return p}
 function status(p){data=p;q('#active').textContent=`Activo: ${p.active||p.provider} | Estado: ${p.runtime?.state||p.status} | Contexto: ${p.capabilities.context_tokens} tokens`;
+q('#browsing').textContent=`Navegacion: ${p.browsing?.enabled_in_deployment?(p.browsing.backend==='wikipedia'?'Wikipedia en espanol (enciclopedica)':p.browsing.backend):'No instalada'}`;
 q('#operation').textContent=p.operation?`Operacion ${p.operation.id}: ${p.operation.stage}${p.operation.error?' / '+p.operation.error:''}`:'Sin operaciones';
 q('#deployment').textContent='Requieren reinicio del operador: memoria, hilos y contexto. Sin descarga ni eliminacion de artefactos desde esta pagina.';
 let selected=q('#profile').value;q('#profile').replaceChildren();for(let item of p.profiles||[]){let o=document.createElement('option');o.value=item.profile.id;o.textContent=`${item.profile.display_name} (${item.present?(item.size_matches?'presente, hash por verificar':'tamano incorrecto'):'no instalado'})`;o.disabled=!item.size_matches||!item.within_memory_budget;q('#profile').append(o)}if(selected)q('#profile').value=selected;

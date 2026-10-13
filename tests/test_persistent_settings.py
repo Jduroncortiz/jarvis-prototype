@@ -44,7 +44,10 @@ class SettingsTest(unittest.TestCase):
                     headers = {"Content-Type": "application/json", "X-Jarvis-Key": key}
                     if origin:
                         headers["Origin"] = origin
-                    connection.request("POST", "/api/settings", '{"manual_tokens":700}', headers)
+                    body = '{"manual_tokens":700}'
+                    headers["Content-Length"] = str(len(body))
+                    # For denied headers, don't race sending unread body against TCP close.
+                    connection.request("POST", "/api/settings", body if expected == 200 else None, headers)
                     response = connection.getresponse()
                     self.assertEqual(response.status, expected)
                     response.read()

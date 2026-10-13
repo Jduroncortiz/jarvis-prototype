@@ -15,6 +15,7 @@ class Settings:
     state_dir: str | None = None
     admin_token_file: str | None = None
     public_origin: str = "http://jarvis.home"
+    tools_token_file: str | None = None
 
 
 def load_settings() -> Settings:
@@ -29,4 +30,5 @@ def load_settings() -> Settings:
         state_dir=os.getenv("JARVIS_STATE_DIR"),
         admin_token_file=os.getenv("JARVIS_ADMIN_TOKEN_FILE"),
         public_origin=os.getenv("JARVIS_PUBLIC_ORIGIN", "http://jarvis.home"),
+        tools_token_file=os.getenv("JARVIS_TOOLS_TOKEN_FILE"),
     )

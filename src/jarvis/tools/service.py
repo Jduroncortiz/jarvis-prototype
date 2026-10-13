@@ -1,0 +1,82 @@
+"""Only this component has Internet egress; key differs from runtime control."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
+import json
+import os
+from pathlib import Path
+import threading
+from jarvis.tools.web import lookup, WebError
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass  # Never URLs, queries, page contents or keys.
+
+    def send_json(self, payload, status=200):
+        raw = json.dumps(payload, ensure_ascii=True).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        self.send_json({"status": "ok"} if self.path == "/health" else {"error": "not_found"},
+                       200 if self.path == "/health" else 404)
+
+    def do_POST(self):
+        key = self.headers.get("X-Jarvis-Key", "")
+        if not key.isascii() or not hmac.compare_digest(key, self.server.key):
+            self.close_connection = True
+            self.send_json({"error": "unauthorized"}, 403)
+            return
+        if self.path != "/query":
+            self.close_connection = True
+            self.send_json({"error": "not_found"}, 404)
+            return
+        if not self.server.slot.acquire(blocking=False):
+            self.close_connection = True
+            self.send_json({"error": "tools_busy"}, 429)
+            return
+        try:
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit()
+                    or len(lengths[0]) > 8 or self.headers.get("Transfer-Encoding") is not None):
+                raise WebError("invalid_length")
+            size = int(lengths[0])
+            if size > 4096:
+                self.close_connection = True
+                self.send_json({"error": "body_too_large"}, 413)
+                return
+            self.connection.settimeout(5)
+            body = self.rfile.read(size)
+            if len(body) != size:
+                raise WebError("incomplete_body")
+            payload = json.loads(body)
+            if not isinstance(payload, dict) or set(payload) - {"query", "url", "seconds"}:
+                raise WebError("invalid_payload")
+            self.send_json(lookup(payload.get("query"), payload.get("url"), payload.get("seconds", 20)))
+        except (ValueError, OSError, RecursionError) as error:
+            self.close_connection = True
+            category = str(error) if isinstance(error, WebError) else "invalid_body_or_network"
+            self.send_json({"found": [], "read": [], "errors": [category], "error": "Consulta web no disponible."}, 400)
+        finally:
+            self.server.slot.release()
+
+
+def main():
+    key = Path(os.environ["JARVIS_TOOLS_TOKEN_FILE"]).read_text(encoding="ascii").strip()
+    if len(key) < 32 or not key.isalnum():
+        raise ValueError("Clave tools invalida.")
+    server = ThreadingHTTPServer(("0.0.0.0", 8090), Handler)
+    server.daemon_threads = True
+    server.key, server.slot = key, threading.Lock()
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

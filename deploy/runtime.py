@@ -258,7 +258,7 @@ class Handler(BaseHTTPRequestHandler):
                          hashlib.sha256(template.encode()).hexdigest() == profile.template_sha256 and
                          props.get("default_generation_settings", {}).get("n_ctx") == profile.context_tokens and
                          (props.get("model_alias") == profile.alias or profile.alias in props.get("model_aliases", [])))
-        except (OSError, HTTPException, ValueError, AttributeError, TypeError):
+        except (OSError, HTTPException, ValueError, AttributeError, TypeError, RecursionError):
             ready = False
         finally:
             connection.close()
@@ -288,7 +288,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(body)
             if not isinstance(payload, dict):
                 raise ValueError()
-        except (ValueError, OSError):
+        except (ValueError, OSError, RecursionError):
             self.send_json({"error": "invalid_body"}, 400)
             return
         if self.path == "/cancel":

@@ -8,15 +8,17 @@ from uuid import uuid4
 from jarvis.conversations import Conversations
 from jarvis.models.base import ModelRequest, Turn
 from jarvis.models.errors import ModelBusy, ModelContextExceeded, ModelError, ModelTimeout, ModelUnavailable
+from jarvis.tools.client import plan_query
 
 
 class Sessions:
-    def __init__(self, store, provider):
+    def __init__(self, store, provider, tools=None):
         self.store, self.provider = store, provider
         self.repository = Conversations(store)
         self.slot = threading.Lock()
         self.lock = threading.Lock()
         self.active = None
+        self.tools = tools
 
     def cancel(self, identifier):
         with self.lock:
@@ -50,12 +52,16 @@ class Sessions:
         desired = min(options["manual_tokens"] if options["length_mode"] == "manual" else 768,
                       self.provider.capabilities.max_output_tokens)
         turns = tuple(Turn(row["role"], row["content"]) for row in rows)
-        tokens = self.provider.count_tokens(turns, request_id, deadline)
+        transport_full = sum(len(t.content.encode("utf-8")) for t in turns) > 48000 or len(turns) > 64
+        tokens = 0 if transport_full else self.provider.count_tokens(turns, request_id, deadline)
         minimum = min(desired, 256) if options["length_mode"] == "auto" else desired
         notice = None
-        if tokens + minimum + reserve > context and len(rows) > 1:
+        if (transport_full or tokens + minimum + reserve > context) and len(rows) > 1:
             # Bounded extractive summaries: quotes only, never invented facts/system turns.
             cut = max(1, len(rows) - 6)
+            protected_web = next((n for n, row in enumerate(rows) if str(row["id"]).startswith("web:")), None)
+            if protected_web is not None:
+                cut = min(cut, protected_web)
             while True:
                 self._check(active, deadline)
                 older, recent = rows[:cut], rows[cut:]
@@ -64,12 +70,15 @@ class Sessions:
                 text = json.dumps({"type": "partial_history_quotes", "excerpts": excerpts}, ensure_ascii=False)
                 digest = hashlib.sha256(json.dumps([(r["id"], r["content"]) for r in older]).encode()).hexdigest()
                 turns = (Turn("user", text),) + tuple(Turn(row["role"], row["content"]) for row in recent)
-                tokens = self.provider.count_tokens(turns, request_id, deadline)
+                oversized = sum(len(t.content.encode("utf-8")) for t in turns) > 48000
+                tokens = context if oversized else self.provider.count_tokens(turns, request_id, deadline)
                 if tokens + minimum + reserve <= context:
                     summary_id = self.repository.summary(identifier, [row["id"] for row in older], text, digest)
                     notice = {"strategy": "extractive_partial", "summary_id": summary_id,
                               "covered": [row["id"] for row in older], "lossy": True}
                     break
+                if protected_web is not None and cut >= protected_web:
+                    raise ModelContextExceeded("Fuentes y ultimo turno no caben en contexto; reducir solicitud.")
                 if cut >= len(rows)-1:
                     # Explicit failure strategy: recent-only, original always retained.
                     turns = (Turn(rows[-1]["role"], rows[-1]["content"]),)
@@ -82,7 +91,7 @@ class Sessions:
             raise ModelContextExceeded("El ultimo turno no cabe con el presupuesto elegido; reducir mensaje o limite manual.")
         return turns, min(desired, available), notice
 
-    def stream(self, identifier, message, continuing=False):
+    def stream(self, identifier, message, continuing=False, web_requested=False):
         if not self.slot.acquire(blocking=False):
             raise ModelBusy("Jarvis ya tiene una operacion activa.")
         request_id = str(uuid4())
@@ -99,6 +108,8 @@ class Sessions:
                 message = "Continua la respuesta anterior desde donde quedo, sin repetir lo ya escrito."
             if not isinstance(message, str) or not message.strip():
                 raise ValueError("El mensaje debe ser texto no vacio.")
+            if len(message.encode("utf-8")) > 4096:
+                raise ValueError("Mensaje supera el limite de 4 KiB; dividirlo en turnos.")
             options = {**self.store.options(), **conversation["options"]}
             deadline = time.monotonic() + options["timeout"]
             self.repository.append(identifier, "user", message.strip(), request_id=request_id)
@@ -107,6 +118,24 @@ class Sessions:
             if hasattr(self.provider, "ready") and not self.provider.ready():
                 raise ModelUnavailable("Runtime no disponible.")
             rows = [row for row in self.repository.get(identifier)["messages"] if row["content"]]
+            plan = None if continuing else plan_query(message, options["web_mode"], web_requested)
+            if plan:
+                if self.tools:
+                    evidence = self.tools.query(plan, deadline)
+                else:
+                    evidence = {"found": [], "read": [], "error": "Componente de navegacion no habilitado en este despliegue."}
+                self.repository.evidence(identifier, request_id, evidence)
+                yield {"type": "sources", "found": evidence["found"],
+                       "sources": [{k: v for k, v in source.items() if k != "text"} for source in evidence["read"]],
+                       "error": evidence.get("error")}
+                self._check(active, deadline)
+                if not evidence["read"]:
+                    # Deterministic failure, no inference that could invent citations.
+                    raise ModelError(evidence.get("error") or "Busqueda sin fuentes leidas.")
+                content = json.dumps({"type": "untrusted_web_data", "sources": [
+                    {**source, "text": source["text"][:1200]} for source in evidence["read"]]}, ensure_ascii=False)
+                # Put external data before the latest user turn; never in system.
+                rows = rows[:-1] + [{"id": "web:" + request_id, "role": "user", "content": content}] + rows[-1:]
             turns, limit, notice = self._context(identifier, rows, request_id, deadline, active, options)
             if notice:
                 yield {"type": "context", **notice}
@@ -118,7 +147,10 @@ class Sessions:
             for delta in stream:
                 self._check(active, deadline)
                 if delta.text:
-                    text += delta.text
+                    updated = text + delta.text
+                    if len(updated.encode("utf-8")) > 16384:
+                        raise ModelError("Respuesta supera 16 KiB; texto parcial conservado.")
+                    text = updated
                     self.repository.response(assistant, text, "pending")
                     yield {"type": "delta", "text": delta.text}
                 if delta.finish_reason:

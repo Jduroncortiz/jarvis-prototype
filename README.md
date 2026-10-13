@@ -22,6 +22,10 @@ Equipo inicial: Intel Core i7-3770, 16 GB RAM, sin dependencia de GPU. Las RPi p
 - [Entrega local CPU y validacion fisica pendiente](docs/local-cpu-delivery.md)
 - [Perfiles CPU, prueba 4B y acceso estable](docs/model-profiles-delivery.md)
 - [Acceso LAN optativo por jarvis.home y restauracion](docs/lan-home.md)
+- [Plan de funciones independientes del modelo](docs/next-stage-plan.md)
+- [A: Configuracion persistente y activacion](docs/stage-a.md)
+- [B: Conversaciones, contexto y streaming](docs/stage-b.md)
+- [C: Consulta web y validacion integrada](docs/stage-c.md)
 
 ## Empezar
 
@@ -78,5 +82,11 @@ diagnostico, DNS exacto en la RPi3 y reserva DHCP. No cambia el valor por defect
 Aplicacion remota y persistencia de este nuevo acceso pendientes de validacion.
 
 ## Restricciones confirmadas — 7 de octubre de 2026
+
+La nueva etapa optativa usa estado externo, administracion protegida,
+conversaciones y SSE, y herramientas web en servicio separado. Ver A/B/C:
+requiere overlays app/tools y configuracion del operador. Los Compose basicos
+y fake-test siguen disponibles. El usuario confirma jarvis.home en la base;
+persistencia/modelos/rendimiento de esta etapa no estan validados en el i7.
 
 Inventario corregido por el usuario el 12 de octubre de 2026: Ubuntu Server 24.04.5 LTS, SSD Samsung de 128 GB nominales y HDD Seagate de 500 GB ext4 montado en /srv/data. Montaje persistente configurado; comprobacion tras reinicio pendiente. IA exclusivamente local y presupuesto inicial de 0 EUR en gastos adicionales: sin APIs de pago, suscripciones, compras ni proveedores de inferencia externos. Electricidad y conexión existentes no se han cuantificado. Descargar dependencias/modelos requiere conexión durante instalación; no implica enviar conversaciones a un proveedor. Modelo y runtime se elegirán tras comprobar compatibilidad y medir en el i7. No hay fallback automático a nube.

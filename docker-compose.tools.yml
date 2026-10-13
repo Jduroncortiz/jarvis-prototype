@@ -1,0 +1,34 @@
+# Opt-in browsing. Web and runtime stay internal-only; no published tools port.
+services:
+  jarvis-web:
+    environment:
+      JARVIS_TOOLS_TOKEN_FILE: /run/secrets/jarvis-tools
+      JARVIS_SEARCH_BACKEND: ${JARVIS_SEARCH_BACKEND:-wikipedia}
+    secrets: [jarvis-tools]
+  jarvis-tools:
+    build:
+      context: .
+      dockerfile: deploy/Tools.Dockerfile
+    image: jarvis-prototype:tools
+    environment:
+      JARVIS_TOOLS_TOKEN_FILE: /run/secrets/jarvis-tools
+      JARVIS_SEARCH_BACKEND: ${JARVIS_SEARCH_BACKEND:-wikipedia}
+    secrets: [jarvis-tools]
+    networks: [local-only, tools-egress]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 32
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health',timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+networks:
+  tools-egress:
+    internal: false
+secrets:
+  jarvis-tools:
+    file: ${JARVIS_TOOLS_TOKEN_PATH:-/srv/data/jarvis/state/tools-token}
