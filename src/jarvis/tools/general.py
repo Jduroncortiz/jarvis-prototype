@@ -77,7 +77,9 @@ class InternalConnection(HTTPConnection):
 
 
 class SearXNG:
-    def search(self, query, deadline, cancel=None):
+    def search(self, query, deadline, cancel=None, engine='both'):
+        if engine not in ('both', 'bing', 'duckduckgo'):
+            raise WebError('invalid_engine')
         if not isinstance(query, str) or not query.strip() or len(query) > 240 or '!' in query or any(
                 word.startswith((':', '?')) for word in query.split()):
             raise WebError('invalid_query')
@@ -91,7 +93,7 @@ class SearXNG:
             guard.remaining()
             connection = InternalConnection(address, guard)
             body = urlencode({'q': query, 'format': 'json', 'language': 'es', 'categories': 'general',
-                              'engines': 'duckduckgo,bing', 'safesearch': 1, 'pageno': 1}).encode()
+                              'engines': 'duckduckgo,bing' if engine == 'both' else engine, 'safesearch': 1, 'pageno': 1}).encode()
             connection.request('POST', '/search', body, {'Content-Type': 'application/x-www-form-urlencoded',
                                                        'Accept': 'application/json', 'Accept-Encoding': 'identity'})
             response = connection.getresponse()
@@ -210,14 +212,14 @@ def extract_main(text, deadline, cancel=None):
         child.communicate()
 
 
-def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None):
+def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None, engine='both'):
     started = time.monotonic()
     fetcher = Fetcher(deadline, cancel=cancel)
     if url is None:
-        key = ('search', query)
+        key = ('search', query) if engine == 'both' else ('search', query, engine)
         search = cache.get(partition, key) if cache else None
         if search is None:
-            search = SearXNG().search(query, deadline, cancel)
+            search = SearXNG().search(query, deadline, cancel) if engine == 'both' else SearXNG().search(query, deadline, cancel, engine)
             if cache and search['found'] and not search['errors']:
                 cache.put(partition, key, search, 120)
         else:

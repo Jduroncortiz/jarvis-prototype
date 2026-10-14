@@ -29,6 +29,7 @@ class ModelRequest:
     max_tokens: int | None = None
     sampling: dict | None = None
     timeout: float | None = None
+    purpose: str = 'chat'
 
 
 @dataclass(frozen=True)

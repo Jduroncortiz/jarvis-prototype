@@ -31,8 +31,12 @@ class ToolPlan:
             if place is not None and (not isinstance(place, str) or not 2 <= len(place) <= 120):
                 raise ValueError('Ubicacion invalida.')
         else:
-            if set(self.arguments) != {'query', 'url'} or not isinstance(self.arguments['query'], str) or not 1 <= len(self.arguments['query']) <= 240:
+            extras = {'engine'} if self.tool == 'search' else set()
+            if (not {'query', 'url'} <= set(self.arguments) or set(self.arguments) - {'query', 'url'} - extras
+                    or not isinstance(self.arguments['query'], str) or not 1 <= len(self.arguments['query']) <= 240):
                 raise ValueError('Argumentos web invalidos.')
+            if self.arguments.get('engine', 'both') not in ('both', 'bing', 'duckduckgo'):
+                raise ValueError('Motor no autorizado.')
             if self.tool == 'read':
                 valid_url(self.arguments['url'])
             elif self.arguments['url'] is not None:
@@ -77,7 +81,8 @@ def search_plan(message, mode, requested=False, previous=None):
         return {'query': query, 'url': url, 'tool': 'read'}
     if len(query) > 240:
         return {'tool': 'clarification', 'reply': 'Divide la consulta; no se recortaran entidades, fechas o restricciones silenciosamente.'}
-    return {'query': query, 'url': None, 'tool': 'wikipedia' if encyclopedia else 'search'}
+    return {'query': query, 'url': None, 'tool': 'wikipedia' if encyclopedia else 'search',
+            'intent': 'current' if current else 'encyclopedia' if encyclopedia else 'general'}
 
 
 class Planner:

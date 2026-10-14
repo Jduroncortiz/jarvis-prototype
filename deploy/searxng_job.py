@@ -5,13 +5,16 @@ import sys
 
 def main():
     try:
-        query = json.loads(sys.stdin.buffer.read(4097))['query']
+        document = json.loads(sys.stdin.buffer.read(4097))
+        query, engines = document['query'], document.get('engines', 'duckduckgo,bing')
+        if engines not in ('duckduckgo,bing', 'bing', 'duckduckgo'):
+            raise ValueError()
         if not isinstance(query, str) or not query.strip() or len(query) > 240 or '!' in query:
             raise ValueError()
         from searxng_app import search_app
         with search_app.test_client() as client:
             response = client.post('/search', data={'q': query, 'format': 'json', 'language': 'es',
-                                                   'categories': 'general', 'engines': 'duckduckgo,bing',
+                                                   'categories': 'general', 'engines': engines,
                                                    'safesearch': '1', 'pageno': '1'})
             if response.status_code != 200 or not response.is_json:
                 raise ValueError()

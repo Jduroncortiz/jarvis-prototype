@@ -200,6 +200,7 @@ class Weather:
                  f"Open-Meteo; consulta {saved['fetched_at']}" + (' (cache).' if cached else '.'))
         result = {'tool': 'weather', 'state': 'api_data', 'reply': reply, 'found': [], 'read': [],
                   'data': {'kind': 'forecast', 'location': label, 'date': date, 'timezone': geo['timezone'],
+                           'request': dict(arguments),
                            'values': values, 'units': {k: v[0] for k, v in FIELDS.items()}, 'description': description},
                   'weather_location': f"{geo['name']}, {geo['country_code']}", 'error': None, 'errors': [],
                   'sources': [{'url': url, 'title': 'Open-Meteo: ' + label, 'status': 'api_data',

@@ -24,7 +24,7 @@ class JsonServer(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        self.rfile.read(int(self.headers['Content-Length']))
+        self.server.last_body = self.rfile.read(int(self.headers['Content-Length']))
         try:
             if self.server.mode == 'compute':
                 self.server.stopping.wait(3.2)
@@ -86,6 +86,14 @@ class GeneralSearchTest(unittest.TestCase):
         self.assertNotIn('secret query', json.dumps(result))
         self.assertTrue(result['partial'])
 
+    def test_authorized_engine_selection_is_fixed_internal_not_arbitrary(self):
+        from urllib.parse import parse_qs
+        server, dns, wire = self.server()
+        with dns, wire:
+            SearXNG().search('NASA Artemis', time.monotonic()+2, engine='bing')
+        self.assertEqual(parse_qs(server.last_body.decode())['engines'], ['bing'])
+        with self.assertRaises(WebError):
+            SearXNG().search('NASA Artemis', time.monotonic()+2, engine='https://public.example')
     def test_total_deadline_slow_headers_body_second_query_and_cleanup(self):
         for phase in ('headers', 'body'):
             server, dns, wire = self.server(phase)

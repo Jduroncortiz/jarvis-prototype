@@ -125,7 +125,9 @@ class Engine:
                 result = self.weather.execute(payload['arguments'], fetcher, key[0])
             elif payload['tool'] in ('search', 'read', 'wikipedia'):
                 args = payload['arguments']
-                if not isinstance(args, dict) or set(args) - {'query', 'url'}:
+                extras = {'engine'} if payload['tool'] == 'search' else set()
+                if (not isinstance(args, dict) or set(args) - {'query', 'url'} - extras
+                        or args.get('engine', 'both') not in ('both', 'bing', 'duckduckgo')):
                     raise WebError('invalid_tool_arguments')
                 query, url = args.get('query'), args.get('url')
                 if not isinstance(query, str) or not query.strip() or len(query) > 240:
@@ -144,7 +146,7 @@ class Engine:
                     else:
                         result = {**result, 'read': [{**s, 'cached': True} for s in result['read']]}
                 elif url is not None or os.getenv('JARVIS_SEARCH_BACKEND') == 'searxng':
-                    result = general_lookup(query, url, started + seconds, cancellation, self.cache, key[0])
+                    result = general_lookup(query, url, started + seconds, cancellation, self.cache, key[0], args.get('engine', 'both'))
                 elif os.getenv('JARVIS_SEARCH_BACKEND') == 'duckduckgo-html':
                     result = lookup(query, url, seconds, cancel=cancellation)
                 else:

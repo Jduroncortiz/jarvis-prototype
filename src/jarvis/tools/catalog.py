@@ -1,0 +1,60 @@
+"""Coordinator-owned capability catalog, not authority supplied by a model."""
+from jarvis.tools.contracts import ToolPlan
+from jarvis.tools.general import canonical
+
+
+CATALOG = {
+    'clock': {'capability': 'Local time by IANA zone', 'limits': 'Known zone or clarification; no network',
+              'arguments': {'message': 'str'}, 'result': {'reply': 'str', 'timezone': 'IANA'}, 'requires': [], 'seconds': 0.1},
+    'weather': {'capability': 'Open-Meteo forecast and geocoding', 'limits': '0..7 local days; ambiguous places require clarification; not observations',
+                'arguments': {'location': 'str|null', 'day_offset': 'int0..7', 'date?': 'ISO', 'weekday?': 'int0..6'},
+                'result': {'data': 'forecast/location/date/timezone/values/units', 'sources': 'list', 'reply': 'str'}, 'requires': ['weather', 'web_permission'], 'seconds': 20},
+    'search': {'capability': 'General public web search with bounded page reading', 'limits': 'No login/JS/live inventory; CAPTCHA is not bypassed',
+               'arguments': {'query': 'str<=240', 'url': 'null', 'engine?': 'both|bing|duckduckgo'},
+               'result': {'found': 'snippets[]', 'read': 'text/date/url[]', 'errors': 'codes[]'}, 'requires': ['search', 'read', 'web_permission'], 'seconds': 20},
+    'read': {'capability': 'Read public URL main content', 'limits': 'Only user or search-result URL; TLS/SSRF on each redirect; <=512KiB',
+             'arguments': {'query': 'str<=240', 'url': 'authorized public URL'}, 'result': {'read': 'text/date/url[]', 'errors': 'codes[]'},
+             'requires': ['read', 'web_permission'], 'seconds': 20},
+    'wikipedia': {'capability': 'Spanish encyclopedic search/read', 'limits': 'Not current weather or prices',
+                  'arguments': {'query': 'str<=240', 'url': 'null'}, 'result': {'found': 'list', 'read': 'list', 'errors': 'codes[]'},
+                  'requires': ['search', 'web_permission'], 'seconds': 20},
+}
+GOALS = {'weather': {'weather'}, 'current': {'search', 'read'},
+         'general': {'search', 'read'}, 'encyclopedia': {'wikipedia', 'search', 'read'},
+         'read': {'read', 'search'}, 'clock': {'clock'}, 'conversation': set()}
+ERRORS = ('unavailable', 'timeout', 'quota', 'ambiguous', 'invalid_arguments', 'blocked',
+          'captcha', 'no_content', 'stale', 'conflict')
+for definition in CATALOG.values():
+    definition['errors'] = ERRORS
+
+
+def validate(action, goal, allowed_urls=()):
+    if goal not in GOALS or not isinstance(action, dict) or set(action) != {'tool', 'arguments'}:
+        raise ValueError('invalid_plan')
+    tool, args = action['tool'], action['arguments']
+    if tool == 'clarify':
+        if not isinstance(args, dict) or set(args) != {'question'} or not isinstance(args['question'], str) or not 1 <= len(args['question']) <= 240:
+            raise ValueError('invalid_clarification')
+        return action
+    if tool == 'answer' and goal == 'conversation' and args == {}:
+        return action
+    if tool not in GOALS[goal]:
+        raise ValueError('tool_intent_mismatch')
+    ToolPlan(tool, args).document()
+    for value in args.values():
+        if isinstance(value, str) and any(ord(c) < 32 for c in value):
+            raise ValueError('control_characters')
+    if tool == 'read' and canonical(args['url']) not in {canonical(u) for u in allowed_urls}:
+        raise ValueError('unauthorized_destination')
+    return {'tool': tool, 'arguments': dict(args)}
+
+
+def identity(action):
+    import json
+    args = dict(action['arguments'])
+    for k, value in args.items():
+        if isinstance(value, str):
+            args[k] = canonical(value) if k == 'url' else ' '.join(value.casefold().split())
+    if action['tool'] == 'search':
+        args.setdefault('engine', 'both')
+    return action['tool'] + ':' + json.dumps(args, sort_keys=True, ensure_ascii=True)
