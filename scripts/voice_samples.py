@@ -13,6 +13,10 @@ from jarvis.voice.service import PREVIEW, spoken
 
 
 TEXTS = {
+    'manana': 'Mañana hará frío',
+    'ano': 'El año próximo',
+    'minima': 'mínima de siete grados',
+    'negation': 'No se ha confirmado lluvia',
     'weather': PREVIEW,
     'uncertainty': 'No puedo confirmar que vaya a llover. La previsi\u00f3n no es una observaci\u00f3n. '
                    'La m\u00ednima es de menos 2,5 grados Celsius; probabilidad del 35 por ciento. '

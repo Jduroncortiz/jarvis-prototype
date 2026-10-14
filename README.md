@@ -1,5 +1,11 @@
 # Jarvis Prototype
 
+Corrección de #39: [identidades geográficas, aclaraciones sin inferencia,
+español/UTF-8 y estados de voz separados](docs/geographic-clarifications.md).
+Incluye evidencia física del usuario, reproducción local con el 4B,
+muestras Piper y guía de actualización/restauración. Validación Docker/i7 de
+esta corrección pendiente; M0 e issues no se cierran automáticamente.
+
 Entrega Internet encadenada: [meteorologia estructurada](docs/internet-weather.md).
 Segunda entrega: [SearXNG privado y lectura publica](docs/internet-search.md).
 Entrega integrada: [coordinacion, pruebas y actualizacion/restauracion del i7](docs/internet-delivery.md).
@@ -8,7 +14,8 @@ Coordinacion adaptativa optativa: [diseno previo](docs/adaptive-design.md) y
 [entrega, comparacion y restauracion](docs/adaptive-delivery.md).
 Correccion de [continuidad, tareas privadas e idempotencia](docs/continuity-delivery.md).
 Lectura opcional [por voz local CPU](docs/voice-delivery.md), con [muestras](docs/voice-samples/README.md),
-artefactos fijados y aceptacion auditiva/i7 pendiente. No instala dos motores
+artefactos fijados. El usuario confirma escucha correcta de Piper en el i7;
+naturalidad, rendimiento y aceptación de esta corrección siguen pendientes. No instala dos motores
 por defecto ni incorpora microfono, reconocimiento o fallback a nube.
 
 Plataforma modular de asistente personal para ejecutar en equipo propio mediante Docker Compose. Jarvis recibirá peticiones, recuperará contexto y ejecutará tareas con herramientas autorizadas. Voz, agentes especializados y conexiones externas se incorporarán por fases.

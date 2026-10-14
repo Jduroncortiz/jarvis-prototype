@@ -3,6 +3,7 @@ import json
 import time
 from uuid import uuid4
 from jarvis.state import validate_options
+from jarvis.text import nfc
 
 
 class Conversations:
@@ -32,14 +33,15 @@ class Conversations:
     def for_user(self, owner, limit=100):
         return OwnedConversations(self, owner, limit)
 
-    def create(self, title="Nueva conversacion", owner=None, limit=100):
+    def create(self, title="Nueva conversación", owner=None, limit=100):
+        title = nfc(title)
         if not isinstance(title, str) or not title.strip() or len(title) > 120:
-            raise ValueError("Titulo invalido.")
+            raise ValueError("Título inválido.")
         identifier = str(uuid4())
         with self.store.connect() as db:
             count = db.execute("SELECT COUNT(*) FROM conversations WHERE owner_id=?", (owner,)).fetchone()[0] if owner else db.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
             if count >= limit:
-                raise ValueError(f"Limite de {limit} conversaciones; eliminar alguna primero.")
+                raise ValueError(f"Límite de {limit} conversaciones; eliminar alguna primero.")
             if owner:
                 db.execute("INSERT INTO conversations(id,title,created,options,owner_id) VALUES(?,?,?,?,?)", (identifier, title.strip(), time.time(), "{}", owner))
             else:
@@ -54,7 +56,7 @@ class Conversations:
         with self.store.connect() as db:
             row = db.execute("SELECT * FROM conversations WHERE id=?", (identifier,)).fetchone()
             if row is None:
-                raise ValueError("Conversacion no encontrada.")
+                raise ValueError("Conversación no encontrada.")
             result = dict(row)
             result["options"] = json.loads(result["options"])
             result["messages"] = [dict(row) for row in db.execute("SELECT * FROM messages WHERE conversation_id=? ORDER BY id", (identifier,))]
@@ -67,19 +69,19 @@ class Conversations:
                                   db.execute("SELECT * FROM web_runs WHERE conversation_id=? ORDER BY id", (identifier,))]
             saved = db.execute('SELECT value FROM conversation_tasks WHERE conversation_id=?', (identifier,)).fetchone()
             result['task_context'] = json.loads(saved[0]) if saved else None
-            return result
+            return nfc(result)
 
     def task_context(self, identifier, value):
         with self.store.connect() as db:
             db.execute('INSERT INTO conversation_tasks VALUES(?,1,?) ON CONFLICT(conversation_id) DO UPDATE SET value=excluded.value',
-                       (identifier, json.dumps(value)))
+                       (identifier, json.dumps(nfc(value), ensure_ascii=False)))
 
     def submission(self, identifier, key, fingerprint):
         if key is None:
             return None
         from uuid import UUID
         if not isinstance(key, str) or len(key) != 36 or str(UUID(key)) != key:
-            raise ValueError('Identificador de envio invalido.')
+            raise ValueError('Identificador de envio inválido.')
         with self.store.connect() as db:
             row = db.execute('SELECT * FROM turn_submissions WHERE conversation_id=? AND submission_id=?', (identifier, key)).fetchone()
             if row and row['fingerprint'] != fingerprint:
@@ -91,7 +93,7 @@ class Conversations:
         with self.store.connect() as db:
             row = db.execute("SELECT options FROM conversations WHERE id=?", (identifier,)).fetchone()
             if row is None:
-                raise ValueError("Conversacion no encontrada.")
+                raise ValueError("Conversación no encontrada.")
             values = {**json.loads(row[0]), **options}
             db.execute("UPDATE conversations SET options=? WHERE id=?", (json.dumps(values), identifier))
         return self.get(identifier)
@@ -105,33 +107,35 @@ class Conversations:
     def reset_options(self, identifier):
         with self.store.connect() as db:
             if db.execute("UPDATE conversations SET options='{}' WHERE id=?", (identifier,)).rowcount != 1:
-                raise ValueError("Conversacion no encontrada.")
+                raise ValueError("Conversación no encontrada.")
         return self.get(identifier)
 
     def append(self, identifier, role, content, status="complete", request_id=None):
+        content = nfc(content)
         with self.store.connect() as db:
             if db.execute("SELECT id FROM conversations WHERE id=?", (identifier,)).fetchone() is None:
-                raise ValueError("Conversacion no encontrada.")
+                raise ValueError("Conversación no encontrada.")
             if db.execute("SELECT COUNT(*) FROM messages WHERE conversation_id=?", (identifier,)).fetchone()[0] >= 1000:
-                raise ValueError("Limite de historial alcanzado; crear otra conversacion.")
+                raise ValueError("Límite de historial alcanzado; crear otra conversación.")
             if role == "user":
-                db.execute("UPDATE conversations SET title=? WHERE id=? AND title='Nueva conversacion'",
-                           (" ".join(content.split())[:60] or "Nueva conversacion", identifier))
+                db.execute("UPDATE conversations SET title=? WHERE id=? AND title IN ('Nueva conversación','Nueva conversacion')",
+                           (" ".join(content.split())[:60] or "Nueva conversación", identifier))
             cursor = db.execute("INSERT INTO messages(conversation_id,role,content,status,request_id) VALUES(?,?,?,?,?)",
                                 (identifier, role, content, status, request_id))
             return cursor.lastrowid
 
     def begin_turn(self, identifier, content, request_id, submission_id=None, fingerprint=None):
+        content = nfc(content)
         # Both rows exist before start is acknowledged, or neither is written.
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if self.submission(identifier, submission_id, fingerprint):
                 raise ValueError('Envio ya registrado; recuperar el turno existente.')
             if db.execute("SELECT 1 FROM conversations WHERE id=?", (identifier,)).fetchone() is None:
-                raise ValueError("Conversacion no encontrada.")
+                raise ValueError("Conversación no encontrada.")
             if db.execute("SELECT COUNT(*) FROM messages WHERE conversation_id=?", (identifier,)).fetchone()[0] > 998:
-                raise ValueError("Limite de historial alcanzado; crear otra conversacion.")
-            db.execute("UPDATE conversations SET title=? WHERE id=? AND title='Nueva conversacion'",
+                raise ValueError("Límite de historial alcanzado; crear otra conversación.")
+            db.execute("UPDATE conversations SET title=? WHERE id=? AND title IN ('Nueva conversación','Nueva conversacion')",
                        (" ".join(content.split())[:60], identifier))
             user = db.execute("INSERT INTO messages(conversation_id,role,content,status,request_id) VALUES(?,'user',?,'complete',?)",
                               (identifier, content, request_id)).lastrowid
@@ -142,11 +146,13 @@ class Conversations:
             return user, assistant
 
     def response(self, message_id, text, status, reason=None, usage=None):
+        text = nfc(text)
         with self.store.connect() as db:
             db.execute("UPDATE messages SET content=?,status=?,finish_reason=?,usage=? WHERE id=?",
                        (text, status, reason, json.dumps(usage) if usage else None, message_id))
 
     def summary(self, identifier, covered, text, digest):
+        text = nfc(text)
         with self.store.connect() as db:
             row = db.execute("SELECT id FROM summaries WHERE conversation_id=? AND digest=?", (identifier, digest)).fetchone()
             if row:
@@ -155,6 +161,7 @@ class Conversations:
                               (identifier, json.dumps(covered), text, digest, time.time())).lastrowid
 
     def evidence(self, identifier, request_id, result):
+        result = nfc(result)
         with self.store.connect() as db:
             updated = db.execute("UPDATE web_runs SET evidence=? WHERE conversation_id=? AND request_id=?",
                                  (json.dumps(result), identifier, request_id)).rowcount
@@ -170,7 +177,7 @@ class OwnedConversations:
             raise ValueError("Propietario requerido.")
         self.repository, self.owner, self.limit = repository, owner, limit
 
-    def create(self, title="Nueva conversacion"):
+    def create(self, title="Nueva conversación"):
         return self.repository.create(title, self.owner, self.limit)
 
     def list(self):
@@ -179,7 +186,7 @@ class OwnedConversations:
 
     def _require(self, db, identifier):
         if db.execute("SELECT 1 FROM conversations WHERE id=? AND owner_id=?", (identifier, self.owner)).fetchone() is None:
-            raise ConversationNotFound("Conversacion no encontrada.")
+            raise ConversationNotFound("Conversación no encontrada.")
 
     def get(self, identifier):
         return self._call("get", identifier)
@@ -222,7 +229,7 @@ class OwnedConversations:
             with self.repository.store.connect() as db:
                 row = db.execute("SELECT conversation_id FROM messages WHERE id=?", (message_id,)).fetchone()
                 if row is None:
-                    raise ConversationNotFound("Conversacion no encontrada.")
+                    raise ConversationNotFound("Conversación no encontrada.")
                 self._require(db, row[0])
             return self.repository.response(message_id, *args)
 

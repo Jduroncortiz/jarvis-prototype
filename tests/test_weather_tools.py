@@ -17,7 +17,7 @@ from jarvis.tools.weather import Weather, weather_plan, FIELDS
 from jarvis.tools.web import Fetcher, WebError
 from test_web_deadline import transport, TOLERANCE
 
-GEO = {'name': 'Bruselas', 'latitude': 50.85, 'longitude': 4.35, 'timezone': 'Europe/Brussels',
+GEO = {'id': 2800866, 'name': 'Bruselas', 'latitude': 50.85, 'longitude': 4.35, 'timezone': 'Europe/Brussels',
        'country': 'Belgica', 'country_code': 'BE', 'feature_code': 'PPLC'}
 
 
@@ -57,7 +57,7 @@ class WeatherToolsTest(unittest.TestCase):
     def test_ambiguity_country_filter_and_missing_data(self):
         weather = Weather(Cache(), lambda: datetime(2026, 1, 1, tzinfo=timezone.utc))
         cities = [{**GEO, 'name': 'Santiago', 'country': 'Chile', 'country_code': 'CL'},
-                  {**GEO, 'name': 'Santiago', 'country': 'Republica Dominicana', 'country_code': 'DO',
+                  {**GEO, 'id': 3492914, 'name': 'Santiago', 'country': 'Republica Dominicana', 'country_code': 'DO',
                    'latitude': 19, 'feature_code': 'PPLA'}]
         with patch('jarvis.tools.weather.api_json', return_value={'results': cities}) as api:
             result = weather.execute({'location': 'Santiago', 'day_offset': 1}, Mock(), 'alice')

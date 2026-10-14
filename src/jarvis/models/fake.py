@@ -46,7 +46,7 @@ class FakeDeterministicProvider:
         text = (
             "Modo de prueba: proveedor ficticio determinista. "
             "Esta respuesta confirma que la interfaz, el coordinador y el "
-            "adaptador de modelos estan conectados; todavia no es conversacion "
+            "adaptador de modelos están conectados; todavía no es conversación "
             f"con IA real. Mensaje recibido: {normalized!r}. "
             f"Huella local: {digest}."
         )

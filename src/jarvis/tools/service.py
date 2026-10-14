@@ -86,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     key = Path(os.environ["JARVIS_TOOLS_TOKEN_FILE"]).read_text(encoding="ascii").strip()
     if len(key) < 32 or not key.isalnum():
-        raise ValueError("Clave tools invalida.")
+        raise ValueError("Clave tools inválida.")
     server = ThreadingHTTPServer(("0.0.0.0", 8090), Handler)
     server.daemon_threads = True
     server.key, server.slot = key, threading.Lock()

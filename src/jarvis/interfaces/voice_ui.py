@@ -1,6 +1,6 @@
 VOICE_FORM = '''<details id="voice-preferences"><summary>Mi voz</summary>
 <p id="voice-status" role="status"></p><form id="voice-settings">
-<label><span><input type="checkbox" name="auto"> Leer automaticamente</span></label>
+<label><span><input type="checkbox" name="auto"> Leer automáticamente</span></label>
 <label>Velocidad<select name="speed"><option value="0.75">0,75</option><option value="1">1</option><option value="1.25">1,25</option></select></label>
 <div class="toolbar"><button>Guardar voz</button><button type="button" id="voice-test">Probar voz</button></div>
 </form></details>'''
@@ -8,7 +8,7 @@ VOICE_FORM = '''<details id="voice-preferences"><summary>Mi voz</summary>
 
 VOICE_JS = '''(()=>{
 let settings={auto:false,speed:1},enabled=false,current=null;
-const message=txt=>{document.querySelector('#voice-status').textContent=txt;document.querySelector('#notice').textContent=txt};
+const message=txt=>{document.querySelector('#voice-status').textContent=txt};
 function stop(){const state=current;current=null;if(!state)return;state.controller.abort();state.audio.pause();state.audio.removeAttribute('src');state.audio.load();if(state.url)URL.revokeObjectURL(state.url);if(state.button)state.button.textContent='Escuchar';if(state.request)fetch('/api/voice/cancel',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json','X-CSRF-Token':jarvisCSRF},body:JSON.stringify({request_id:state.request})}).catch(()=>{})}
 async function listen(item=null){stop();const id=submissionKey(),controller=new AbortController(),audio=new Audio();audio.playbackRate=settings.speed;audio.preservesPitch=true;const state={request:id,controller,audio,url:null,button:item?.voice?.listen};current=state;if(state.button)state.button.textContent='Sintetizando';message('Preparando audio local');
 const body=item?{request_id:id,conversation_id:selected,message_id:Number(item.el.dataset.messageId)}:{request_id:id,preview:true};

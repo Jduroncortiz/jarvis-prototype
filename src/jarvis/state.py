@@ -17,13 +17,13 @@ def validate_options(options, partial=False):
         raise ValueError("Opciones desconocidas.")
     data = {**DEFAULTS, **options}
     if data["length_mode"] not in ("auto", "manual") or data["web_mode"] not in ("disabled", "automatic", "requested"):
-        raise ValueError("Modo invalido.")
+        raise ValueError("Modo inválido.")
     for key, low, high in (("manual_tokens", 1, 1536), ("top_k", 1, 100), ("seed", 0, 2**31-1)):
         if type(data[key]) is not int or not low <= data[key] <= high:
-            raise ValueError(f"{key} fuera de limites.")
+            raise ValueError(f"{key} fuera de límites.")
     for key, low, high in (("timeout", 1, 120), ("temperature", 0, 2), ("top_p", 0.01, 1), ("min_p", 0, 1)):
         if type(data[key]) not in (int, float) or not math.isfinite(data[key]) or not low <= data[key] <= high:
-            raise ValueError(f"{key} fuera de limites.")
+            raise ValueError(f"{key} fuera de límites.")
     return options if partial else data
 
 
@@ -69,7 +69,7 @@ class StateStore:
         updated = {**defaults, **values}
         if updated['search_backend'] not in ('deployment', 'searxng', 'wikipedia') or any(
                 type(updated[k]) is not bool for k in ('weather_enabled', 'search_enabled', 'read_enabled')):
-            raise ValueError('Configuracion de servicios invalida.')
+            raise ValueError('Configuración de servicios inválida.')
         with self.connect() as db:
             db.execute('UPDATE service_settings SET value=? WHERE id=1', (json.dumps(updated),))
         return updated
@@ -93,11 +93,11 @@ class StateStore:
     def update_resolution(self, values):
         current = self.resolution()
         if not isinstance(values, dict) or set(values) - set(current):
-            raise ValueError('Limites de resolucion desconocidos.')
+            raise ValueError('Límites de resolución desconocidos.')
         updated = {**current, **values}
         if type(updated['enabled']) is not bool or any(type(updated[k]) is not int or not 1 <= updated[k] <= 6
                                                       for k in ('steps', 'queries', 'inferences')):
-            raise ValueError('Limites de resolucion invalidos.')
+            raise ValueError('Límites de resolución inválidos.')
         with self.connect() as db:
             db.execute('UPDATE resolution_settings SET value=? WHERE id=1', (json.dumps(updated),))
         return updated

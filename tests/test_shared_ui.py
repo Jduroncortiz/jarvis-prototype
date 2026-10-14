@@ -42,6 +42,6 @@ class SharedUiTest(unittest.TestCase):
         self.assertIn("prefers-reduced-motion", UI_CSS)
         self.assertIn("effectiveOptions", UI_JS)
         self.assertNotIn("localStorage", UI_JS)
-        self.assertIn("Diagnostico del turno", CHAT_HTML)
+        self.assertIn("Diagnóstico del turno", CHAT_HTML)
         self.assertNotIn("certifica precios", CHAT_HTML)
         self.assertIn('id="model-diagnostic"', SETTINGS_HTML)

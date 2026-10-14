@@ -25,7 +25,7 @@ class ClockTool:
         if zone is None and re.fullmatch(r"(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)/[A-Za-z_+-]+(?:/[A-Za-z_+-]+)?", place):
             zone = place
         result = {"tool": "local-clock", "zone": zone, "state": "clarification",
-                  "reply": "Indica una zona IANA (por ejemplo Europe/Brussels) o una ciudad reconocida como Bruselas. No puedo adivinar la ubicacion."}
+                  "reply": "Indica una zona IANA (por ejemplo Europe/Brussels) o una ciudad reconocida como Bruselas. No puedo adivinar la ubicación."}
         if zone is None:
             return result
         try:
@@ -41,5 +41,5 @@ class ClockTool:
 def unsupported_live_request(message):
     text = normalize(message)
     if re.search(r"\b(?:precio\w*|tarifa\w*|disponibilidad|reservar|vuelos?|billetes?)\b", text) and re.search(r"\b(?:actual\w*|hoy|ahora|manana|cuanto|precio\w*|tarifa\w*|disponibilidad|reservar)\b", text):
-        return "No dispongo de una fuente de precios o disponibilidad en tiempo real. Una busqueda o Wikipedia no verifican tarifas; consulta al proveedor correspondiente."
+        return "No dispongo de una fuente de precios o disponibilidad en tiempo real. Una búsqueda o Wikipedia no verifican tarifas; consulta al proveedor correspondiente."
     return None
