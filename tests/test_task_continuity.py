@@ -93,3 +93,24 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(resolver.task['entities'], {})
         self.assertEqual(resolver.task['constraints'], {})
         self.assertEqual(resolver.task['turn'], 2)
+
+    def test_read_evaluation_can_request_reclassification_not_only_empty_search(self):
+        from test_adaptive_core import judgment, page
+        arguments = {'location': 'Lovaina, Belgica', 'day_offset': 0}
+        action = {'tool': 'weather', 'arguments': arguments}
+        execute = Mock(side_effect=[page(), forecast(arguments)])
+        resolver = self.resolver([judgment('retry', 'irrelevant', action), {'goal': 'weather', **action}], execute)
+        events = list(resolver.run('Cual es el clima de hoy en Lovaina?',
+                                  initial={'tool': 'search', 'query': 'clima Lovaina', 'url': None}))
+        self.assertEqual(events[-1]['state'], 'api_data')
+        self.assertEqual(execute.call_count, 2)
+        self.assertEqual(resolver.budget.counts['inferences'], 2)
+
+    def test_terminal_controls_cannot_be_escaped_by_another_strategy(self):
+        for code in ('tool_quota_exceeded', 'tool_cancelled', 'blocked_destination', 'blocked_peer', 'query_budget_exceeded'):
+            execute = Mock(return_value={'state': 'failed', 'errors': [code]})
+            resolver = self.resolver([], execute)
+            events = list(resolver.run('Busca datos', initial={'tool': 'search', 'query': 'datos', 'url': None}))
+            self.assertEqual(events[-1]['resolution']['reason'], 'control_stop')
+            self.assertEqual(execute.call_count, 1)
+            self.assertEqual(resolver.budget.counts['inferences'], 0)

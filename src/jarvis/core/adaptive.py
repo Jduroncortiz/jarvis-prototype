@@ -352,7 +352,7 @@ class Resolver:
                         self.sources.append(page)
                 self.record('result', tool=action['tool'], found=len(result.get('found', [])), read=len(result.get('read', [])),
                             state=result.get('state'), errors=result.get('errors', [])[:8], seconds=round(time.monotonic()-start, 4))
-                terminal = {'tool_quota_exceeded', 'tool_cancelled', 'blocked_destination',
+                terminal = {'tool_quota_exceeded', 'tool_cancelled', 'blocked_destination', 'blocked_peer', 'query_budget_exceeded',
                             'ssrf_blocked', 'forbidden', 'unauthorized_destination'}
                 if terminal.intersection(result.get('errors', [])):
                     self.reply = result.get('reply') or 'Operacion detenida por cuota, cancelacion o proteccion de red.'
@@ -398,7 +398,12 @@ class Resolver:
                 yield self.snapshot('revising')
                 if any(self.budget.counts[n] >= self.budget.limits[n] for n in ('steps', 'queries')):
                     raise Exhausted('Limite de acciones agotado.')
-                action = judgment.get('next') or self.proposal('revise', message, context, judgment['reason'])
+                next_action = judgment.get('next')
+                if isinstance(next_action, dict) and isinstance(next_action.get('tool'), str) and next_action['tool'] in CATALOG and next_action['tool'] not in GOALS[self.goal]:
+                    # A cross-capability evaluation is a hypothesis, not permission.
+                    next_action = None
+                    self.record('revision', reason='reclassification_requested')
+                action = next_action or self.proposal('revise', message, context, judgment['reason'])
         except (Exhausted, ValueError, ModelError) as error:
             if isinstance(error, ModelTimeout):
                 raise
