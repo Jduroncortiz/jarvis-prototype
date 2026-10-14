@@ -57,12 +57,15 @@ class Handler(BaseHTTPRequestHandler):
                     len(v) != 1 for v in values.values()):
                 raise ValueError()
             query = values['q'][0]
+            engines = values['engines'][0]
+            if engines not in ('duckduckgo,bing', 'bing', 'duckduckgo'):
+                raise ValueError()
             if not query.strip() or len(query) > 240 or '!' in query or any(w.startswith((':', '?')) for w in query.split()):
                 raise ValueError()
             deadline = time.monotonic() + QUERY_BUDGET
             child = subprocess.Popen([sys.executable, '/app/searxng_job.py'], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            data, first = json.dumps({'query': query}).encode(), True
+            data, first = json.dumps({'query': query, 'engines': engines}).encode(), True
             while True:
                 if time.monotonic() >= deadline:
                     raise TimeoutError()

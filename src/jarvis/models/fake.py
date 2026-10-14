@@ -30,6 +30,13 @@ class FakeDeterministicProvider:
         return "modo de prueba: proveedor ficticio determinista"
 
     def generate(self, request: ModelRequest) -> ModelResponse:
+        if request.purpose in ('plan', 'revise', 'evaluate'):
+            import json
+            decision = {'goal': 'conversation', 'tool': 'answer', 'arguments': {}}
+            if request.purpose == 'evaluate':
+                decision = {'verdict': 'stop', 'reason': 'missing', 'quotes': [], 'inference': '', 'next': None}
+            return ModelResponse(self.name, json.dumps(decision), self.count_tokens(request.turns, request.request_id, 0),
+                                 24, 'stop')  # Synthetic protocol response, not semantic AI.
         normalized = " ".join(request.message.split())
         digest = sha256(normalized.lower().encode("utf-8")).hexdigest()[:12]
         text = (
