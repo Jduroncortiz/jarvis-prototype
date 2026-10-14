@@ -345,8 +345,8 @@ def wiki_json(fetcher, parameters):
         raise WebError("invalid_search_response") from None
 
 
-def wiki_lookup(query, seconds, cancel=None):
-    fetcher = Fetcher(time.monotonic() + seconds, cancel=cancel)
+def wiki_lookup(query, seconds, cancel=None, fetcher=None):
+    fetcher = fetcher or Fetcher(time.monotonic() + seconds, cancel=cancel)
     try:
         result = wiki_json(fetcher, {"list": "search", "srsearch": query, "srlimit": 3})
         entries = result["query"]["search"]
@@ -358,7 +358,9 @@ def wiki_lookup(query, seconds, cancel=None):
             if not isinstance(title, str) or len(title) > 256 or type(page) is not int or page < 1:
                 raise ValueError()
             link = "https://es.wikipedia.org/wiki/" + quote(title.replace(" ", "_"), safe="")
-            found.append({"url": link, "title": title, "status": "found"})
+            from datetime import datetime, timezone
+            fetched = datetime.now(timezone.utc).isoformat()
+            found.append({"url": link, "title": title, "status": "found", 'date': None, 'fetched_at': fetched})
             if len(found) > 2:
                 continue
             try:
@@ -368,7 +370,8 @@ def wiki_lookup(query, seconds, cancel=None):
                 if data.get("title") != title or not isinstance(text, str) or not text.strip():
                     raise ValueError()
                 read.append({"url": link, "title": title, "status": "read", "text": text[:2400],
-                             "method": "mediawiki_intro_extract"})
+                             "method": "mediawiki_intro_extract", 'date': None, 'fetched_at': datetime.now(timezone.utc).isoformat(),
+                             'truncated': len(text) > 2400})
             except (WebError, KeyError, ValueError, TypeError):
                 failures.append("page_extract_failed")
         return {"found": found, "read": read, "errors": failures,

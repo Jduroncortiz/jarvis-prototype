@@ -17,9 +17,11 @@ def timestamp():
     return datetime.now(timezone.utc).isoformat()
 
 
-def fixed_addresses(deadline, cancel):
+def fixed_addresses(deadline, cancel, host='searxng'):
+    if host not in ('searxng', 'jarvis-tools'):
+        raise WebError('invalid_internal_service')
     # Fixed service name ONLY. This is not the public URL resolver/reader.
-    child = subprocess.Popen([sys.executable, '-c', RESOLVE_CODE, 'searxng'],
+    child = subprocess.Popen([sys.executable, '-c', RESOLVE_CODE, host],
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         limit = min(deadline, time.monotonic() + 1)
@@ -53,15 +55,20 @@ def fixed_addresses(deadline, cancel):
 
 
 class InternalConnection(HTTPConnection):
-    def __init__(self, address, guard):
-        super().__init__('searxng', 8080)
+    def __init__(self, address, guard, host='searxng', port=8080):
+        if host not in ('searxng', 'jarvis-tools', '127.0.0.1'):
+            raise WebError('invalid_internal_service')
+        super().__init__(host, port)
         self.address, self.guard = address, guard
 
     def connect(self):
         family = socket.AF_INET6 if ipaddress.ip_address(self.address).version == 6 else socket.AF_INET
         self.sock = socket.socket(family, socket.SOCK_STREAM)
         self.guard.track(self.sock)
-        self.sock.settimeout(self.guard.remaining())
+        self.guard.remaining()
+        # Internal services legitimately compute before sending headers. Their
+        # inactivity wait must not replace the absolute socket-owning deadline.
+        self.sock.settimeout(self.guard.deadline - time.monotonic())
         self.sock.connect((self.address, self.port))
         self.guard.remaining()
         if ipaddress.ip_address(self.sock.getpeername()[0]) != ipaddress.ip_address(self.address):
@@ -214,7 +221,7 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
             if cache and search['found'] and not search['errors']:
                 cache.put(partition, key, search, 120)
         else:
-            search = {**search, 'cached': True}
+            search = {**search, 'cached': True, 'found': [{**s, 'cached': True} for s in search['found']]}
     else:
         search = {'found': [{'url': canonical(url), 'title': 'URL solicitada', 'status': 'found',
                              'fetched_at': timestamp(), 'date': None}], 'errors': [], 'partial': False}
@@ -234,6 +241,8 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
                     'text': response['text'][:6000], 'title': entry['title'], 'date': None, 'method': 'plain-text'}
                 page = {**main, 'url': canonical(response['url']), 'title': main['title'] or entry['title'],
                         'status': 'read', 'fetched_at': timestamp()}
+                if url:
+                    page['requested_url'] = url
                 if cache:
                     cache.put(partition, key, page, 300)
             else:
@@ -252,5 +261,6 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
         found = []  # Never expose a blocked requested URL as obtained evidence.
     return {'found': found, 'read': read, 'errors': failures, 'partial': bool(failures),
             'engine': search.get('engine', 'Public URL reader'), 'search_seconds': round(search_seconds, 4),
+            'search_cached': search.get('cached', False),
             'read_seconds': round(time.monotonic() - started - search_seconds, 4),
             'error': None if read else 'Sin paginas publicas leidas; los snippets no son evidencia.'}

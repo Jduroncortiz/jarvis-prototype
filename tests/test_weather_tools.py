@@ -32,7 +32,7 @@ class WeatherToolsTest(unittest.TestCase):
         self.assertEqual(weather_plan('Que clima hara manana en Bruselas?')['arguments'],
                          {'location': 'Bruselas', 'day_offset': 1})
         self.assertEqual(weather_plan('Y pasado manana?', 'Bruselas, BE')['arguments']['day_offset'], 2)
-        self.assertIsNone(weather_plan('Y pasado manana?'))
+        self.assertIsNone(weather_plan('Y pasado manana?')['arguments']['location'])
         self.assertIsNone(weather_plan('Explica los cambios del clima de Bruselas en la historia'))
         self.assertEqual(weather_plan('Llovera manana en Madrid?')['arguments']['location'], 'Madrid')
 

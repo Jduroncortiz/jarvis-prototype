@@ -147,6 +147,9 @@ class WebToolsTest(unittest.TestCase):
             self.assertIsNotNone(result["error"])
 
     def test_page_injection_remains_data_and_model_never_calls_tools(self):
+        backend = patch.dict('os.environ', {'JARVIS_SEARCH_BACKEND': 'searxng'})
+        backend.start()
+        self.addCleanup(backend.stop)
         class Provider(FakeDeterministicProvider):
             requests = []
             def stream(self, request):
@@ -177,6 +180,9 @@ class WebToolsTest(unittest.TestCase):
             self.assertEqual(saved["state"], "sources_read")
 
     def test_network_failure_skips_inference_and_returns_explicit_error(self):
+        backend = patch.dict('os.environ', {'JARVIS_SEARCH_BACKEND': 'searxng'})
+        backend.start()
+        self.addCleanup(backend.stop)
         with tempfile.TemporaryDirectory() as directory:
             store = StateStore(directory)
             store.update_options({"web_mode": "requested"})

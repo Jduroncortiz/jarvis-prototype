@@ -22,7 +22,7 @@ def assess(question, evidence, direct_url=None):
         # permission to read, never evidence of semantic relevance by itself.
         threshold = min(2, len(wanted))
         matches = bool(wanted) and len(overlap) >= threshold and len(overlap) / len(wanted) >= .5
-        if direct_url and source.get("url") == direct_url:
+        if direct_url and direct_url in (source.get('url'), source.get('requested_url')):
             semantic = terms(re.sub(r"https?://\S+", "", question)) - {"lee", "leer", "pagina", "resume", "resumir"}
             matches = not semantic or len(semantic & (title | body)) / len(semantic) >= .5
         if matches:

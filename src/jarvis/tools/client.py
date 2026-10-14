@@ -1,127 +1,94 @@
-from http.client import HTTPConnection, HTTPException
+"""Fixed internal transport: browser secrets/history never enter it."""
 import hashlib
 import hmac
+from http.client import HTTPException
 import json
 from pathlib import Path
-import re
-import socket
-import threading
 import time
+from uuid import uuid4
+from jarvis.tools.general import InternalConnection, fixed_addresses
+from jarvis.tools.web import NetworkDeadline, WebError
 
 
 def plan_query(message, mode, requested=False):
-    if mode == "disabled":
-        return None
-    if mode == "requested" and not requested:
-        return None
-    if mode == "automatic" and not (requested or re.search(r"\b(busca|buscar|internet|actual|actuales|noticias|precio|fuentes)\b|https?://", message, re.I)):
-        return None
-    match = re.search(r"https?://[^\s]+", message)
-    # Only the current user turn, NEVER entire history or a model-generated query.
-    query = re.sub(r"^(?:busca|buscar|consulta)\s+(?:(?:en\s+internet|informacion\s+sobre)\s+)?", "", message.strip(), flags=re.I)
-    return {"query": query[:240], "url": match.group(0).rstrip(".,;!?)") if match else None}
+    from jarvis.tools.contracts import search_plan
+    return search_plan(message, mode, requested)
 
 
 class ToolsClient:
-    def __init__(self, token_file, host="jarvis-tools", port=8090):
-        if host not in ("jarvis-tools", "127.0.0.1"):
-            raise ValueError("Endpoint tools no autorizado.")
-        self.key = Path(token_file).read_text(encoding="ascii").strip()
+    def __init__(self, token_file, host='jarvis-tools', port=8090):
+        if host not in ('jarvis-tools', '127.0.0.1'):
+            raise ValueError('Endpoint tools no autorizado.')
+        self.key = Path(token_file).read_text(encoding='ascii').strip()
         self.host, self.port = host, port
 
     def partition(self, owner):
         return hmac.new(self.key.encode(), str(owner or 'internal').encode(), hashlib.sha256).hexdigest()
 
-    def cancel(self, request_id, owner):
-        connection = HTTPConnection(self.host, self.port, timeout=.5)
+    def rpc(self, path, payload, deadline):
+        guard = NetworkDeadline(deadline)
+        connection, response = None, None
         try:
-            connection.request('POST', '/cancel', json.dumps({'partition': self.partition(owner),
-                               'request_id': request_id}).encode(),
+            guard.start()
+            address = '127.0.0.1' if self.host == '127.0.0.1' else fixed_addresses(deadline, None, self.host)[0]
+            guard.remaining()
+            connection = InternalConnection(address, guard, self.host, self.port)
+            connection.request('POST', path, json.dumps(payload).encode(),
                                {'Content-Type': 'application/json', 'X-Jarvis-Key': self.key})
             response = connection.getresponse()
-            response.read(4096)
-        except (OSError, HTTPException):
-            pass  # The service also enforces its absolute deadline.
+            guard.remaining()
+            raw = bytearray()
+            while True:
+                guard.remaining()
+                chunk = response.read1(8192)
+                guard.remaining()
+                if not chunk:
+                    break
+                raw.extend(chunk)
+                if len(raw) > 65536:
+                    raise WebError('tool_response_too_large')
+            result = json.loads(raw)
+            if not isinstance(result, dict):
+                raise WebError('invalid_tool_response')
+            return response.status, result
         finally:
-            connection.close()
+            guard.close()
+            if response:
+                response.close()
+            if connection:
+                connection.close()
+
+    def cancel(self, request_id, owner):
+        try:
+            self.rpc('/cancel', {'partition': self.partition(owner), 'request_id': request_id}, time.monotonic()+.5)
+        except (OSError, ValueError, HTTPException):
+            pass  # Server deadline remains independent when cancellation cannot arrive.
 
     def execute(self, plan, deadline, request_id, owner):
+        from jarvis.tools.contracts import ToolPlan
+        plan = ToolPlan(plan['tool'], plan['arguments']).document()
         seconds = min(20, deadline - time.monotonic() - 1)
         if seconds < 1:
             return self.failure('tool_timeout')
-        connection = HTTPConnection(self.host, self.port, timeout=2)
-        active_socket = [None]
-        def abort():
-            if active_socket[0] is not None:
-                try:
-                    active_socket[0].shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-            connection.close()
-        timer = threading.Timer(seconds + .5, abort)
-        timer.name = 'jarvis-tools-client-deadline'
-        timer.daemon = True
-        timer.start()
         try:
-            connection.connect()
-            active_socket[0] = connection.sock
-            connection.sock.settimeout(seconds + .5)
-            connection.request('POST', '/execute', json.dumps({**plan, 'seconds': seconds,
-                               'request_id': request_id, 'partition': self.partition(owner)}).encode(),
-                               {'Content-Type': 'application/json', 'X-Jarvis-Key': self.key})
-            response = connection.getresponse()
-            raw = response.read(65537)
-            result = json.loads(raw)
-            if len(raw) > 65536 or not isinstance(result, dict) or not isinstance(result.get('found'), list) or not isinstance(result.get('read'), list):
-                raise ValueError()
-            if response.status != 200:
+            status, result = self.rpc('/execute', {**plan, 'seconds': seconds, 'request_id': request_id,
+                                      'partition': self.partition(owner)}, time.monotonic()+seconds+.5)
+            if not isinstance(result.get('found'), list) or not isinstance(result.get('read'), list):
+                raise WebError('invalid_tool_response')
+            if status != 200:
                 return self.failure(next(iter(result.get('errors', [])), 'tool_unavailable'))
             return result
         except (OSError, ValueError, RecursionError, HTTPException):
             return self.failure('tool_unavailable')
-        finally:
-            timer.cancel()
-            timer.join()
-            connection.close()
+
+    def query(self, plan, deadline, request_id=None, owner=None):
+        return self.execute({'tool': plan.get('tool', 'read' if plan.get('url') else 'search'),
+                             'arguments': {'query': plan['query'], 'url': plan.get('url')}},
+                            deadline, request_id or str(uuid4()), owner)
 
     @staticmethod
     def failure(code):
+        explanations = {'tool_quota_exceeded': 'Cuota de herramientas agotada; espera a la siguiente ventana.',
+                        'tool_cancelled': 'Consulta cancelada; no se han obtenido datos.'}
         return {'found': [], 'read': [], 'sources': [], 'state': 'failed', 'errors': [code],
-                'error': 'Herramienta no disponible o plazo agotado; no se han obtenido datos.'}
-
-    def query(self, plan, deadline):
-        seconds = min(20, deadline - time.monotonic() - 1)
-        if seconds < 1:
-            return {"found": [], "read": [], "errors": ["web_timeout"], "error": "Sin tiempo para consulta web."}
-        connection = HTTPConnection(self.host, self.port, timeout=2)
-        active_socket = [None]
-        def abort():
-            if active_socket[0] is not None:
-                try:
-                    active_socket[0].shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-            connection.close()
-        timer = threading.Timer(seconds+1, abort)
-        timer.daemon = True
-        timer.start()
-        try:
-            connection.connect()
-            active_socket[0] = connection.sock
-            connection.sock.settimeout(seconds+1)
-            connection.request("POST", "/query", json.dumps({**plan, "seconds": seconds}).encode(),
-                               {"Content-Type": "application/json", "X-Jarvis-Key": self.key})
-            response = connection.getresponse()
-            raw = response.read(65537)
-            if response.status != 200 or len(raw) > 65536:
-                raise ValueError()
-            result = json.loads(raw)
-            if not isinstance(result, dict) or not isinstance(result.get("found"), list) or not isinstance(result.get("read"), list):
-                raise ValueError()
-            return result
-        except (OSError, ValueError, RecursionError, HTTPException):
-            return {"found": [], "read": [], "errors": ["web_unavailable"], "error": "Busqueda o lectura no disponible; sin fuentes inventadas."}
-        finally:
-            timer.cancel()
-            timer.join()
-            connection.close()
+                'error': explanations.get(code, 'Herramienta no disponible o plazo agotado; no se han obtenido datos.')}

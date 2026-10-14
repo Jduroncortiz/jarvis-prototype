@@ -1,5 +1,5 @@
 """Open-Meteo forecasts, with local dates and no inference of missing values."""
-from datetime import datetime, timedelta, timezone
+from datetime import date as calendar_date, datetime, timedelta, timezone
 import json
 import math
 import re
@@ -16,10 +16,17 @@ def normalized(text):
 
 def weather_plan(message, previous=None):
     text = normalized(message).strip(' ?!\u00bf\u00a1.')
+    if isinstance(previous, dict):
+        choices = previous.get('choices', [])
+        if any(text in (normalized(c.get('country', '')), normalized(c.get('region', '')),
+                        normalized(c.get('name', ''))) for c in choices if isinstance(c, dict)):
+            return {'tool': 'weather', 'arguments': {**previous['arguments'],
+                    'location': previous['arguments']['location'] + ', ' + message.strip(' ?!\u00bf\u00a1.')}}
+        previous = None
     relative = re.search(r'\b(pasado manana|manana|hoy)\b', text)
-    follow = bool(previous and re.fullmatch(r'(?:y\s+)?(?:pasado manana|manana|hoy)', text))
+    follow = bool(re.fullmatch(r'(?:y\s+)?(?:pasado manana|manana|hoy)', text))
     intent = follow or bool(re.search(
-        r'(?:que\s+(?:clima|tiempo)\s+(?:hara|habra|hace)|(?:prevision|pronostico)\s+(?:del\s+)?(?:tiempo|clima)|'
+        r'(?:que\s+(?:clima|tiempo)\s+(?:hara|habra|hace)|(?:prevision|pronostico)\s+(?:(?:de|del)\s+)?(?:tiempo|clima)|'
         r'(?:va\s+a\s+llover|llovera|hara\s+(?:frio|calor))|(?:clima|tiempo)\s+(?:en|para|manana|hoy))', text))
     if not intent:
         return None
@@ -28,7 +35,15 @@ def weather_plan(message, previous=None):
     location = match.group(1).strip() if match else previous if follow else None
     if location:
         location = re.sub(r'\s+(?:pasado ma[n\u00f1]ana|ma[n\u00f1]ana|hoy)$', '', location, flags=re.I).strip()
-    return {'tool': 'weather', 'arguments': {'location': location, 'day_offset': offset}}
+        location = re.sub(r'\s+(?:el\s+|para\s+)?(?:lunes|martes|mi[e\u00e9]rcoles|jueves|viernes|s[a\u00e1]bado|domingo|\d{4}-\d{2}-\d{2})$', '', location, flags=re.I)
+    arguments = {'location': location, 'day_offset': offset}
+    absolute = re.search(r'\b\d{4}-\d{2}-\d{2}\b', text)
+    weekday = re.search(r'\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b', text)
+    if absolute:
+        arguments['date'] = absolute.group(0)
+    elif weekday:
+        arguments['weekday'] = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'].index(weekday.group(0))
+    return {'tool': 'weather', 'arguments': arguments}
 
 
 CODES = {0: 'despejado', 1: 'principalmente despejado', 2: 'parcialmente nublado', 3: 'cubierto',
@@ -94,7 +109,9 @@ class Weather:
             except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError):
                 continue
             identity = (round(lat, 2), round(lon, 2))
-            if identity in seen or not isinstance(entry.get('name'), str) or not isinstance(entry.get('country'), str):
+            if (identity in seen or not isinstance(entry.get('name'), str) or not isinstance(entry.get('country'), str)
+                    or not 1 <= len(entry['name']) <= 120 or not 1 <= len(entry['country']) <= 120
+                    or not isinstance(entry.get('country_code'), str) or not re.fullmatch('[A-Z]{2}', entry['country_code'])):
                 continue
             seen.add(identity)
             choices.append(entry)
@@ -110,7 +127,8 @@ class Weather:
         return None, [{'name': e['name'], 'country': e['country'], 'region': e.get('admin1', '')} for e in choices[:5]]
 
     def execute(self, arguments, fetcher, partition):
-        if not isinstance(arguments, dict) or set(arguments) != {'location', 'day_offset'}:
+        if (not isinstance(arguments, dict) or not {'location', 'day_offset'} <= set(arguments)
+                or set(arguments) - {'location', 'day_offset', 'date', 'weekday'} or {'date', 'weekday'} <= set(arguments)):
             raise WebError('weather_invalid_arguments')
         location, offset = arguments['location'], arguments['day_offset']
         if type(offset) is not int or not 0 <= offset <= 7:
@@ -123,10 +141,27 @@ class Weather:
         if geo is None:
             labels = '; '.join(f"{c['name']}, {c['region']}, {c['country']}" for c in choices)
             return self.clarification('Ubicacion ambigua: indica ciudad y pais. ' + labels if choices else 'Ubicacion no encontrada; indica ciudad y pais.', choices)
+        alias = ('geocode', f"{geo['name']}, {geo['country_code']}".casefold())
+        if self.cache.get(partition, alias) is None:
+            self.cache.put(partition, alias, {'results': [geo]}, 86400)
         now = self.now()
         if now.tzinfo is None:
             raise WebError('weather_invalid_clock')
-        date = (now.astimezone(ZoneInfo(geo['timezone'])).date() + timedelta(days=offset)).isoformat()
+        today = now.astimezone(ZoneInfo(geo['timezone'])).date()
+        target = today + timedelta(days=offset)
+        if 'date' in arguments:
+            try:
+                target = calendar_date.fromisoformat(arguments['date'])
+            except (ValueError, TypeError):
+                raise WebError('weather_invalid_date') from None
+        if 'weekday' in arguments:
+            weekday = arguments['weekday']
+            if type(weekday) is not int or not 0 <= weekday <= 6:
+                raise WebError('weather_invalid_date')
+            target = today + timedelta(days=(weekday-today.weekday()) % 7)
+        if not today <= target <= today + timedelta(days=7):
+            return self.clarification('Esta herramienta ofrece previsiones desde hoy hasta 7 dias; no observaciones historicas.')
+        date = target.isoformat()
         url = 'https://api.open-meteo.com/v1/forecast?' + urlencode({
             'latitude': geo['latitude'], 'longitude': geo['longitude'], 'timezone': geo['timezone'],
             'start_date': date, 'end_date': date, 'daily': ','.join((*FIELDS, 'weather_code')),

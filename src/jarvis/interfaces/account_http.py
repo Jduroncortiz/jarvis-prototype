@@ -113,8 +113,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                 # Users can inspect the single global model, never its control secret.
                 self._send_json({**status, "options": self.server.store.options(), "limits": auth.limits(),
                                  "capabilities": asdict(provider.capabilities), "role": actor["role"],
-                                 "browsing": {"enabled_in_deployment": self.server.sessions.tools is not None,
-                                              "backend": os.getenv("JARVIS_SEARCH_BACKEND", "wikipedia")}})
+                                 "browsing": self.server.sessions.browsing(auth.effective(owner)['web_mode'])})
             elif self.path == "/api/conversations":
                 self._send_json({"conversations": self.server.sessions.owned(owner).list()})
             elif self.path.startswith("/api/conversations/") and len(self.path.strip("/").split("/")) == 3:
@@ -171,6 +170,14 @@ class AccountRequestHandler(JarvisRequestHandler):
                     self._session(mutation=True, admin=True)
                     result = self.server.store.update_options(body)
                 self._send_json({"options": result})
+            elif self.path == '/api/admin/services':
+                if not self.server.sessions.slot.acquire(blocking=False):
+                    raise ModelBusy('Terminar o cancelar la operacion antes de cambiar servicios globales.')
+                try:
+                    self._session(mutation=True, admin=True)
+                    self._send_json({'services': self.server.store.update_services(body)})
+                finally:
+                    self.server.sessions.slot.release()
             elif self.path == "/api/limits":
                 with self.server.store.lock:
                     self._session(mutation=True, admin=True)
@@ -189,8 +196,10 @@ class AccountRequestHandler(JarvisRequestHandler):
                 finally:
                     self.server.sessions.slot.release()
             elif self.path == "/api/chat":
+                if type(body.get('web_requested', False)) is not bool:
+                    raise ValueError('web_requested debe ser booleano.')
                 result = self.server.sessions.chat(self.server.coordinator, body.get("message"), owner,
-                                                   lambda: self._guard(token))
+                                                   lambda: self._guard(token), body.get('web_requested', False))
                 payload = asdict(result)
                 payload["usage"] = {"prompt_tokens": payload.pop("prompt_tokens"), "completion_tokens": payload.pop("completion_tokens")}
                 self._send_json({**payload, "truncated": result.finish_reason == "length",

@@ -2,6 +2,7 @@
 
 Esta rama contiene las entregas A-C y autenticacion multiusuario basada en #28.
 La guia vigente es [multiusuario, HTTPS y restauracion](multiuser-auth.md).
+La cadena Internet agrega [meteorologia, SearXNG y guia conservando overlays](internet-delivery.md).
 No se han cerrado T05/T19/T21, issues, hitos o M0. No hay merge.
 
 ## Equipo y evidencia

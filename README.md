@@ -2,6 +2,7 @@
 
 Entrega Internet encadenada: [meteorologia estructurada](docs/internet-weather.md).
 Segunda entrega: [SearXNG privado y lectura publica](docs/internet-search.md).
+Entrega integrada: [coordinacion, pruebas y actualizacion/restauracion del i7](docs/internet-delivery.md).
 Pruebas locales y consultas externas no sustituyen validacion Docker/i7.
 
 Plataforma modular de asistente personal para ejecutar en equipo propio mediante Docker Compose. Jarvis recibirá peticiones, recuperará contexto y ejecutará tareas con herramientas autorizadas. Voz, agentes especializados y conexiones externas se incorporarán por fases.
@@ -68,6 +69,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --only-binary=:all: --require-hashes -r requirements.auth.txt
 python -m pip install --only-binary=:all: --require-hashes -r requirements.tools-local.txt
+python -m pip install --only-binary=:all: --require-hashes -r requirements.reader.txt
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 
