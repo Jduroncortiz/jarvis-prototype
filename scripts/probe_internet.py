@@ -67,6 +67,9 @@ class Probe:
                     'found_count': len(evidence.get('found', [])), 'read_count': len(evidence.get('read', [])),
                     'api_count': len(evidence.get('sources', [])), 'errors': evidence.get('errors', []),
                     'finish_reason': final['finish_reason'], 'error_code': final.get('code'),
+                    'resolution_counts': evidence.get('resolution', {}).get('counts'),
+                    'inference_usage': evidence.get('resolution', {}).get('inference_usage'),
+                    'resolution_reason': evidence.get('resolution', {}).get('reason'),
                     'usage': final.get('usage'), 'truncated': final.get('truncated', False)}
         finally:
             guard.close()
@@ -87,8 +90,9 @@ class Probe:
         self.request('/api/conversations/'+cid+'/options', {'web_mode': 'automatic'})
         return cid
 
-    def run(self, cases):
-        corpus = json.loads((Path(__file__).resolve().parents[1]/'config/internet-cases.json').read_text())['cases']
+    def run(self, cases, suite='internet'):
+        filename = {'internet':'internet-cases.json', 'adaptive':'adaptive-cases.json'}[suite]
+        corpus = json.loads((Path(__file__).resolve().parents[1]/'config'/filename).read_text())['cases']
         status, snapshot, _ = self.request('/api/settings', None)
         if status != 200:
             raise ValueError('Configuracion no disponible.')
@@ -113,6 +117,7 @@ def main():
     parser.add_argument('--base', default='https://jarvis.home')
     parser.add_argument('--user', required=True)
     parser.add_argument('--cases', default='1,2,9,13')
+    parser.add_argument('--suite', choices=('internet', 'adaptive'), default='internet')
     args = parser.parse_args()
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         parser.error('Terminal interactiva requerida para la contrasena.')
@@ -122,7 +127,7 @@ def main():
     probe = Probe(args.base)
     try:
         probe.login(args.user, getpass.getpass('Contrasena: '))
-        for result in probe.run(cases):
+        for result in probe.run(cases, args.suite):
             print(json.dumps(result))
     finally:
         if 'Cookie' in probe.headers:

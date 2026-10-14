@@ -47,7 +47,20 @@ def strict_json(text):
         return result
     if not isinstance(text, str) or len(text.encode()) > 8192:
         raise ValueError('invalid_document')
-    return json.loads(text, object_pairs_hook=pairs, parse_constant=lambda _: (_ for _ in ()).throw(ValueError('invalid_number')))
+    try:
+        document = json.loads(text, object_pairs_hook=pairs, parse_constant=lambda _: (_ for _ in ()).throw(ValueError('invalid_number')))
+    except (RecursionError, TypeError):
+        raise ValueError('invalid_document') from None
+    pending = [(document, 0)]
+    nodes = 0
+    while pending:
+        value, depth = pending.pop()
+        nodes += 1
+        if depth > 8 or nodes > 256:
+            raise ValueError('document_complexity')
+        children = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+        pending.extend((child, depth+1) for child in children)
+    return document
 
 
 class PortableDecider:
@@ -78,7 +91,7 @@ class PortableDecider:
         try:
             tokens = self.provider.count_tokens(turns, self.request_id, self.budget.deadline)
             reserve = getattr(getattr(self.provider, 'profile', None), 'reserve_tokens', 0)
-            maximum = min(384, self.provider.capabilities.max_output_tokens,
+            maximum = min(384, self.budget.limits.get('output_tokens', 384), self.provider.capabilities.max_output_tokens,
                           self.provider.capabilities.context_tokens - tokens - reserve)
             if maximum < 96:
                 raise ModelContextExceeded('Sin contexto para decision estructurada.')
@@ -89,6 +102,7 @@ class PortableDecider:
             response = self.provider.generate(request)
             self.budget.remaining()
             self.budget.usage.append({'phase': kind, 'prompt_tokens': response.prompt_tokens,
+                                     'provider': response.provider,
                                      'completion_tokens': response.completion_tokens,
                                      'truncated': response.finish_reason == 'length',
                                      'seconds': round(time.monotonic()-start, 4)})
@@ -140,6 +154,7 @@ class Resolver:
         self.budget = Budget(deadline, limits, check)
         self.decider = PortableDecider(provider, self.budget, request_id, phase)
         self.trace, self.seen, self.urls = [], set(), set()
+        self.catalog = CATALOG
         self.sources, self.found, self.errors = [], [], []
         self.conflict, self.goal, self.reply, self.last = False, None, None, {}
         self.started = time.monotonic()
@@ -149,7 +164,7 @@ class Resolver:
 
     def snapshot(self, state, reason=None):
         return {'state': state, 'tool': 'adaptive', 'found': self.found, 'read': self.sources,
-                'sources': [], 'relevant': self.last.get('used', []), 'discarded': [],
+                'sources': self.last.get('sources', []), 'relevant': self.last.get('used', []), 'discarded': [],
                 'error': None, 'errors': self.errors, 'partial': bool(self.errors),
                 'assessment': 'bounded-resolution-v1', 'sufficient': False,
                 'resolution': {'trace': list(self.trace), 'counts': dict(self.budget.counts),
@@ -159,12 +174,13 @@ class Resolver:
                 **{k: self.last[k] for k in ('weather_location', 'weather_arguments', 'choices', 'data') if k in self.last}}
 
     def proposal(self, kind, message, context, reason=None):
-        doc = {'request': message, 'context': context, 'catalog': CATALOG,
+        doc = {'request': message, 'context': context, 'catalog': self.catalog,
                'goal': self.goal, 'reason': reason, 'previous': [e for e in self.trace if e['kind'] == 'plan'][-6:],
                'available_urls': sorted(self.urls)[:8],
                'today_utc': datetime.now(timezone.utc).date().isoformat()}
         proposed = self.decider.call(kind, doc)
-        if not isinstance(proposed, dict) or set(proposed) != {'goal', 'tool', 'arguments'} or proposed['goal'] not in GOALS:
+        if (not isinstance(proposed, dict) or set(proposed) != {'goal', 'tool', 'arguments'}
+                or not isinstance(proposed['goal'], str) or proposed['goal'] not in GOALS):
             raise ValueError('invalid_proposal')
         if self.goal and proposed['goal'] != self.goal:
             raise ValueError('intent_changed')
@@ -180,6 +196,8 @@ class Resolver:
                   'text': s['text'][:900]} for i, s in enumerate(self.sources[-4:])]
         judgment = self.decider.call('evaluate', {'request': message, 'goal': self.goal,
                                     'action': action, 'untrusted_web_data': pages,
+                                    'next_tools': {k:v['arguments'] for k,v in self.catalog.items() if v.get('available', True)},
+                                    'available_urls': sorted(self.urls)[:8],
                                     'errors': result.get('errors', []), 'today_utc': datetime.now(timezone.utc).date().isoformat()})
         if (not isinstance(judgment, dict) or set(judgment) != {'verdict', 'reason', 'quotes', 'inference', 'next'}
                 or judgment['verdict'] not in ('enough', 'retry', 'conflict', 'stop')
@@ -187,6 +205,8 @@ class Resolver:
                 or not isinstance(judgment['quotes'], list) or len(judgment['quotes']) > 3
                 or not isinstance(judgment['inference'], str) or len(judgment['inference']) > 320):
             raise ValueError('invalid_evaluation')
+        if any(marker in judgment['inference'] for marker in ('http://', 'https://', '[', ']')):
+            raise ValueError('unattributed_inference_citation')
         quotes = judgment['quotes']
         used = []
         for quote in quotes:
@@ -263,6 +283,8 @@ class Resolver:
                 self.last = {**result, 'weather_arguments': action['arguments']} if action['tool'] == 'weather' else result
                 self.errors.extend(str(e)[:80] for e in result.get('errors', [])[:8])
                 for entry in result.get('found', [])[:5]:
+                    if not isinstance(entry, dict):
+                        continue
                     try:
                         url = canonical(entry['url'])
                     except (ValueError, KeyError, TypeError):
@@ -272,6 +294,8 @@ class Resolver:
                         self.found.append({**entry, 'url': url})
                 duplicate = False
                 for page in result.get('read', [])[:2]:
+                    if not isinstance(page, dict):
+                        continue
                     if page.get('status') != 'read' or not isinstance(page.get('text'), str) or not page['text'].strip():
                         continue
                     canonical(page['url'])

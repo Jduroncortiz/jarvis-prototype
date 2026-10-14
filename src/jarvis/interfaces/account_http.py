@@ -178,6 +178,14 @@ class AccountRequestHandler(JarvisRequestHandler):
                     self._send_json({'services': self.server.store.update_services(body)})
                 finally:
                     self.server.sessions.slot.release()
+            elif self.path == '/api/admin/resolution':
+                if not self.server.sessions.slot.acquire(blocking=False):
+                    raise ModelBusy('Terminar o cancelar la operacion antes de cambiar la resolucion.')
+                try:
+                    self._session(mutation=True, admin=True)
+                    self._send_json({'resolution': self.server.store.update_resolution(body)})
+                finally:
+                    self.server.sessions.slot.release()
             elif self.path == "/api/limits":
                 with self.server.store.lock:
                     self._session(mutation=True, admin=True)

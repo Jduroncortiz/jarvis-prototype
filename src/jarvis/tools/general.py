@@ -18,7 +18,7 @@ def timestamp():
 
 
 def fixed_addresses(deadline, cancel, host='searxng'):
-    if host not in ('searxng', 'jarvis-tools'):
+    if host not in ('searxng', 'jarvis-tools', 'llama-runtime'):
         raise WebError('invalid_internal_service')
     # Fixed service name ONLY. This is not the public URL resolver/reader.
     child = subprocess.Popen([sys.executable, '-c', RESOLVE_CODE, host],
@@ -56,7 +56,7 @@ def fixed_addresses(deadline, cancel, host='searxng'):
 
 class InternalConnection(HTTPConnection):
     def __init__(self, address, guard, host='searxng', port=8080):
-        if host not in ('searxng', 'jarvis-tools', '127.0.0.1'):
+        if host not in ('searxng', 'jarvis-tools', 'llama-runtime', '127.0.0.1'):
             raise WebError('invalid_internal_service')
         super().__init__(host, port)
         self.address, self.guard = address, guard

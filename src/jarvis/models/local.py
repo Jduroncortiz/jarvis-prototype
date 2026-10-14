@@ -1,12 +1,13 @@
 from contextlib import contextmanager
-from http.client import HTTPConnection, HTTPException
+from http.client import HTTPException
 import json
-import socket
 import threading
 import time
 
 from jarvis.models.base import ModelRequest, ModelResponse, ProviderCapabilities, ModelDelta
 from jarvis.models.profiles import DEFAULT_PROFILE, load_profile
+from jarvis.tools.general import InternalConnection, fixed_addresses
+from jarvis.tools.web import NetworkDeadline, WebError
 from jarvis.models.errors import (
     ModelError, ModelUnavailable, ModelTimeout, ModelBusy, ModelContextExceeded,
 )
@@ -51,45 +52,28 @@ class LocalProvider:
 
     @contextmanager
     def _connection(self, deadline: float):
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise ModelTimeout("Se agoto el plazo del modelo local.")
-        connection = HTTPConnection(self.host, self.port, timeout=min(2, remaining))
-        expired = threading.Event()
-        active_socket = [None]
-
-        def abort():
-            expired.set()
-            if active_socket[0] is not None:
-                try:
-                    active_socket[0].shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-            connection.close()
-
-        timer = threading.Timer(remaining, abort)
-        timer.daemon = True
-        timer.start()
+        guard, connection = NetworkDeadline(deadline), None
         try:
+            guard.start()
+            address = '127.0.0.1' if self.host == '127.0.0.1' else fixed_addresses(deadline, None, self.host)[0]
+            guard.remaining()
+            connection = InternalConnection(address, guard, self.host, self.port)
             connection.connect()
-            active_socket[0] = connection.sock
-            if expired.is_set():
-                raise ModelTimeout("Se agoto el plazo del modelo local.")
-            connection.sock.settimeout(remaining)
+            guard.remaining()
             yield connection
-            if expired.is_set() or time.monotonic() >= deadline:
-                raise ModelTimeout("Se agoto el plazo del modelo local.")
-        except (OSError, HTTPException) as error:
-            if expired.is_set() or time.monotonic() >= deadline or isinstance(error, TimeoutError):
+            guard.remaining()
+        except (OSError, HTTPException, WebError) as error:
+            if guard.expired.is_set() or time.monotonic() >= deadline or isinstance(error, TimeoutError):
                 raise ModelTimeout("Se agoto el plazo del modelo local.") from error
             raise ModelUnavailable("Modelo local no disponible.") from error
         except ModelError:
-            if expired.is_set() or time.monotonic() >= deadline:
+            if guard.expired.is_set() or time.monotonic() >= deadline:
                 raise ModelTimeout("Se agoto el plazo del modelo local.")
             raise
         finally:
-            timer.cancel()
-            connection.close()
+            guard.close()
+            if connection:
+                connection.close()
 
     def _json(self, method: str, path: str, payload, deadline: float, request_id=""):
         with self._connection(deadline) as connection:
@@ -98,25 +82,25 @@ class LocalProvider:
                 "Content-Type": "application/json", "X-Request-ID": request_id,
                 **({"X-Jarvis-Key": self.control_key} if self.control_key else {}),
             })
-            response = connection.getresponse()
-            if response.status == 503:
-                raise ModelUnavailable("Modelo local no disponible o cargando.")
-            if response.status == 429:
-                raise ModelBusy("El modelo local esta ocupado.")
-            if response.status == 504:
-                raise ModelTimeout("Se agoto el plazo del modelo local.")
-            if response.status not in (200, 202):
-                raise ModelError("Respuesta inesperada del runtime local.")
-            raw = response.read(256 * 1024 + 1)
-            if len(raw) > 256 * 1024:
-                raise ModelError("Respuesta del runtime demasiado grande.")
-            try:
-                result = json.loads(raw)
-            except (ValueError, UnicodeError, RecursionError) as error:
-                raise ModelError("Respuesta JSON del runtime invalida.") from error
-            if not isinstance(result, dict):
-                raise ModelError("Respuesta del runtime invalida.")
-            return result
+            with connection.getresponse() as response:
+                if response.status == 503:
+                    raise ModelUnavailable("Modelo local no disponible o cargando.")
+                if response.status == 429:
+                    raise ModelBusy("El modelo local esta ocupado.")
+                if response.status == 504:
+                    raise ModelTimeout("Se agoto el plazo del modelo local.")
+                if response.status not in (200, 202):
+                    raise ModelError("Respuesta inesperada del runtime local.")
+                raw = response.read(256 * 1024 + 1)
+                if len(raw) > 256 * 1024:
+                    raise ModelError("Respuesta del runtime demasiado grande.")
+                try:
+                    result = json.loads(raw)
+                except (ValueError, UnicodeError, RecursionError) as error:
+                    raise ModelError("Respuesta JSON del runtime invalida.") from error
+                if not isinstance(result, dict):
+                    raise ModelError("Respuesta del runtime invalida.")
+                return result
 
     def ready(self) -> bool:
         if self.dynamic_profiles:
@@ -215,55 +199,55 @@ class LocalProvider:
             with self._connection(deadline) as connection:
                 connection.request("POST", "/v1/chat/completions", json.dumps(payload).encode(),
                                    {"Content-Type": "application/json", "X-Request-ID": request.request_id})
-                response = connection.getresponse()
-                if response.status == 429:
-                    raise ModelBusy("Runtime ocupado.")
-                if response.status != 200 or not response.getheader("Content-Type", "").startswith("text/event-stream"):
-                    raise ModelUnavailable("Streaming no disponible.")
-                total, text, reason, usage = 0, "", None, None
-                while True:
-                    line = response.readline(16385)
-                    total += len(line)
-                    if len(line) > 16384 or total > 256 * 1024:
-                        raise ModelError("Stream supera limites.")
-                    if not line:
-                        raise ModelError("Stream incompleto.")
-                    if not line.startswith(b"data: "):
-                        continue
-                    raw = line[6:].strip()
-                    if raw == b"[DONE]":
-                        break
+                with connection.getresponse() as response:
+                    if response.status == 429:
+                        raise ModelBusy("Runtime ocupado.")
+                    if response.status != 200 or not response.getheader("Content-Type", "").startswith("text/event-stream"):
+                        raise ModelUnavailable("Streaming no disponible.")
+                    total, text, reason, usage = 0, "", None, None
+                    while True:
+                        line = response.readline(16385)
+                        total += len(line)
+                        if len(line) > 16384 or total > 256 * 1024:
+                            raise ModelError("Stream supera limites.")
+                        if not line:
+                            raise ModelError("Stream incompleto.")
+                        if not line.startswith(b"data: "):
+                            continue
+                        raw = line[6:].strip()
+                        if raw == b"[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(raw)
+                            if chunk.get("model") != self.profile.alias:
+                                raise ValueError()
+                            if chunk.get("usage"):
+                                usage = chunk["usage"]
+                            for choice in chunk.get("choices", []):
+                                delta = choice.get("delta", {})
+                                if delta.get("reasoning_content"):
+                                    raise ValueError()
+                                piece = delta.get("content") or ""
+                                if not isinstance(piece, str):
+                                    raise ValueError()
+                                if piece:
+                                    text += piece
+                                    yield ModelDelta(text=piece)
+                                if choice.get("finish_reason") is not None:
+                                    reason = choice["finish_reason"]
+                        except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
+                            raise ModelError("Stream malformado.") from error
                     try:
-                        chunk = json.loads(raw)
-                        if chunk.get("model") != self.profile.alias:
-                            raise ValueError()
-                        if chunk.get("usage"):
-                            usage = chunk["usage"]
-                        for choice in chunk.get("choices", []):
-                            delta = choice.get("delta", {})
-                            if delta.get("reasoning_content"):
-                                raise ValueError()
-                            piece = delta.get("content") or ""
-                            if not isinstance(piece, str):
-                                raise ValueError()
-                            if piece:
-                                text += piece
-                                yield ModelDelta(text=piece)
-                            if choice.get("finish_reason") is not None:
-                                reason = choice["finish_reason"]
-                    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
-                        raise ModelError("Stream malformado.") from error
-                try:
-                    self.profile.validate_reply(text)
-                except ValueError as error:
-                    raise ModelError("Respuesta vacia o razonamiento no permitido.") from error
-                if reason not in ("stop", "length") or not isinstance(usage, dict):
-                    raise ModelError("Stream sin finalizacion o uso real.")
-                prompt, completion = usage.get("prompt_tokens"), usage.get("completion_tokens")
-                if any(type(n) is not int or n < 0 for n in (prompt, completion)) or completion > limit:
-                    raise ModelError("Uso de tokens invalido.")
-                finished = True
-                yield ModelDelta(finish_reason=reason, prompt_tokens=prompt, completion_tokens=completion)
+                        self.profile.validate_reply(text)
+                    except ValueError as error:
+                        raise ModelError("Respuesta vacia o razonamiento no permitido.") from error
+                    if reason not in ("stop", "length") or not isinstance(usage, dict):
+                        raise ModelError("Stream sin finalizacion o uso real.")
+                    prompt, completion = usage.get("prompt_tokens"), usage.get("completion_tokens")
+                    if any(type(n) is not int or n < 0 for n in (prompt, completion)) or completion > limit:
+                        raise ModelError("Uso de tokens invalido.")
+                    finished = True
+                    yield ModelDelta(finish_reason=reason, prompt_tokens=prompt, completion_tokens=completion)
         except ModelTimeout:
             try:
                 self.cancel(request.request_id)

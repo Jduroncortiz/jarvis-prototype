@@ -29,9 +29,11 @@ for definition in CATALOG.values():
 
 
 def validate(action, goal, allowed_urls=()):
-    if goal not in GOALS or not isinstance(action, dict) or set(action) != {'tool', 'arguments'}:
+    if not isinstance(goal, str) or goal not in GOALS or not isinstance(action, dict) or set(action) != {'tool', 'arguments'}:
         raise ValueError('invalid_plan')
     tool, args = action['tool'], action['arguments']
+    if not isinstance(tool, str) or not isinstance(args, dict):
+        raise ValueError('invalid_plan_types')
     if tool == 'clarify':
         if not isinstance(args, dict) or set(args) != {'question'} or not isinstance(args['question'], str) or not 1 <= len(args['question']) <= 240:
             raise ValueError('invalid_clarification')
@@ -40,7 +42,10 @@ def validate(action, goal, allowed_urls=()):
         return action
     if tool not in GOALS[goal]:
         raise ValueError('tool_intent_mismatch')
-    ToolPlan(tool, args).document()
+    try:
+        ToolPlan(tool, args).document()
+    except (ValueError, TypeError):
+        raise ValueError('invalid_arguments') from None
     for value in args.values():
         if isinstance(value, str) and any(ord(c) < 32 for c in value):
             raise ValueError('control_characters')
