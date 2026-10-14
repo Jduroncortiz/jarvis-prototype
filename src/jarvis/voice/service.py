@@ -25,6 +25,8 @@ def spoken(text):
     text = text.replace('**', '').replace('__', '').replace('[[', '').replace(']]', '')
     text = text.replace('\u00b0C', ' grados Celsius').replace('km/h', ' kilometros por hora').replace('%', ' por ciento')
     text = ' '.join(text.split())
+    if any(ord(c) < 32 for c in text):
+        raise VoiceError('voice_invalid_text', 400)
     if not text:
         raise VoiceError('voice_no_readable_text', 400)
     if len(text) > 6000:

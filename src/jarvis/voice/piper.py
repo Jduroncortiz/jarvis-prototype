@@ -57,7 +57,10 @@ class Piper:
             temporary = tempfile.TemporaryDirectory(prefix='jarvis-voice-')
             directory = Path(temporary.name)
             input_file, output = directory/'input.json', directory/'audio.wav'
-            input_file.write_text(json.dumps({'text': text}), encoding='utf-8')
+            document = json.dumps({'text': text}, ensure_ascii=False)
+            if len(document.encode()) > 24000:
+                raise VoiceError('voice_text_limit', 413)
+            input_file.write_text(document, encoding='utf-8')
             env = {k: os.environ[k] for k in ('PATH', 'SYSTEMROOT', 'WINDIR', 'PYTHONPATH') if k in os.environ}
             env.update({'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1', 'PYTHONDONTWRITEBYTECODE': '1'})
             budget()
