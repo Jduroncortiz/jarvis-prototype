@@ -65,6 +65,22 @@ with tempfile.TemporaryDirectory() as directory:
     server=make_server(Settings('127.0.0.1',8093,'fake-test','test','ERROR',state_dir=directory,public_origin='http://127.0.0.1:8093'))
     server.coordinator._provider=server.sessions.provider=Provider()
     server.sessions.tools=Tools()
+    if os.getenv('JARVIS_TEST_VOICE') == '1':
+        import io
+        import wave
+        from jarvis.voice.base import Audio, VoiceError
+        class SpeechFixture:
+            def synthesize(self, text, deadline, check, cancelled):
+                for _ in range(20):
+                    check()
+                    if cancelled.wait(.02):
+                        raise VoiceError('voice_cancelled', 409)
+                buffer = io.BytesIO()
+                with wave.open(buffer, 'wb') as wav:
+                    wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(22050)
+                    wav.writeframes(b'\x01\x00'*22050*10)
+                return Audio(buffer.getvalue(), .4, 10)
+        server.voice.provider=SpeechFixture()
     if os.getenv('JARVIS_TEST_ADAPTIVE') == '1':
         server.store.update_resolution({'enabled':True})
     owner=next(user['id'] for user in server.auth.users() if user['username']=='admin')

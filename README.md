@@ -6,6 +6,10 @@ Entrega integrada: [coordinacion, pruebas y actualizacion/restauracion del i7](d
 Pruebas locales y consultas externas no sustituyen validacion Docker/i7.
 Coordinacion adaptativa optativa: [diseno previo](docs/adaptive-design.md) y
 [entrega, comparacion y restauracion](docs/adaptive-delivery.md).
+Correccion de [continuidad, tareas privadas e idempotencia](docs/continuity-delivery.md).
+Lectura opcional [por voz local CPU](docs/voice-delivery.md), con [muestras](docs/voice-samples/README.md),
+artefactos fijados y aceptacion auditiva/i7 pendiente. No instala dos motores
+por defecto ni incorpora microfono, reconocimiento o fallback a nube.
 
 Plataforma modular de asistente personal para ejecutar en equipo propio mediante Docker Compose. Jarvis recibirá peticiones, recuperará contexto y ejecutará tareas con herramientas autorizadas. Voz, agentes especializados y conexiones externas se incorporarán por fases.
 
