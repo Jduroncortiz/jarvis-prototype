@@ -37,8 +37,10 @@ No se ha inspeccionado la captura: estos controles no prueban su causa original.
 
 ## Comprobaciones locales
 
-- Nucleo: 200 tests OK (74,377 s), mas 16 regresiones focalizadas OK tras control
-  terminal. Integracion: 214 tests OK (86,274 s), HTTP real local y datos ficticios.
+- Nucleo final validado aisladamente: 203 tests OK (83,873 s), mas19 regresiones
+  focalizadas OK. Integracion final sin voz:218 tests OK (90,794 s), instantanea
+  independiente del codigo b375073; HTTP real local y datos ficticios. Incluye
+  reclasificacion tras paginas irrelevantes y controles terminales de cuota/red.
 - Edge/Playwright: adaptive.cjs OK 1280x900 y390x844, recarga, traza, sin overflow
   ni errores JS. Capturas locales .validation/adaptive-{1280,390}.png.
 - Compose fake/tools/search y CPU/app/tools/search/LAN/HTTPS: config --quiet OK.
