@@ -82,3 +82,14 @@ class TaskTest(unittest.TestCase):
         list(resolver.run('Prevision', initial={'tool': 'weather', 'arguments': {'location': 'Lovaina', 'day_offset': 1}}))
         self.assertEqual(execute.call_count, 1)
         self.assertIsNotNone(resolver.reply)
+
+    def test_clarifying_new_topic_does_not_borrow_previous_entities(self):
+        prior = task('prevision manana Lovaina', 'weather', {'location': 'Lovaina', 'day_offset': 1})
+        resolver = self.resolver([{'relation': 'replace', 'need': 'noticias de una entidad ambigua',
+                                  'goal': 'current', 'tool': 'clarify',
+                                  'arguments': {'question': 'Que entidad quieres consultar?'}}], Mock())
+        list(resolver.run('Ahora quiero noticias de esa organizacion', {'task': prior, 'turn': 2}))
+        self.assertEqual(resolver.task['need'], 'noticias de una entidad ambigua')
+        self.assertEqual(resolver.task['entities'], {})
+        self.assertEqual(resolver.task['constraints'], {})
+        self.assertEqual(resolver.task['turn'], 2)

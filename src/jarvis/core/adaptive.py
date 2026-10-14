@@ -163,6 +163,7 @@ class Resolver:
         self.sources, self.found, self.errors = [], [], []
         self.conflict, self.goal, self.reply, self.last = False, None, None, {}
         self.need, self.task, self.turn = '', None, 0
+        self.relation = None
         self.started = time.monotonic()
 
     def record(self, kind, **fields):
@@ -198,7 +199,7 @@ class Resolver:
 
     def continuity(self, message, previous):
         proposed = self.decider.call('context', {'request': message, 'private_task': previous,
-                                                'catalog': CATALOG})
+                                                'catalog': self.catalog})
         if (not isinstance(proposed, dict) or set(proposed) != {'relation', 'need', 'goal', 'tool', 'arguments'}
                 or proposed['relation'] not in ('continue', 'replace', 'ambiguous')
                 or not isinstance(proposed['need'], str) or not 1 <= len(proposed['need']) <= 4096
@@ -206,6 +207,7 @@ class Resolver:
                 or (proposed['relation'] == 'ambiguous' and proposed['tool'] != 'clarify')):
             raise ValueError('invalid_task_context')
         self.need, self.goal = proposed['need'], proposed['goal']
+        self.relation = proposed['relation']
         self.record('task_update', relation=proposed['relation'], hypothesis=self.goal)
         arguments = proposed['arguments']
         if (proposed['relation'] == 'continue' and self.goal == 'weather'
@@ -301,8 +303,10 @@ class Resolver:
                 if action['tool'] in ('clarify', 'answer'):
                     self.reply = action['arguments'].get('question')
                     if self.reply:
-                        self.task = {**(context.get('task') or task(self.need, self.goal, {}, self.turn)),
-                                     'pending': {'question': self.reply, 'choices': []}}
+                        previous = context.get('task') or {}
+                        args = previous.get('resolved_arguments', {}) if self.relation != 'replace' and previous.get('hypothesis') == self.goal else {}
+                        self.task = task(self.need, self.goal, args, self.turn,
+                                         {'question': self.reply, 'choices': []})
                     self.record('finish', reason='clarification' if self.reply else 'conversation')
                     yield self.snapshot('clarification' if self.reply else 'no_query', 'clarification' if self.reply else 'conversation')
                     return
