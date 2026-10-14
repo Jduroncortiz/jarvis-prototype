@@ -70,12 +70,12 @@ Velocidad de reproduccion personal, sin duplicar sintesis ni alterar texto.
 
 ## Evidencia local, no i7
 
-Windows/Python3.13:221 tests OK90,547s; una corrida anterior fallo en socket
+Windows/Python3.13:226 tests OK108,370s; una corrida anterior fallo en socket
 WinError10053 al rechazar Origin, caso aislado OK y suite repetida OK, sin cambiar
 la asercion. No causa raiz demostrada. Linux nativo temporal WSL/Python3.12:
-221 tests OK84,502s,7 omitidos por Docker cliente ausente (214 ejecutados).
-7 regresiones voz focalizadas OK; ampliacion revocacion/modelos se verifica
-ademas antes del SHA final. Compose fake+voz+tools/search y CPU+LAN/HTTPS+voz
+226 tests OK92,609s,7 omitidos por Docker cliente ausente (219 ejecutados).
+8 regresiones voz focalizadas OK, incluida revocacion durante sintesis y
+independencia de ambos adaptadores. Compose fake+voz+tools/search y CPU+LAN/HTTPS+voz
 config --quiet OK. Docker daemon ausente: build/healthy/i7 pendientes.
 
 Edge/Playwright voice.cjs OK1280x900 y390x844: audio sintetico controlado (NO
@@ -113,7 +113,7 @@ NO pruebas reales nuevas Open-Meteo/SearXNG, conversaciones a APIs o TTS remoto.
 
 ```bash
 python3 scripts/prepare_voice.py --directory /srv/data/jarvis/voices
-# Si directorio requiere privilegios: sudo python3 scripts/prepare_voice.py ...
+# Si requiere privilegios: sudo python3 scripts/prepare_voice.py --directory /srv/data/jarvis/voices
 # Solo instalacion explicita, descargas verificadas; no sobrescribe artefacto distinto.
 sudo chmod 755 /srv/data/jarvis/voices
 sudo chmod 644 /srv/data/jarvis/voices/es_ES-davefx-medium.onnx*
