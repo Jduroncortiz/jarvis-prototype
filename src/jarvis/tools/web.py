@@ -375,7 +375,7 @@ def wiki_lookup(query, seconds, cancel=None, fetcher=None):
             except (WebError, KeyError, ValueError, TypeError):
                 failures.append("page_extract_failed")
         return {"found": found, "read": read, "errors": failures,
-                "error": None if read else "Busqueda enciclopedica sin fuentes legibles."}
+                "error": None if read else "Búsqueda enciclopédica sin fuentes legibles."}
     except (KeyError, TypeError, ValueError) as error:
         raise WebError(str(error) if isinstance(error, WebError) else "invalid_search_response") from None
 

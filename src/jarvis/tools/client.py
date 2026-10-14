@@ -64,9 +64,13 @@ class ToolsClient:
         except (OSError, ValueError, HTTPException):
             pass  # Server deadline remains independent when cancellation cannot arrive.
 
-    def execute(self, plan, deadline, request_id, owner):
+    def execute(self, plan, deadline, request_id, owner, place_id=None):
         from jarvis.tools.contracts import ToolPlan
         plan = ToolPlan(plan['tool'], plan['arguments']).document()
+        if place_id is not None:
+            if plan['tool'] != 'weather' or type(place_id) is not int or not 0 < place_id < 2147483648:
+                raise ValueError('Identidad geográfica interna no válida.')
+            plan['arguments'] = {**plan['arguments'], 'place_id': place_id}
         seconds = min(20, deadline - time.monotonic() - 1)
         if seconds < 1:
             return self.failure('tool_timeout')

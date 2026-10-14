@@ -139,7 +139,7 @@ def load_profile(profile_id=DEFAULT_PROFILE, path=PROFILE_PATH):
         if len({profile.id for profile in profiles}) != len(profiles):
             raise ValueError()
     except (OSError, ValueError, KeyError, TypeError):
-        raise ValueError("Configuracion de perfiles ausente o invalida.") from None
+        raise ValueError("Configuración de perfiles ausente o inválida.") from None
     for profile in profiles:
         if profile.id == profile_id:
             return profile

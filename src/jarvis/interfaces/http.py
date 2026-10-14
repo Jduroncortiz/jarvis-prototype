@@ -12,6 +12,7 @@ from jarvis.models.errors import ModelError
 from jarvis.security import AccessPolicy
 from jarvis.state import StateStore
 from jarvis.tools.client import ToolsClient
+from jarvis.text import nfc
 
 LOGGER = logging.getLogger("jarvis.http")
 MAX_BODY_BYTES = 64 * 1024
@@ -62,14 +63,14 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.close_connection = True
-        self._send_json({"error": "Sesion requerida."}, 401)
+        self._send_json({"error": "Sesión requerida."}, 401)
 
     def _read_json(self):
         lengths = self.headers.get_all("Content-Length", [])
         if self.headers.get("Transfer-Encoding") is not None:
             raise RequestBodyError("Transfer-Encoding no admitido.", HTTPStatus.BAD_REQUEST)
         if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit():
-            raise RequestBodyError("Content-Length invalido.", HTTPStatus.BAD_REQUEST)
+            raise RequestBodyError("Content-Length inválido.", HTTPStatus.BAD_REQUEST)
         digits = lengths[0].lstrip("0") or "0"
         limit = str(MAX_BODY_BYTES)
         if len(digits) > len(limit) or (len(digits) == len(limit) and digits > limit):
@@ -87,11 +88,11 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         try:
             raw = body.decode("utf-8")
         except UnicodeDecodeError as error:
-            raise RequestBodyError("UTF-8 invalido.", HTTPStatus.BAD_REQUEST) from error
+            raise RequestBodyError("UTF-8 inválido.", HTTPStatus.BAD_REQUEST) from error
         try:
             payload = json.loads(raw)
         except (ValueError, RecursionError) as error:
-            raise RequestBodyError("JSON invalido.", HTTPStatus.BAD_REQUEST) from error
+            raise RequestBodyError("JSON inválido.", HTTPStatus.BAD_REQUEST) from error
         if not isinstance(payload, dict):
             raise ValueError("El cuerpo debe ser un objeto JSON.")
         return payload
@@ -107,7 +108,7 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.end_headers()
             def write(event):
-                self.wfile.write(("data: " + json.dumps(event, ensure_ascii=True) + "\n\n").encode())
+                self.wfile.write(("data: " + json.dumps(nfc(event), ensure_ascii=False) + "\n\n").encode('utf-8'))
                 self.wfile.flush()
             write(first)
             for event in events:
@@ -118,7 +119,7 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
             events.close()
 
     def _send_json(self, payload, status=HTTPStatus.OK):
-        self._send_bytes(json.dumps(payload, ensure_ascii=True).encode(), status, "application/json; charset=utf-8")
+        self._send_bytes(json.dumps(nfc(payload), ensure_ascii=False).encode('utf-8'), status, "application/json; charset=utf-8")
 
     def _send_text(self, body, content_type, status=HTTPStatus.OK):
         self._send_bytes(body.encode("utf-8"), status, content_type)
@@ -144,7 +145,7 @@ def make_server(settings: Settings):
     from urllib.parse import urlsplit
     origin = urlsplit(settings.public_origin)
     if origin.scheme not in ("http", "https") or not origin.hostname or origin.path or origin.query or origin.fragment or origin.username:
-        raise ValueError("Origen publico exacto http/https requerido.")
+        raise ValueError("Origen público exacto http/https requerido.")
     provider = build_provider(settings.provider, settings.model_timeout, settings.model_profile)
     coordinator = Coordinator(provider, "local-cpu" if settings.provider == "llama-cpp-local" else "test")
     server = JarvisHttpServer((settings.host, settings.port), coordinator, AccountRequestHandler)

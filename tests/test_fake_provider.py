@@ -14,7 +14,7 @@ class FakeDeterministicProviderTest(unittest.TestCase):
 
         self.assertEqual(first, second)
         self.assertIn("Modo de prueba", first.text)
-        self.assertIn("todavia no es conversacion con IA real", first.text)
+        self.assertIn("todavía no es conversación con IA real", first.text)
         self.assertEqual(provider.name, first.provider)
 
 

@@ -53,7 +53,7 @@ class AccountRequestHandler(JarvisRequestHandler):
         if mutation:
             supplied = self.headers.get_all("X-CSRF-Token", [])
             if len(supplied) != 1 or not supplied[0].isascii() or not hmac.compare_digest(supplied[0], actor["csrf"]):
-                raise AuthError("CSRF no valido.", 403)
+                raise AuthError("CSRF no válido.", 403)
         if admin and actor["role"] != "admin":
             raise AuthError("Permiso de administrador requerido.", 403)
         return actor
@@ -62,7 +62,7 @@ class AccountRequestHandler(JarvisRequestHandler):
         try:
             self.server.auth.session(token, touch=False)
         except AuthError:
-            raise InterruptedError("Sesion caducada o revocada.") from None
+            raise InterruptedError("Sesión caducada o revocada.") from None
 
     def _cookie(self, token="", age=0):
         secure = "; Secure" if self.server.public_origin.startswith("https://") else ""
@@ -171,7 +171,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                 from uuid import UUID
                 identifier = body.get('request_id')
                 if not isinstance(identifier, str) or len(identifier) != 36 or str(UUID(identifier)) != identifier:
-                    raise ValueError('Identificador de voz invalido.')
+                    raise ValueError('Identificador de voz inválido.')
                 self._send_json({'cancelled': self.server.voice.cancel(owner, identifier)})
             elif self.path == '/api/voice':
                 result = self.server.voice.synthesize(owner, body, lambda: self._guard(token))
@@ -202,7 +202,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self._send_json({"options": result})
             elif self.path == '/api/admin/services':
                 if not self.server.sessions.slot.acquire(blocking=False):
-                    raise ModelBusy('Terminar o cancelar la operacion antes de cambiar servicios globales.')
+                    raise ModelBusy('Terminar o cancelar la operación antes de cambiar servicios globales.')
                 try:
                     self._session(mutation=True, admin=True)
                     self._send_json({'services': self.server.store.update_services(body)})
@@ -210,7 +210,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                     self.server.sessions.slot.release()
             elif self.path == '/api/admin/resolution':
                 if not self.server.sessions.slot.acquire(blocking=False):
-                    raise ModelBusy('Terminar o cancelar la operacion antes de cambiar la resolucion.')
+                    raise ModelBusy('Terminar o cancelar la operación antes de cambiar la resolución.')
                 try:
                     self._session(mutation=True, admin=True)
                     self._send_json({'resolution': self.server.store.update_resolution(body)})
@@ -226,7 +226,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                 if not hasattr(provider, "activate"):
                     raise ValueError("fake-test no activa modelos reales.")
                 if not self.server.sessions.slot.acquire(blocking=False):
-                    raise ModelBusy("Terminar o cancelar la operacion activa antes de cambiar el modelo global.")
+                    raise ModelBusy("Terminar o cancelar la operación activa antes de cambiar el modelo global.")
                 try:
                     self._session(mutation=True, admin=True)
                     args = (body.get("profile"), body["operation_id"]) if "operation_id" in body else (body.get("profile"),)
@@ -245,11 +245,11 @@ class AccountRequestHandler(JarvisRequestHandler):
             elif self.path == "/api/cancel":
                 self._send_json({"cancelled": self.server.sessions.cancel(body.get("request_id"), owner)})
             elif self.path == "/api/conversations":
-                self._send_json(self.server.sessions.owned(owner).create(body.get("title", "Nueva conversacion")), 201)
+                self._send_json(self.server.sessions.owned(owner).create(body.get("title", "Nueva conversación")), 201)
             elif self.path.startswith("/api/conversations/"):
                 parts = self.path.strip("/").split("/")
                 if len(parts) != 4:
-                    raise ConversationNotFound("Conversacion no encontrada.")
+                    raise ConversationNotFound("Conversación no encontrada.")
                 repository = self.server.sessions.owned(owner)
                 repository.get(parts[2])
                 action = parts[3]
@@ -267,12 +267,12 @@ class AccountRequestHandler(JarvisRequestHandler):
                     if not body.get("continue", False):
                         message = body.get("message")
                         if not isinstance(message, str) or not message.strip() or len(message.encode("utf-8")) > 4096:
-                            raise ValueError("Mensaje no vacio y maximo 4 KiB requerido.")
+                            raise ValueError("Mensaje no vacío y máximo 4 KiB requerido.")
                     self._stream(self.server.sessions.stream(parts[2], body.get("message"), body.get("continue", False),
                                                             body.get("web_requested", False), owner, lambda: self._guard(token),
-                                                            body.get('submission_id')))
+                                                            body.get('submission_id'), body.get('clarification')))
                 else:
-                    raise ConversationNotFound("Conversacion no encontrada.")
+                    raise ConversationNotFound("Conversación no encontrada.")
             else:
                 self._send_json({"error": "No encontrado."}, 404)
         except (AuthError, ValueError, ModelError, VoiceError, InterruptedError) as error:

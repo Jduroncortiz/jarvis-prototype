@@ -62,7 +62,7 @@ class Coordinator:
             raise ValueError("El mensaje debe ser una cadena de texto.")
         cleaned_message = message.strip()
         if not cleaned_message:
-            raise ValueError("El mensaje no puede estar vacio.")
+            raise ValueError("El mensaje no puede estar vacío.")
         if len(cleaned_message.encode("utf-8")) > 4096:
             raise ValueError("Mensaje supera 4 KiB.")
 

@@ -73,7 +73,7 @@ class NavigationStatesTest(unittest.TestCase):
             self.service.repository.begin_turn(self.identifier, "No debe guardarse", "new-request")
         saved = self.service.repository.get(self.identifier)
         self.assertEqual(len(saved["messages"]), 999)
-        self.assertEqual(saved["title"], "Nueva conversacion")
+        self.assertEqual(saved["title"], "Nueva conversación")
         self.assertFalse(any(m["request_id"] == "new-request" for m in saved["messages"]))
 
     def test_querying_precedes_tool_call_and_sources_are_bound_to_request(self):

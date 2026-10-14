@@ -26,7 +26,7 @@ HASH_SLOT = threading.Lock()
 
 
 class AuthError(Exception):
-    def __init__(self, message="Sesion requerida.", status=401):
+    def __init__(self, message="Sesión requerida.", status=401):
         super().__init__(message)
         self.status = status
 
@@ -39,7 +39,7 @@ def username(value):
 
 def password(value):
     if not isinstance(value, str) or not 12 <= len(value) <= 256:
-        raise ValueError("Contrasena requerida: 12..256 caracteres.")
+        raise ValueError("Contraseña requerida: 12..256 caracteres.")
     return value
 
 
@@ -59,7 +59,7 @@ class AuthStore:
         with self.store.connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version > VERSION:
-                raise RuntimeError("Version de estado posterior; no se admite downgrade sin restaurar.")
+                raise RuntimeError("Versión de estado posterior; no se admite downgrade sin restaurar.")
             return version == VERSION
 
     def bootstrap(self, name, secret, assign_legacy=False):
@@ -128,13 +128,13 @@ class AuthStore:
             except (VerificationError, InvalidHashError):
                 valid = False
             if not row or not row["enabled"] or not valid:
-                raise AuthError("Credenciales no validas.")
+                raise AuthError("Credenciales no válidas.")
             token, csrf, now = secrets.token_urlsafe(32), secrets.token_urlsafe(32), self.clock()
             with self.store.connect() as db:
                 # Password/enable can change while Argon2 runs: never issue a stale session.
                 fresh = db.execute("SELECT * FROM users WHERE id=?", (row["id"],)).fetchone()
                 if not fresh or not fresh["enabled"] or fresh["password_hash"] != row["password_hash"]:
-                    raise AuthError("Credenciales no validas.")
+                    raise AuthError("Credenciales no válidas.")
                 db.execute("DELETE FROM auth_sessions WHERE expires<=? OR touched<=?", (now, now-IDLE_SECONDS))
                 # Bound persisted sessions per account (oldest evicted, not unlimited).
                 db.execute("DELETE FROM auth_sessions WHERE token_hash IN (SELECT token_hash FROM auth_sessions WHERE user_id=? ORDER BY touched DESC LIMIT -1 OFFSET 9)", (row["id"],))
@@ -181,11 +181,11 @@ class AuthStore:
 
     def update_limits(self, values):
         if not isinstance(values, dict) or set(values) - set(LIMITS):
-            raise ValueError("Limites desconocidos.")
+            raise ValueError("Límites desconocidos.")
         updated = {**self.limits(), **values}
         for key, maximum in LIMITS.items():
             if type(updated[key]) is not int or not 1 <= updated[key] <= maximum:
-                raise ValueError("Limite fuera del presupuesto del despliegue.")
+                raise ValueError("Límite fuera del presupuesto del despliegue.")
         with self.store.connect() as db:
             db.execute("UPDATE global_limits SET value=? WHERE id=1", (json.dumps(updated),))
         return updated
@@ -204,14 +204,14 @@ class AuthStore:
     def create_user(self, name, secret, role="user", guard=None):
         name, secret = username(name), password(secret)
         if role not in ("user", "admin"):
-            raise ValueError("Rol invalido.")
+            raise ValueError("Rol inválido.")
         with HASH_SLOT:
             hashed = HASHER.hash(secret)
         with self.store.connect() as db:
             if guard:
                 guard()
             if db.execute("SELECT count(*) FROM users").fetchone()[0] >= 100:
-                raise ValueError("Limite de 100 cuentas.")
+                raise ValueError("Límite de 100 cuentas.")
             try:
                 db.execute("INSERT INTO users VALUES(?,?,?,?,1,'{}')", (str(uuid4()), name, hashed, role))
             except sqlite3.IntegrityError as error:
@@ -219,7 +219,7 @@ class AuthStore:
 
     def update_user(self, owner, values, guard=None):
         if not isinstance(values, dict) or set(values) - {"role", "enabled", "password"}:
-            raise ValueError("Cambio de cuenta invalido; no se admite eliminar cuentas.")
+            raise ValueError("Cambio de cuenta inválido; no se admite eliminar cuentas.")
         hashed = None
         if "password" in values:
             with HASH_SLOT:
@@ -233,10 +233,10 @@ class AuthStore:
                 raise ValueError("Cuenta no encontrada.")
             role, enabled = values.get("role", row["role"]), values.get("enabled", bool(row["enabled"]))
             if role not in ("admin", "user") or type(enabled) is not bool:
-                raise ValueError("Rol o activacion invalida.")
+                raise ValueError("Rol o activación inválida.")
             if row["role"] == "admin" and row["enabled"] and (role != "admin" or not enabled):
                 if db.execute("SELECT count(*) FROM users WHERE role='admin' AND enabled=1").fetchone()[0] <= 1:
-                    raise ValueError("No se puede deshabilitar ni degradar al ultimo administrador.")
+                    raise ValueError("No se puede deshabilitar ni degradar al último administrador.")
             db.execute("UPDATE users SET role=?,enabled=?,password_hash=? WHERE id=?", (role, int(enabled), hashed or row["password_hash"], owner))
             # Also revoke on role change so no stale authorization remains in-flight.
             db.execute("DELETE FROM auth_sessions WHERE user_id=?", (owner,))
@@ -252,7 +252,7 @@ class AuthStore:
             except VerificationError:
                 valid = False
             if not valid:
-                raise AuthError("Credenciales no validas.")
+                raise AuthError("Credenciales no válidas.")
             hashed = HASHER.hash(new)
             with self.store.connect() as db:
                 if guard:

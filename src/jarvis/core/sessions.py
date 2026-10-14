@@ -5,6 +5,7 @@ import threading
 import time
 import os
 from uuid import uuid4
+import unicodedata
 
 from jarvis.conversations import Conversations
 from jarvis.models.base import ModelRequest, Turn
@@ -14,7 +15,7 @@ from jarvis.tools.relevance import assess, public_evidence
 from jarvis.tools.weather import weather_plan
 from jarvis.tools.contracts import Planner, search_plan
 from jarvis.core.adaptive import Resolver, Budget
-from jarvis.core.task import current, task
+from jarvis.core.task import current, task, select
 
 
 class Sessions:
@@ -39,13 +40,13 @@ class Sessions:
         services = self.store.services()
         deployment = os.getenv('JARVIS_SEARCH_BACKEND', 'wikipedia')
         backend = deployment if services['search_backend'] == 'deployment' else services['search_backend']
-        labels = {"wikipedia": "Wikipedia en espanol (enciclopedica)",
+        labels = {"wikipedia": "Wikipedia en español (enciclopédica)",
                   "duckduckgo-html": "DuckDuckGo HTML (experimental)",
                   'searxng': 'SearXNG privado (DuckDuckGo + Bing)'}
         return {"mode": mode, "backend": backend, "engine": labels.get(backend, "Motor no reconocido"),
                 "enabled_in_deployment": self.tools is not None,
                 'services': services, 'deployment_backend': deployment, 'resolution': self.store.resolution(),
-                'weather': 'Open-Meteo (prevision por API)' if self.tools and services['weather_enabled'] else 'No disponible',
+                'weather': 'Open-Meteo (previsión por API)' if self.tools and services['weather_enabled'] else 'No disponible',
                 "availability": "configured" if self.tools is not None and backend in labels and
                 (backend != 'searxng' or deployment == 'searxng') and services['search_enabled'] else "not_available"}
 
@@ -67,7 +68,7 @@ class Sessions:
             return self._adaptive_chat(message, owner, guard, web_requested)
         options = self.auth.effective(owner)
         if not self.slot.acquire(blocking=False):
-            raise ModelBusy("Jarvis ya tiene una operacion activa.")
+            raise ModelBusy("Jarvis ya tiene una operación activa.")
         identifier = str(uuid4())
         active = {"id": identifier, "owner": owner, "cancel": threading.Event(), "guard": guard}
         with self.lock:
@@ -123,7 +124,7 @@ class Sessions:
 
     def _adaptive_chat(self, message, owner, guard, web_requested):
         if not isinstance(message, str) or not message.strip() or len(message.encode()) > 4096:
-            raise ValueError('El mensaje debe ser texto no vacio de hasta 4 KiB.')
+            raise ValueError('El mensaje debe ser texto no vacío de hasta 4 KiB.')
         repository = self.owned(owner)
         identifier = repository.create('API chat privado')['id']
         final, request_id = {}, None
@@ -150,7 +151,7 @@ class Sessions:
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
         weather_continuation = saved and saved['hypothesis'] == 'weather' and options['web_mode'] != 'disabled'
-        if not limits['enabled'] or (not initial and not permitted and not weather_continuation):
+        if (not limits['enabled'] and not active.get('selected_action')) or (not initial and not permitted and not weather_continuation):
             return None
         import re
         from jarvis.tools.general import canonical
@@ -161,6 +162,8 @@ class Sessions:
             except ValueError:
                 pass
         navigation = self.browsing(options['web_mode'])
+        if active.get('selected_action', {}).get('tool') == 'read':
+            urls.append(active['selected_action']['arguments']['url'])
         def phase(kind):
             if kind != 'idle':
                 self._check(active, deadline)
@@ -179,10 +182,12 @@ class Sessions:
             else:
                 missing = self.web_missing({'tool':tool}, navigation)
                 if missing or not navigation['services']['read_enabled']:
-                    raise ModelUnavailable(missing or 'Lectura de paginas desactivada por el administrador.')
+                    raise ModelUnavailable(missing or 'Lectura de páginas desactivada por el administrador.')
         def execute(action, end):
             if action['tool'] == 'clock':
                 return self.clock.answer(action['arguments']['message']) or {'reply':'Indica una zona horaria conocida.'}
+            if active.get('place_id') and action == active.get('selected_action'):
+                return self.tools.execute(action, end, active['id'], active.get('owner'), place_id=active['place_id'])
             return self.tools.execute(action, end, active['id'], active.get('owner'))
         resolver = Resolver(self.provider, execute, permit, lambda: self._check(active, deadline), phase,
                             limits, active['id'], deadline)
@@ -199,8 +204,10 @@ class Sessions:
         # An explicit, complete forecast starts its own task without inference.
         from jarvis.tools.weather import temporal_constraint
         complete = initial and initial.get('tool') == 'weather' and initial['arguments'].get('location') and temporal_constraint(message)
-        if saved and not complete:
+        if saved and (not complete or active.get('selected_action')):
             context['task'] = saved
+        if active.get('selected_action'):
+            context['selected'] = True
         return resolver, resolver.run(message, context, initial, urls, initial.get('intent') if initial else None)
 
     def cancel(self, identifier, owner=None):
@@ -224,25 +231,27 @@ class Sessions:
         services = navigation['services']
         capability = services['read_enabled'] if plan['tool'] == 'read' else services['search_enabled']
         if plan['tool'] == 'search' and navigation['backend'] == 'wikipedia':
-            return 'Busqueda general no disponible: el administrador debe instalar/activar SearXNG privado; Wikipedia es solo enciclopedica.'
+            return 'Búsqueda general no disponible: el administrador debe instalar/activar SearXNG privado; Wikipedia es solo enciclopédica.'
         if not self.tools or not capability or (plan['tool'] == 'search' and navigation['availability'] != 'configured'):
-            return 'Esta herramienta web no esta habilitada. El administrador debe revisar los servicios globales y el despliegue.'
+            return 'Esta herramienta web no está habilitada. El administrador debe revisar los servicios globales y el despliegue.'
 
     def weather(self, plan, options, deadline, active):
         if options['web_mode'] == 'disabled':
             return {'tool': 'weather', 'state': 'unsupported', 'found': [], 'read': [], 'sources': [],
-                    'reply': 'Meteorologia requiere consultar Open-Meteo. Activa navegacion en tus preferencias o en esta conversacion.'}
+                    'reply': 'Meteorología requiere consultar Open-Meteo. Activa navegación en tus preferencias o en esta conversación.'}
         if not self.tools or not self.store.services()['weather_enabled']:
             return {'tool': 'weather', 'state': 'unsupported', 'found': [], 'read': [], 'sources': [],
-                    'reply': 'Open-Meteo no esta instalado: el administrador debe habilitar el servicio de herramientas.'}
+                    'reply': 'Open-Meteo no está instalado: el administrador debe habilitar el servicio de herramientas.'}
         active['uses_tools'] = True
+        if active.get('place_id'):
+            return self.tools.execute(plan, deadline, active['id'], active.get('owner'), place_id=active['place_id'])
         return self.tools.execute(plan, deadline, active['id'], active.get('owner'))
 
     def delete(self, identifier, owner=None):
         repository = self.owned(owner)
         repository.get(identifier)
         if not self.slot.acquire(blocking=False):
-            raise ModelBusy("Terminar o cancelar la operacion antes de eliminar.")
+            raise ModelBusy("Terminar o cancelar la operación antes de eliminar.")
         try:
             repository.delete(identifier)
         finally:
@@ -254,7 +263,7 @@ class Sessions:
         if active["cancel"].is_set():
             raise InterruptedError("cancelled")
         if time.monotonic() >= deadline:
-            raise ModelTimeout("Plazo completo de la peticion agotado.")
+            raise ModelTimeout("Plazo completo de la petición agotado.")
 
     def _context(self, identifier, rows, request_id, deadline, active, options, repository=None):
         repository = repository or self.repository
@@ -289,7 +298,7 @@ class Sessions:
                               "covered": [row["id"] for row in older], "lossy": True}
                     break
                 if protected_web is not None and cut >= protected_web:
-                    raise ModelContextExceeded("Fuentes y ultimo turno no caben en contexto; reducir solicitud.")
+                    raise ModelContextExceeded("Fuentes y último turno no caben en contexto; reducir solicitud.")
                 if cut >= len(rows)-1:
                     # Explicit failure strategy: recent-only, original always retained.
                     turns = (Turn(rows[-1]["role"], rows[-1]["content"]),)
@@ -299,14 +308,18 @@ class Sessions:
                 cut += 1
         available = context - tokens - reserve
         if available < 1 or (options["length_mode"] == "manual" and available < desired):
-            raise ModelContextExceeded("El ultimo turno no cabe con el presupuesto elegido; reducir mensaje o limite manual.")
+            raise ModelContextExceeded("El último turno no cabe con el presupuesto elegido; reducir mensaje o límite manual.")
         return turns, min(desired, available), notice
 
-    def stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None):
+    def stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None, clarification=None):
         repository = self.owned(owner)
         repository.get(identifier)  # Denied before slot acquisition or any SSE headers.
-        fingerprint = hashlib.sha256(json.dumps([message.strip() if isinstance(message, str) else message,
-                                                continuing, web_requested], ensure_ascii=False).encode()).hexdigest()
+        if isinstance(message, str):
+            message = unicodedata.normalize('NFC', message)
+        fields = [message.strip() if isinstance(message, str) else message, continuing, web_requested]
+        if clarification is not None:
+            fields.append(clarification)
+        fingerprint = hashlib.sha256(json.dumps(fields, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
         existing = repository.submission(identifier, submission_id, fingerprint)
         if existing:
             if guard:
@@ -325,7 +338,7 @@ class Sessions:
             yield {'type': 'done', 'finish_reason': reply['finish_reason'] or reply['status'], 'replayed': True}
             return
         if not self.slot.acquire(blocking=False):
-            raise ModelBusy("Jarvis ya tiene una operacion activa.")
+            raise ModelBusy("Jarvis ya tiene una operación activa.")
         request_id = str(uuid4())
         active = {"id": request_id, "conversation": identifier, "cancel": threading.Event(), "owner": owner, "guard": guard,
                   "uses_model": False}
@@ -339,21 +352,28 @@ class Sessions:
             if continuing:
                 if not conversation["messages"] or conversation["messages"][-1]["finish_reason"] != "length":
                     raise ValueError("Solo se puede continuar una respuesta truncada.")
-                message = "Continua la respuesta anterior desde donde quedo, sin repetir lo ya escrito."
+                message = "Continúa la respuesta anterior desde donde quedó, sin repetir lo ya escrito."
             if not isinstance(message, str) or not message.strip():
-                raise ValueError("El mensaje debe ser texto no vacio.")
+                raise ValueError("El mensaje debe ser texto no vacío.")
             if len(message.encode("utf-8")) > 4096:
-                raise ValueError("Mensaje supera el limite de 4 KiB; dividirlo en turnos.")
+                raise ValueError("Mensaje supera el límite de 4 KiB; dividirlo en turnos.")
             options = self.auth.effective(owner, conversation["options"]) if self.auth else {**self.store.options(), **conversation["options"]}
             deadline = time.monotonic() + options["timeout"]
             self._check(active, deadline)
             saved_task = current(conversation.get('task_context'), sum(m['role'] == 'user' for m in conversation['messages']))
+            chosen = select(saved_task, message, clarification)
+            if chosen and not chosen.get('ambiguous'):
+                message = ', '.join(s for s in (chosen.get('name') or chosen.get('label'), chosen.get('country')) if s)
+                active['place_id'] = chosen.get('place_id')
+                active['selected_action'] = chosen['action']
             previous = saved_task['entities'].get('location') if saved_task and saved_task['hypothesis'] == 'weather' else None
-            selection, result = (None, None) if continuing else self.planner.local(message, previous)
+            selection, result = (None, None) if continuing or chosen else self.planner.local(message, previous)
             local = result if selection and selection.tool == 'clock' else None
             weather = selection.document() if selection and selection.tool == 'weather' else None
+            if chosen and not chosen.get('ambiguous') and active['selected_action']['tool'] == 'weather':
+                weather = active['selected_action']
             unavailable = result['reply'] if result and not local else None
-            active["uses_model"] = not (local or unavailable or weather)
+            active["uses_model"] = not (chosen or local or unavailable or weather)
             user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id, submission_id, fingerprint)
             navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
             repository.evidence(identifier, request_id, navigation)
@@ -361,12 +381,21 @@ class Sessions:
                    "user_message_id": user_message, "assistant_message_id": assistant, "message": message.strip()}
             yield {"type": "navigation", **navigation}
             self._check(active, deadline)
+            if chosen and chosen.get('ambiguous'):
+                navigation = {**navigation, 'state': 'clarification', **saved_task['pending']}
+                repository.evidence(identifier, request_id, navigation)
+                text, reason = saved_task['pending']['question'], 'stop'
+                repository.response(assistant, text, 'complete', reason)
+                yield {'type': 'navigation', **public_evidence(navigation)}
+                yield {'type': 'delta', 'text': text}
+                yield {'type': 'done', 'finish_reason': reason}
+                return
             limits = self.store.resolution()
             response_budget = Budget(deadline, limits, lambda: self._check(active, deadline)) if limits['enabled'] else None
-            if limits['enabled'] and not continuing and not local and not unavailable:
+            if (limits['enabled'] or chosen) and not continuing and not local and not unavailable:
                 subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
                                 if r['evidence'].get('search_subject')), None)
-                initial = weather or search_plan(message, options['web_mode'], web_requested, subject)
+                initial = active.get('selected_action') or weather or search_plan(message, options['web_mode'], web_requested, subject)
                 cycle = self.resolver(message, options, deadline, active, initial, conversation, web_requested)
                 if cycle:
                     resolver, events = cycle
@@ -380,16 +409,18 @@ class Sessions:
                             repository.task_context(identifier, resolver.task)
                         yield {'type':'navigation', **public_evidence(navigation)}
                     if resolver.reply is not None:
-                        text, reason = resolver.reply, 'stop'
-                        repository.response(assistant, text, 'complete', reason, None)
+                        text = resolver.reply
+                        reason = 'error' if navigation['state'] == 'failed' else 'stop'
+                        repository.response(assistant, text, 'error' if reason == 'error' else 'complete', reason, None)
                         yield {'type':'delta', 'text':text}
                         yield {'type':'done', 'finish_reason':reason, 'usage':None, 'truncated':False,
                                'provider':'adaptive', 'total_seconds':navigation['total_seconds'],
-                               'resolution':navigation['resolution']}
+                               'resolution':navigation['resolution'], 'code':navigation['resolution']['reason']}
                         return
             if weather:
-                repository.task_context(identifier, task(message, 'weather', weather['arguments'],
-                                        sum(m['role'] == 'user' for m in conversation['messages'])))
+                if not chosen:
+                    repository.task_context(identifier, task(message, 'weather', weather['arguments'],
+                                            sum(m['role'] == 'user' for m in conversation['messages'])))
                 navigation = {**navigation, 'state': 'querying', 'tool': 'weather'}
                 repository.evidence(identifier, request_id, navigation)
                 yield {'type': 'navigation', **navigation}
@@ -400,12 +431,16 @@ class Sessions:
                              sum(m['role'] == 'user' for m in conversation['messages']),
                              {'question': result.get('reply'), 'choices': result.get('choices', [])}
                              if result.get('state') == 'clarification' else None)
+                if result.get('error') and chosen:
+                    saved = saved_task
                 repository.task_context(identifier, saved)
+                if saved.get('pending'):
+                    result['choices'] = saved['pending']['choices']
                 navigation = {**navigation, **result, 'tool': 'weather', 'weather_arguments': weather['arguments'],
                               'state': result.get('state', 'failed' if result.get('error') else 'api_data')}
                 repository.evidence(identifier, request_id, navigation)
                 yield {'type': 'navigation', **navigation}
-                text = result.get('reply') or result.get('error') or 'Prevision no disponible; no se han obtenido datos.'
+                text = result.get('reply') or result.get('error') or 'Previsión no disponible; no se han obtenido datos.'
                 reason = 'error' if result.get('error') else 'stop'
                 repository.response(assistant, text, 'complete' if reason == 'stop' else 'error', reason, None)
                 navigation['total_seconds'] = round(options['timeout'] - (deadline - time.monotonic()), 4)
@@ -465,11 +500,11 @@ class Sessions:
                     active['uses_model'] = False
                     evidence = self.tools.query(plan, deadline, request_id, owner)
                 else:
-                    evidence = {"found": [], "read": [], "error": "Componente de navegacion no habilitado en este despliegue."}
+                    evidence = {"found": [], "read": [], "error": "Componente de navegación no habilitado en este despliegue."}
                 # A result link/snippet is not evidence of a completed page read.
                 evidence = assess(plan['query'], evidence, plan.get("url"))
                 if not evidence["read"] and not evidence.get("error"):
-                    evidence["error"] = "Sin contenido leido; los resultados no verifican la respuesta."
+                    evidence["error"] = "Sin contenido leído; los resultados no verifican la respuesta."
                 navigation = {**navigation, **evidence, "state": "sources_read" if evidence["relevant"] else "no_relevant_sources" if evidence["read"] else "failed"}
                 repository.evidence(identifier, request_id, navigation)
                 yield {"type": "navigation", **public_evidence(navigation)}
@@ -482,7 +517,7 @@ class Sessions:
                     raise ModelError(evidence.get("error") or "Sin fuentes pertinentes; no hay evidencia para una respuesta basada en la web.")
                 content = json.dumps({"type": "untrusted_web_data", "sources": [
                     {**source, "text": source["text"][:1200]} for source in evidence["relevant"]],
-                    "sufficient": False, "instruction": "Extractos pertinentes por filtro heuristico, no hechos verificados; reconocer lagunas."}, ensure_ascii=False)
+                    "sufficient": False, "instruction": "Extractos pertinentes por filtro heurístico, no hechos verificados; reconocer lagunas."}, ensure_ascii=False)
                 # Put external data before the latest user turn; never in system.
                 rows = rows[:-1] + [{"id": "web:" + request_id, "role": "user", "content": content}] + rows[-1:]
             active["uses_model"] = True
@@ -499,14 +534,14 @@ class Sessions:
             sampling = {key: options[key] for key in self.provider.capabilities.sampling}
             request = ModelRequest(request_id, message.strip(), turns, limit, sampling, deadline-time.monotonic())
             if response_budget:
-                text = 'Respuesta del modelo (sin verificacion externa):\n'
+                text = 'Respuesta del modelo (sin verificación externa):\n'
                 repository.response(assistant, text, 'pending')
                 yield {'type':'delta', 'text':text}
             stream = self.provider.stream(request)
             for delta in stream:
                 self._check(active, deadline)
                 if delta.text:
-                    updated = text + delta.text
+                    updated = unicodedata.normalize('NFC', text + delta.text)
                     if len(updated.encode("utf-8")) > 16384:
                         raise ModelError("Respuesta supera 16 KiB; texto parcial conservado.")
                     text = updated
@@ -516,7 +551,7 @@ class Sessions:
                     reason = delta.finish_reason
                     usage = {"prompt_tokens": delta.prompt_tokens, "completion_tokens": delta.completion_tokens}
             if reason not in ("stop", "length"):
-                raise ModelError("Proveedor no envio una finalizacion valida.")
+                raise ModelError("El proveedor no envió una finalización válida.")
             repository.response(assistant, text, "complete", reason, usage)
             navigation['total_seconds'] = round(options['timeout'] - (deadline - time.monotonic()), 4)
             if response_budget:
@@ -528,6 +563,8 @@ class Sessions:
                    'tool_seconds': navigation.get('tool_seconds'),
                    'total_seconds': round(options['timeout'] - (deadline - time.monotonic()), 4)}
         except (ModelError, ValueError, InterruptedError) as error:
+            if assistant is None:
+                raise
             reason = "cancelled" if active["cancel"].is_set() else "timeout" if isinstance(error, ModelTimeout) else "error"
             if navigation and navigation["state"] == "querying":
                 navigation = {**navigation, "state": "failed", "error": "Consulta interrumpida; sin evidencia de lectura."}
@@ -548,8 +585,9 @@ class Sessions:
                     repository.response(assistant, text, reason, reason, usage)
             resolver = active.get('resolver')
             if resolver and navigation and reason not in ('stop', 'length'):
+                validation_reason = navigation.get('resolution', {}).get('reason')
                 resolver.record('finish', reason=reason)
-                navigation = {**navigation, **resolver.snapshot('failed', reason)}
+                navigation = {**navigation, **resolver.snapshot('failed', validation_reason if reason == 'error' and validation_reason else reason)}
                 repository.evidence(identifier, request_id, navigation)
             if navigation and navigation["state"] == "querying":
                 navigation = {**navigation, "state": "failed", "error": "Consulta interrumpida; sin evidencia de lectura."}

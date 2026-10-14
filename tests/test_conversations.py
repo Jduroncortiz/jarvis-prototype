@@ -103,8 +103,9 @@ class ConversationsTest(unittest.TestCase):
 
     def test_message_size_limit_and_response_size_cleanup(self):
         identifier = self.repository.create()["id"]
-        events = self.send(identifier, "x" * 4097)
-        self.assertEqual(events[-1]["finish_reason"], "error")
+        with self.assertRaises(ValueError):
+            self.send(identifier, "x" * 4097)
+        self.assertFalse(self.service.slot.locked())
         self.assertEqual(self.repository.get(identifier)["messages"], [])
         # A real provider stream is a closable generator.
         def stream(request):

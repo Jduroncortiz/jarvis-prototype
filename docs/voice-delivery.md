@@ -1,5 +1,12 @@
 # Primera lectura local de respuestas
 
+Actualización de evidencia: el usuario confirma que Piper se escucha en el i7.
+No equivale a aceptación de naturalidad ni rendimiento. La medición puntual
+tts=2608.497 ms / audio_start_ms=2900 y la corrección de estados están registradas
+en [la entrega de aclaraciones](geographic-clarifications.md), separadas de las
+pruebas locales del agente. Las cifras y pendientes originales de esta guía
+pertenecen a la entrega #39, no a una validación física de la corrección.
+
 Rama codex/local-response-voice, PR dependiente de #38 corregido; no merge ni
 cierres. Diseno previo continuity-design.md. Voz opcional e independiente del
 LLM y del coordinador de herramientas. No microfono, STT, wake word ni nube.

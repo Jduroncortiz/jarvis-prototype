@@ -14,27 +14,27 @@ class ToolPlan:
 
     def document(self):
         if self.tool not in ('clock', 'weather', 'search', 'read', 'wikipedia') or not isinstance(self.arguments, dict):
-            raise ValueError('Contrato de herramienta invalido.')
+            raise ValueError('Contrato de herramienta inválido.')
         if self.tool == 'clock':
             if set(self.arguments) != {'message'} or not isinstance(self.arguments['message'], str):
-                raise ValueError('Argumentos de reloj invalidos.')
+                raise ValueError('Argumentos de reloj inválidos.')
         elif self.tool == 'weather':
             if (not {'location', 'day_offset'} <= set(self.arguments) or set(self.arguments) - {'location', 'day_offset', 'date', 'weekday'}
                     or {'date', 'weekday'} <= set(self.arguments) or type(self.arguments['day_offset']) is not int or not 0 <= self.arguments['day_offset'] <= 7):
-                raise ValueError('Argumentos de meteorologia invalidos.')
+                raise ValueError('Argumentos de meteorología inválidos.')
             if 'date' in self.arguments:
                 from datetime import date
                 date.fromisoformat(self.arguments['date'])
             if 'weekday' in self.arguments and (type(self.arguments['weekday']) is not int or not 0 <= self.arguments['weekday'] <= 6):
-                raise ValueError('Dia invalido.')
+                raise ValueError('Día inválido.')
             place = self.arguments['location']
             if place is not None and (not isinstance(place, str) or not 2 <= len(place) <= 120):
-                raise ValueError('Ubicacion invalida.')
+                raise ValueError('Ubicación inválida.')
         else:
             extras = {'engine'} if self.tool == 'search' else set()
             if (not {'query', 'url'} <= set(self.arguments) or set(self.arguments) - {'query', 'url'} - extras
                     or not isinstance(self.arguments['query'], str) or not 1 <= len(self.arguments['query']) <= 240):
-                raise ValueError('Argumentos web invalidos.')
+                raise ValueError('Argumentos web inválidos.')
             if self.arguments.get('engine', 'both') not in ('both', 'bing', 'duckduckgo'):
                 raise ValueError('Motor no autorizado.')
             if self.tool == 'read':
@@ -58,7 +58,7 @@ def search_plan(message, mode, requested=False, previous=None):
     if mode == 'automatic' and not (requested or explicit or current or direct or encyclopedia or (reference and previous)):
         return None
     if reference and not previous:
-        return {'tool': 'clarification', 'reply': 'Indica la entidad o tema de la consulta; no hay una referencia web anterior en esta conversacion.'}
+        return {'tool': 'clarification', 'reply': 'Indica la entidad o tema de la consulta; no hay una referencia web anterior en esta conversación.'}
     query = message.strip(' ?!\u00bf\u00a1.,')
     prefixes = [r'^(?:Hola[, ]+)?(?:por favor[, ]+)?(?:puedes\s+|podr[i\u00ed]as\s+)?(?:busca|buscar|consulta|consultar|investiga|encuentra)\s+',
                 r'^(?:en\s+internet\s+|informaci[o\u00f3]n\s+sobre\s+)',
@@ -77,10 +77,10 @@ def search_plan(message, mode, requested=False, previous=None):
         # Keep semantic restrictions, but do not send a URL to a search engine.
         query = query.replace(direct.group(0).rstrip('.,;!?)'), '').strip() or 'lee'
         if len(query) > 240:
-            return {'tool': 'clarification', 'reply': 'Divide la consulta; sus restricciones superan el limite de 240 caracteres.'}
+            return {'tool': 'clarification', 'reply': 'Divide la consulta; sus restricciones superan el límite de 240 caracteres.'}
         return {'query': query, 'url': url, 'tool': 'read'}
     if len(query) > 240:
-        return {'tool': 'clarification', 'reply': 'Divide la consulta; no se recortaran entidades, fechas o restricciones silenciosamente.'}
+        return {'tool': 'clarification', 'reply': 'Divide la consulta; no se recortarán entidades, fechas o restricciones silenciosamente.'}
     return {'query': query, 'url': None, 'tool': 'wikipedia' if encyclopedia else 'search',
             'intent': 'current' if current else 'encyclopedia' if encyclopedia else 'general'}
 

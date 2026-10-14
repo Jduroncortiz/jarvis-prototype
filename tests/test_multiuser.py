@@ -167,7 +167,7 @@ class MultiuserTest(unittest.TestCase):
         for name in ("alice", "not-existing"):
             for n in range(5):
                 status, data, _ = self.call("/api/login", {"username": name, "password": "wrong"})
-                self.assertEqual((status, data["error"]), (401, "Credenciales no validas."))
+                self.assertEqual((status, data["error"]), (401, "Credenciales no válidas."))
             self.assertEqual(self.call("/api/login", {"username": name, "password": "wrong"})[0], 429)
         with HASH_SLOT:
             self.assertEqual(self.call("/api/login", {"username": "bob", "password": PASSWORD})[0], 429)

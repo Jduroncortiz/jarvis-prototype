@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from jarvis.tools.web import WebError
+from jarvis.tools.places import place, same_identity, option
 
 
 def normalized(text):
@@ -88,63 +89,78 @@ class Weather:
         document = self.cache.get(partition, key)
         if document is None:
             document = api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/search?' + urlencode(
-                {'name': name, 'count': 10, 'language': 'es', 'format': 'json'}))
+                {'name': location, 'count': 10, 'language': 'es', 'format': 'json'}))
             self.cache.put(partition, key, document, 86400)
         entries = document.get('results', [])
         if not isinstance(entries, list):
             raise WebError('weather_invalid_geocoding')
-        countries = {'belgica': 'BE', 'espana': 'ES', 'francia': 'FR', 'chile': 'CL',
-                     'republica dominicana': 'DO', 'reino unido': 'GB', 'estados unidos': 'US'}
         choices, seen = [], set()
         for entry in entries[:10]:
             if not isinstance(entry, dict):
                 continue
-            if country and country not in (normalized(str(entry.get('country', ''))),
-                                            normalized(str(entry.get('admin1', ''))),
-                                            str(entry.get('country_code', '')).lower()):
-                if entry.get('country_code') != countries.get(country):
-                    continue
-            lat, lon = entry.get('latitude'), entry.get('longitude')
-            if (type(lat) not in (int, float) or type(lon) not in (int, float)
-                    or not math.isfinite(lat) or not math.isfinite(lon) or not -90 <= lat <= 90 or not -180 <= lon <= 180):
+            entry = place(entry)
+            if not entry:
                 continue
-            try:
-                ZoneInfo(entry['timezone'])
-            except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError):
+            if entry['id'] in seen:
+                prior = next(e for e in choices if e['id'] == entry['id'])
+                if not same_identity(prior, entry):
+                    raise WebError('weather_conflicting_identity')
+                prior['aliases'] = list(dict.fromkeys([*prior['aliases'], entry['name']]))
                 continue
-            identity = (round(lat, 2), round(lon, 2))
-            if (identity in seen or not isinstance(entry.get('name'), str) or not isinstance(entry.get('country'), str)
-                    or not 1 <= len(entry['name']) <= 120 or not 1 <= len(entry['country']) <= 120
-                    or not isinstance(entry.get('country_code'), str) or not re.fullmatch('[A-Z]{2}', entry['country_code'])):
-                continue
-            seen.add(identity)
+            seen.add(entry['id'])
+            entry['qualifiers'] = [entry['country'], entry['country_code'], str(entry.get('admin1', ''))]
             choices.append(entry)
-        # A unique national capital is unambiguous; never pick the first village.
-        capitals = [entry for entry in choices if entry.get('feature_code') == 'PPLC']
-        other_cities = [e for e in choices if e not in capitals and
-                        (e.get('feature_code') == 'PPLA' or
-                         (type(e.get('population')) is int and e['population'] >= 100000))]
-        if len(capitals) == 1 and not other_cities:
-            return capitals[0], []
-        if len(choices) == 1:
-            return choices[0], []
-        return None, [{'name': e['name'], 'country': e['country'], 'region': e.get('admin1', '')} for e in choices[:5]]
+        exact = [e for e in choices if normalized(name) in {normalized(a) for a in e['aliases']}]
+        if any(e not in exact for e in choices) or (country and choices and not any(
+                country in {normalized(q) for q in e['qualifiers']} for e in choices)):
+            alias_key = ('geocode-aliases', name.casefold())
+            aliases = self.cache.get(partition, alias_key)
+            if aliases is None:
+                aliases = api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/search?' + urlencode(
+                    {'name': name, 'count': 10, 'language': 'en', 'format': 'json'}))
+                self.cache.put(partition, alias_key, aliases, 86400)
+            if not isinstance(aliases.get('results', []), list):
+                raise WebError('weather_invalid_geocoding')
+            for raw in aliases.get('results', [])[:10]:
+                alias = place(raw)
+                for entry in choices:
+                    if alias and same_identity(entry, alias):
+                        entry['aliases'] = list(dict.fromkeys([*entry['aliases'], alias['name']]))
+                        entry['qualifiers'] += [alias['country'], str(alias.get('admin1', ''))]
+            exact = [e for e in choices if normalized(name) in {normalized(a) for a in e['aliases']}]
+        if country:
+            choices = [e for e in choices if country in {normalized(q) for q in e['qualifiers']}]
+            exact = [e for e in exact if e in choices]
+        # Approximate names, subordinate places and population never outweigh an exact identity.
+        if len(exact) == 1:
+            return exact[0], []
+        candidates = exact or choices
+        return None, [option(e, e in exact) for e in candidates[:5]]
 
     def execute(self, arguments, fetcher, partition):
         if (not isinstance(arguments, dict) or not {'location', 'day_offset'} <= set(arguments)
-                or set(arguments) - {'location', 'day_offset', 'date', 'weekday'} or {'date', 'weekday'} <= set(arguments)):
+                or set(arguments) - {'location', 'day_offset', 'date', 'weekday', 'place_id'} or {'date', 'weekday'} <= set(arguments)):
             raise WebError('weather_invalid_arguments')
         location, offset = arguments['location'], arguments['day_offset']
         if type(offset) is not int or not 0 <= offset <= 7:
             raise WebError('weather_invalid_date')
         if location is None:
-            return self.clarification('Indica la ciudad y, si es necesario, el pais para consultar la prevision.')
+            return self.clarification('Indica la ciudad y, si es necesario, el país para consultar la previsión.')
         if not isinstance(location, str) or not 2 <= len(location) <= 120 or any(ord(c) < 32 for c in location):
             raise WebError('weather_invalid_location')
-        geo, choices = self.geocode(location, fetcher, partition)
+        if 'place_id' in arguments:
+            identifier = arguments['place_id']
+            if type(identifier) is not int or not 0 < identifier < 2147483648:
+                raise WebError('weather_invalid_identity')
+            geo = place(api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/get?' + urlencode({'id': identifier, 'language': 'es'})))
+            if not geo or geo['id'] != identifier:
+                raise WebError('weather_invalid_identity')
+            choices = []
+        else:
+            geo, choices = self.geocode(location, fetcher, partition)
         if geo is None:
             labels = '; '.join(f"{c['name']}, {c['region']}, {c['country']}" for c in choices)
-            return self.clarification('Ubicacion ambigua: indica ciudad y pais. ' + labels if choices else 'Ubicacion no encontrada; indica ciudad y pais.', choices)
+            return self.clarification('Ubicación ambigua: indica ciudad y país. ' + labels if choices else 'Ubicación no encontrada; indica ciudad y país.', choices)
         alias = ('geocode', f"{geo['name']}, {geo['country_code']}".casefold())
         if self.cache.get(partition, alias) is None:
             self.cache.put(partition, alias, {'results': [geo]}, 86400)
@@ -164,7 +180,7 @@ class Weather:
                 raise WebError('weather_invalid_date')
             target = today + timedelta(days=(weekday-today.weekday()) % 7)
         if not today <= target <= today + timedelta(days=7):
-            return self.clarification('Esta herramienta ofrece previsiones desde hoy hasta 7 dias; no observaciones historicas.')
+            return self.clarification('Esta herramienta ofrece previsiones desde hoy hasta 7 días; no observaciones históricas.')
         date = target.isoformat()
         url = 'https://api.open-meteo.com/v1/forecast?' + urlencode({
             'latitude': geo['latitude'], 'longitude': geo['longitude'], 'timezone': geo['timezone'],
@@ -190,21 +206,21 @@ class Weather:
             values[field] = value
         items = daily.get('weather_code')
         code = items[0] if isinstance(items, list) and len(items) == 1 else None
-        description = CODES.get(code, 'descripcion no disponible') if type(code) is int else 'descripcion no disponible'
+        description = CODES.get(code, 'descripción no disponible') if type(code) is int else 'descripción no disponible'
         minimum, maximum = values['temperature_2m_min'], values['temperature_2m_max']
         if minimum is not None and maximum is not None and minimum > maximum:
             raise WebError('weather_invalid_temperature')
         def display(value, unit):
             return 'no disponible' if value is None else f'{value:g} {unit}'
         label = f"{geo['name']}, {geo['country']}"
-        reply = (f"Prevision para {label}, {date}: {description}. "
-                 f"Minima {display(minimum, 'grados C')}; maxima {display(maximum, 'grados C')}. "
-                 f"Probabilidad maxima de precipitacion {display(values['precipitation_probability_max'], '%')}; "
-                 f"viento maximo {display(values['wind_speed_10m_max'], 'km/h')}. "
-                 'Fuente: Open-Meteo.' + (' Datos en cache.' if cached else ''))
+        reply = (f"Previsión para {label}, {date}: {description}. "
+                 f"Mínima {display(minimum, '°C')}; máxima {display(maximum, '°C')}. "
+                 f"Probabilidad máxima de precipitación {display(values['precipitation_probability_max'], '%')}; "
+                 f"viento máximo {display(values['wind_speed_10m_max'], 'km/h')}. "
+                 'Fuente: Open-Meteo.' + (' Datos en caché.' if cached else ''))
         result = {'tool': 'weather', 'state': 'api_data', 'reply': reply, 'found': [], 'read': [],
                   'data': {'kind': 'forecast', 'location': label, 'date': date, 'timezone': geo['timezone'],
-                           'request': dict(arguments),
+                           'request': {k: v for k, v in arguments.items() if k != 'place_id'},
                            'values': values, 'units': {k: v[0] for k, v in FIELDS.items()}, 'description': description},
                   'weather_location': f"{geo['name']}, {geo['country_code']}", 'error': None, 'errors': [],
                   'sources': [{'url': url, 'title': 'Open-Meteo: ' + label, 'status': 'api_data',

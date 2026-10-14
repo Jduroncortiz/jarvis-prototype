@@ -18,7 +18,7 @@ class Turn:
 
     def __post_init__(self):
         if self.role not in ("user", "assistant") or not isinstance(self.content, str):
-            raise ValueError("Turno invalido.")
+            raise ValueError("Turno inválido.")
 
 
 @dataclass(frozen=True)

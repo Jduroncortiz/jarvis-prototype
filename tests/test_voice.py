@@ -149,7 +149,7 @@ class SpeechAdapterTest(unittest.TestCase):
     def test_text_preserves_units_negation_uncertainty_and_strips_presentation(self):
         text = spoken('**No** puedo confirmar lluvia. 7,5 \u00b0C; 40 %; 18 km/h.\n```python\nsecret()\n``` https://example.org/long')
         self.assertIn('No puedo confirmar', text)
-        for unit in ('7,5', 'grados Celsius', 'por ciento', 'kilometros por hora'):
+        for unit in ('7,5', 'grados Celsius', 'por ciento', 'kilómetros por hora'):
             self.assertIn(unit, text)
         self.assertNotIn('secret', text)
         self.assertNotIn('https', text)

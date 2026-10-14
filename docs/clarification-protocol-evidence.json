@@ -1,0 +1,225 @@
+[
+  {
+    "base": "e3756b621253d3ecb11824b3d2322018de3e7f23",
+    "profile": {
+      "id": "qwen35-4b-hauhaucs-q4km",
+      "display_name": "Qwen3.5 4B HauhauCS Aggressive Q4_K_M",
+      "repository": "HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive",
+      "revision": "c09cdbcdb1fefad6d335809d445621b5f5ba0c6e",
+      "model_file": "Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+      "model_bytes": 2707513696,
+      "model_sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+      "architecture": "qwen35",
+      "template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+      "reasoning_mode": "direct",
+      "context_tokens": 2048,
+      "output_tokens": 128,
+      "reserve_tokens": 16,
+      "sampling": {
+        "temperature": 0,
+        "seed": 42,
+        "top_p": 1,
+        "top_k": 40,
+        "min_p": 0
+      },
+      "deployment_memory_mib": 6144,
+      "alias": "qwen35-4b-hauhaucs-q4km",
+      "template_source": "gguf"
+    },
+    "when": "2026-10-14T18:37:06.534646+00:00",
+    "machine": "i9-12900H; WSL Ubuntu 24.04; Python 3.12.3; CPU/4 threads; not i7",
+    "old_geocoding": {
+      "resolved": false,
+      "choices": [
+        {
+          "name": "Lovaina",
+          "country": "Bélgica",
+          "region": "Flandes"
+        },
+        {
+          "name": "Wilsele",
+          "country": "Bélgica",
+          "region": "Flandes"
+        },
+        {
+          "name": "Leuvenstraat",
+          "country": "Bélgica",
+          "region": "Flandes"
+        }
+      ]
+    },
+    "before": {
+      "state": "failed",
+      "reason": "invalid_decision",
+      "counts": {
+        "steps": 0,
+        "queries": 0,
+        "inferences": 1
+      },
+      "usage": [
+        {
+          "phase": "context",
+          "prompt_tokens": 1379,
+          "provider": "IA local CPU: Qwen3.5 4B HauhauCS Aggressive Q4_K_M",
+          "completion_tokens": 98,
+          "truncated": false,
+          "seconds": 57.1817
+        }
+      ],
+      "seconds": 57.1873,
+      "failure": []
+    },
+    "compact_context": {
+      "state": "failed",
+      "reason": "tool_incompatible",
+      "counts": {
+        "steps": 0,
+        "queries": 0,
+        "inferences": 1
+      },
+      "usage": [
+        {
+          "phase": "context",
+          "prompt_tokens": 588,
+          "provider": "IA local CPU: Qwen3.5 4B HauhauCS Aggressive Q4_K_M",
+          "completion_tokens": 66,
+          "truncated": false,
+          "seconds": 27.8155
+        }
+      ],
+      "seconds": 27.8191,
+      "failure": [
+        {
+          "kind": "failure",
+          "phase": "arguments",
+          "reason": "tool_incompatible"
+        }
+      ]
+    },
+    "direct_structured_choice": {
+      "counts": {
+        "steps": 1,
+        "queries": 1,
+        "inferences": 0
+      },
+      "seconds": 0.8574,
+      "state": "api_data",
+      "date": "2026-10-15",
+      "location": "Lovaina, Bélgica",
+      "place_id": 2792482
+    },
+    "limitations": "single samples; synthetic pending task; real GGUF and Open-Meteo, not Docker/i7",
+    "baseline_note": "Controlled reconstruction of #39 protocol with current LocalProvider system instruction and synthetic task; not original physical prompt"
+  },
+  {
+    "base": "e3756b621253d3ecb11824b3d2322018de3e7f23",
+    "profile": {
+      "id": "qwen35-4b-hauhaucs-q4km",
+      "display_name": "Qwen3.5 4B HauhauCS Aggressive Q4_K_M",
+      "repository": "HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive",
+      "revision": "c09cdbcdb1fefad6d335809d445621b5f5ba0c6e",
+      "model_file": "Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+      "model_bytes": 2707513696,
+      "model_sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+      "architecture": "qwen35",
+      "template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+      "reasoning_mode": "direct",
+      "context_tokens": 2048,
+      "output_tokens": 128,
+      "reserve_tokens": 16,
+      "sampling": {
+        "temperature": 0,
+        "seed": 42,
+        "top_p": 1,
+        "top_k": 40,
+        "min_p": 0
+      },
+      "deployment_memory_mib": 6144,
+      "alias": "qwen35-4b-hauhaucs-q4km",
+      "template_source": "gguf"
+    },
+    "when": "2026-10-14T18:43:37.436132+00:00",
+    "machine": "i9-12900H; WSL Ubuntu 24.04; Python 3.12.3; CPU/4 threads; not i7",
+    "old_geocoding": {
+      "resolved": false,
+      "choices": [
+        {
+          "name": "Lovaina",
+          "country": "Bélgica",
+          "region": "Flandes"
+        },
+        {
+          "name": "Wilsele",
+          "country": "Bélgica",
+          "region": "Flandes"
+        },
+        {
+          "name": "Leuvenstraat",
+          "country": "Bélgica",
+          "region": "Flandes"
+        }
+      ]
+    },
+    "before": {
+      "state": "failed",
+      "reason": "invalid_decision",
+      "counts": {
+        "steps": 0,
+        "queries": 0,
+        "inferences": 1
+      },
+      "usage": [
+        {
+          "phase": "context",
+          "prompt_tokens": 1378,
+          "provider": "IA local CPU: Qwen3.5 4B HauhauCS Aggressive Q4_K_M",
+          "completion_tokens": 80,
+          "truncated": false,
+          "seconds": 54.8072
+        }
+      ],
+      "seconds": 54.8127,
+      "failure": [
+        {
+          "phase": "context",
+          "reason": "schema_invalid"
+        }
+      ]
+    },
+    "compact_context": {
+      "state": "clarification",
+      "reason": "clarification",
+      "counts": {
+        "steps": 0,
+        "queries": 0,
+        "inferences": 1
+      },
+      "usage": [
+        {
+          "phase": "context",
+          "prompt_tokens": 589,
+          "provider": "IA local CPU: Qwen3.5 4B HauhauCS Aggressive Q4_K_M",
+          "completion_tokens": 82,
+          "truncated": false,
+          "seconds": 28.9186
+        }
+      ],
+      "seconds": 28.9227,
+      "failure": []
+    },
+    "direct_structured_choice": {
+      "counts": {
+        "steps": 1,
+        "queries": 1,
+        "inferences": 0
+      },
+      "seconds": 0.5147,
+      "state": "api_data",
+      "date": "2026-10-15",
+      "location": "Lovaina, Bélgica",
+      "place_id": 2792482
+    },
+    "limitations": "single samples; synthetic pending task; real GGUF and Open-Meteo, not Docker/i7",
+    "baseline_note": "Controlled reconstruction of #39 protocol with current LocalProvider system instruction and synthetic task; not original physical prompt"
+  }
+]

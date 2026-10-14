@@ -10,6 +10,9 @@ from jarvis.state import StateStore
 
 class Provider(FakeDeterministicProvider):
     def generate(self, request):
+        if os.getenv('JARVIS_TEST_CHOICES') == '1' and request.purpose == 'context':
+            from jarvis.models.base import ModelResponse
+            return ModelResponse('controlled-invalid-json', 'not JSON', 100, 20, 'stop')
         if os.getenv('JARVIS_TEST_ADAPTIVE') == '1' and request.purpose in ('plan','revise','evaluate'):
             import json
             from jarvis.models.base import ModelResponse
@@ -39,7 +42,15 @@ class Tools:
         return {'found':found,'read':read,'error':None,'tool_seconds':.4,'search_seconds':.1,'read_seconds':.3,
                 'errors':['bing:captcha'] if 'PARTIAL' in plan['query'] else [],'partial':'PARTIAL' in plan['query']}
 
-    def execute(self, plan, deadline, request_id, owner):
+    def execute(self, plan, deadline, request_id, owner, place_id=None):
+        if os.getenv('JARVIS_TEST_CHOICES') == '1' and plan['tool'] == 'weather':
+            if place_id is None:
+                from test_place_clarifications import OPTIONS
+                return {'state':'clarification','reply':'¿Qué ubicación?','choices':OPTIONS,'found':[],'read':[],'sources':[]}
+            from test_task_continuity import forecast
+            result = forecast(plan['arguments'])
+            result['reply'] = 'Mañana hará frío en Lovaina, Bélgica. Mínima de siete grados. No se ha confirmado lluvia. El año próximo no está incluido.'
+            return result
         if plan['tool'] != 'weather':
             return self.query({'tool':plan['tool'],**plan['arguments']},deadline,request_id,owner)
         time.sleep(.2)

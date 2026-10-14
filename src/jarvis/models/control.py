@@ -77,7 +77,7 @@ class ModelControl:
             server.identity_lock = threading.RLock()
         self.clock, self.confirmation_ttl, self.probe_interval = clock, confirmation_ttl, probe_interval
         if confirmation_ttl <= 0 or probe_interval <= 0:
-            raise ValueError("Plazos de salud invalidos.")
+            raise ValueError("Plazos de salud inválidos.")
         self.probe_lock = threading.Lock()
         self.probe_sequence = 0
         self.observation = None
@@ -160,18 +160,18 @@ class ModelControl:
     def activate(self, profile_id, operation_id=None):
         profile = load_profile(profile_id)
         if operation_id is not None and not isinstance(operation_id, str):
-            raise ValueError("ID de operacion invalido.")
+            raise ValueError("ID de operación inválido.")
         operation_id = str(UUID(operation_id)) if operation_id is not None else str(uuid4())
         if profile.deployment_memory_mib > self.memory_mib:
-            raise ValueError("Perfil supera el limite de memoria del despliegue; requiere reinicio del operador.")
+            raise ValueError("Perfil supera el límite de memoria del despliegue; requiere reinicio del operador.")
         with self.lock:
             if operation_id in self.operations:
                 existing = self.operations[operation_id]
                 if existing["target"] != profile.id:
-                    raise ValueError("ID de operacion utilizado para otro perfil.")
+                    raise ValueError("ID de operación utilizado para otro perfil.")
                 return dict(existing)
             if not self.server.generation_lock.acquire(blocking=False):
-                raise BlockingIOError("Runtime ocupado; terminar o cancelar la peticion antes de activar.")
+                raise BlockingIOError("Runtime ocupado; terminar o cancelar la petición antes de activar.")
             self.operation = {"id": operation_id, "stage": "verifying", "target": profile.id, "error": None}
             self.operations[operation_id] = self.operation
             while len(self.operations) > 32:

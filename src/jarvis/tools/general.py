@@ -265,4 +265,4 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
             'engine': search.get('engine', 'Public URL reader'), 'search_seconds': round(search_seconds, 4),
             'search_cached': search.get('cached', False),
             'read_seconds': round(time.monotonic() - started - search_seconds, 4),
-            'error': None if read else 'Sin paginas publicas leidas; los snippets no son evidencia.'}
+            'error': None if read else 'Sin páginas públicas leídas; los snippets no son evidencia.'}

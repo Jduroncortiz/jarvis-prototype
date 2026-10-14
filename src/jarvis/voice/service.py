@@ -6,16 +6,18 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from uuid import UUID
 
 from jarvis.voice.base import VoiceError
 from jarvis.voice.piper import Piper
 
 
-PREVIEW = 'No se ha confirmado lluvia. El 15 de octubre de 2026, minima 7,5 grados Celsius y maxima 14 grados Celsius. Probabilidad de lluvia: 40 por ciento.'
+PREVIEW = 'No se ha confirmado lluvia. El 15 de octubre de 2026, mínima 7,5 grados Celsius y máxima 14 grados Celsius. Probabilidad de lluvia: 40 por ciento.'
 
 
 def spoken(text):
+    text = unicodedata.normalize('NFC', text)
     # Strip presentation, not semantic uncertainty, numbers or negations.
     text = re.sub(r'```[\s\S]*?(?:```|$)', '', text)
     text = re.sub(r'`[^`]*`', '', text)
@@ -23,7 +25,7 @@ def spoken(text):
     text = re.sub(r'https?://\S+', '', text)
     text = re.sub(r'^\s*[#>*]+\s*', '', text, flags=re.M)
     text = text.replace('**', '').replace('__', '').replace('[[', '').replace(']]', '')
-    text = text.replace('\u00b0C', ' grados Celsius').replace('km/h', ' kilometros por hora').replace('%', ' por ciento')
+    text = text.replace('\u00b0C', ' grados Celsius').replace('km/h', ' kilómetros por hora').replace('%', ' por ciento')
     text = ' '.join(text.split())
     if any(ord(c) < 32 for c in text):
         raise VoiceError('voice_invalid_text', 400)
@@ -52,10 +54,10 @@ class VoiceService:
             prefs = json.loads(row[0]) if row else {'auto': False, 'speed': 1.0}
             if values is not None:
                 if not isinstance(values, dict) or set(values) != {'auto', 'speed'}:
-                    raise ValueError('Preferencias de voz invalidas.')
+                    raise ValueError('Preferencias de voz inválidas.')
                 if (type(values['auto']) is not bool or type(values['speed']) not in (int, float)
                         or not math.isfinite(values['speed']) or not .75 <= values['speed'] <= 1.25):
-                    raise ValueError('Preferencias de voz fuera de limites.')
+                    raise ValueError('Preferencias de voz fuera de límites.')
                 prefs = values
                 db.execute('INSERT INTO voice_preferences VALUES(?,1,?) ON CONFLICT(owner_id) DO UPDATE SET value=excluded.value',
                            (owner, json.dumps(prefs)))
@@ -79,19 +81,19 @@ class VoiceService:
         repository = self.sessions.owned(owner)
         identifier = body.get('request_id')
         if not isinstance(identifier, str) or len(identifier) != 36 or str(UUID(identifier)) != identifier:
-            raise ValueError('Identificador de voz invalido.')
+            raise ValueError('Identificador de voz inválido.')
         if set(body) == {'request_id', 'preview'} and body['preview'] is True:
             text = PREVIEW
         elif set(body) == {'request_id', 'conversation_id', 'message_id'}:
             if type(body['message_id']) is not int:
-                raise ValueError('Mensaje de voz invalido.')
+                raise ValueError('Mensaje de voz inválido.')
             conversation = repository.get(body['conversation_id'])
             message = next((m for m in conversation['messages'] if m['id'] == body['message_id']), None)
             if not message or message['role'] != 'assistant' or message['status'] != 'complete' or message['finish_reason'] != 'stop':
                 raise VoiceError('voice_saved_response_required', 400)
             text = spoken(message['content'])
         else:
-            raise ValueError('Solicitud de voz invalida.')
+            raise ValueError('Solicitud de voz inválida.')
         guard()
         if not self.provider:
             raise VoiceError('voice_unavailable')
