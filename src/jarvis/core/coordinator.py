@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import logging
+import json
 import time
 from uuid import uuid4
 
@@ -19,6 +20,9 @@ class ChatResult:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     finish_reason: str | None = None
+    navigation: dict | None = None
+    tool_seconds: float | None = None
+    total_seconds: float | None = None
 
 
 class Coordinator:
@@ -53,7 +57,7 @@ class Coordinator:
         profile = getattr(self._provider, "confirmed_profile", getattr(self._provider, "profile", None))
         return profile.summary() if profile else None
 
-    def handle_message(self, message: str, options=None, request_id=None) -> ChatResult:
+    def handle_message(self, message: str, options=None, request_id=None, evidence=None) -> ChatResult:
         if not isinstance(message, str):
             raise ValueError("El mensaje debe ser una cadena de texto.")
         cleaned_message = message.strip()
@@ -80,6 +84,10 @@ class Coordinator:
             if not self.ready():
                 raise ModelUnavailable("Modelo no disponible.")
             turns = (Turn("user", cleaned_message),)
+            if evidence:
+                content = json.dumps({'type': 'untrusted_web_data', 'sufficient': False,
+                                      'sources': [{**s, 'text': s['text'][:1200]} for s in evidence['relevant']]}, ensure_ascii=False)
+                turns = (Turn('user', content),) + turns
             tokens = self._provider.count_tokens(turns, request_id, deadline)
             reserve = getattr(getattr(self._provider, "profile", None), "reserve_tokens", 0)
             available = self._provider.capabilities.context_tokens - tokens - reserve

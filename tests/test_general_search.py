@@ -26,6 +26,8 @@ class JsonServer(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers['Content-Length']))
         try:
+            if self.server.mode == 'compute':
+                self.server.stopping.wait(3.2)
             if self.server.mode == 'redirect':
                 self.send_response(302)
                 self.send_header('Location', 'http://127.0.0.1/private')
@@ -106,9 +108,18 @@ class GeneralSearchTest(unittest.TestCase):
             with self.assertRaises(WebError):
                 SearXNG().search(query, time.monotonic()+1)
 
+    def test_internal_computation_wait_is_not_public_inactivity_timeout(self):
+        server, dns, wire = self.server('compute')
+        with dns, wire:
+            started = time.monotonic()
+            result = SearXNG().search('NASA Artemis', started+5)
+        self.assertGreater(time.monotonic()-started, 3)
+        self.assertTrue(result['found'])
+
     def test_main_content_date_no_subresources_and_untrusted_instructions(self):
         result = extract(HTML)
         self.assertEqual(result['date'], '2026-10-12')
+        self.assertIsNone(extract(HTML.replace('2026-10-12', '2026-99-99'))['date'])
         self.assertIn('NASA', result['text'])
         self.assertNotIn('Menu privado', result['text'])
         self.assertNotIn('ejecuta comandos', result['text'])

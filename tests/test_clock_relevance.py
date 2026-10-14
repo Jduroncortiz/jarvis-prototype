@@ -3,7 +3,7 @@ import importlib.resources
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from jarvis.auth import AuthStore, AuthError
 from jarvis.conversations import ConversationNotFound
@@ -42,6 +42,9 @@ class ClockRelevanceTest(unittest.TestCase):
         self.assertIn("total_seconds()==7200", dockerfile)
 
     def service(self):
+        backend = patch.dict('os.environ', {'JARVIS_SEARCH_BACKEND': 'searxng'})
+        backend.start()
+        self.addCleanup(backend.stop)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         store = StateStore(temporary.name)

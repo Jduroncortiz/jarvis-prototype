@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from jarvis.core.sessions import Sessions
 from jarvis.models.fake import FakeDeterministicProvider
@@ -11,6 +11,9 @@ from jarvis.state import StateStore
 
 class NavigationStatesTest(unittest.TestCase):
     def setUp(self):
+        backend = patch.dict('os.environ', {'JARVIS_SEARCH_BACKEND': 'searxng'})
+        backend.start()
+        self.addCleanup(backend.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.store = StateStore(self.directory.name)

@@ -52,6 +52,28 @@ class StateStore:
         with self.connect() as db:
             return validate_options(json.loads(db.execute("SELECT value FROM settings WHERE id=1").fetchone()[0]))
 
+    def services(self):
+        # Additive, independently versioned and repeatable; auth schema unchanged.
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('CREATE TABLE IF NOT EXISTS service_settings (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL CHECK(version=1), value TEXT NOT NULL)')
+            db.execute('INSERT OR IGNORE INTO service_settings VALUES(1,1,?)',
+                       (json.dumps({'search_backend': 'deployment', 'weather_enabled': True,
+                                    'search_enabled': True, 'read_enabled': True}),))
+            return json.loads(db.execute('SELECT value FROM service_settings WHERE id=1').fetchone()[0])
+
+    def update_services(self, values):
+        defaults = self.services()
+        if not isinstance(values, dict) or set(values) - set(defaults):
+            raise ValueError('Servicios desconocidos.')
+        updated = {**defaults, **values}
+        if updated['search_backend'] not in ('deployment', 'searxng', 'wikipedia') or any(
+                type(updated[k]) is not bool for k in ('weather_enabled', 'search_enabled', 'read_enabled')):
+            raise ValueError('Configuracion de servicios invalida.')
+        with self.connect() as db:
+            db.execute('UPDATE service_settings SET value=? WHERE id=1', (json.dumps(updated),))
+        return updated
+
     def update_options(self, values):
         validate_options(values, partial=True)
         with self.connect() as db:

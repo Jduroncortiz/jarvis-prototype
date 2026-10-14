@@ -7,7 +7,7 @@ import re
 import threading
 import time
 
-from jarvis.tools.web import Fetcher, WebError, lookup
+from jarvis.tools.web import Fetcher, WebError, lookup, wiki_lookup
 from jarvis.tools.weather import Weather
 from jarvis.tools.general import general_lookup
 
@@ -68,6 +68,7 @@ class Engine:
         self.active = {}
         self.cancelled = OrderedDict()
         self.quotas = OrderedDict()
+        self.weather_quota = deque()
 
     @staticmethod
     def identity(payload):
@@ -104,6 +105,12 @@ class Engine:
                 quota.popleft()
             if len(quota) >= 30:
                 raise WebError('tool_quota_exceeded')
+            if payload.get('tool') == 'weather':
+                while self.weather_quota and self.weather_quota[0] <= started - 86400:
+                    self.weather_quota.popleft()
+                if len(self.weather_quota) >= 2000 or sum(t > started - 3600 for t in self.weather_quota) >= 300:
+                    raise WebError('tool_quota_exceeded')
+                self.weather_quota.append(started)
             quota.append(started)
             self.quotas.move_to_end(key[0])
             while len(self.quotas) > 256:
@@ -127,11 +134,21 @@ class Engine:
                     raise WebError('invalid_url')
                 if payload['tool'] in ('search', 'wikipedia') and url is not None:
                     raise WebError('invalid_tool_arguments')
-                if payload['tool'] != 'wikipedia' and (url is not None or os.getenv('JARVIS_SEARCH_BACKEND') == 'searxng'):
+                if payload['tool'] == 'wikipedia':
+                    cache_key = ('wikipedia', query)
+                    result = self.cache.get(key[0], cache_key)
+                    if result is None:
+                        result = wiki_lookup(query, seconds, cancellation, fetcher)
+                        if result['read'] and not result.get('errors'):
+                            self.cache.put(key[0], cache_key, result, 3600)
+                    else:
+                        result = {**result, 'read': [{**s, 'cached': True} for s in result['read']]}
+                elif url is not None or os.getenv('JARVIS_SEARCH_BACKEND') == 'searxng':
                     result = general_lookup(query, url, started + seconds, cancellation, self.cache, key[0])
+                elif os.getenv('JARVIS_SEARCH_BACKEND') == 'duckduckgo-html':
+                    result = lookup(query, url, seconds, cancel=cancellation)
                 else:
-                    result = lookup(query, url, max(1, started + seconds - time.monotonic()), cancel=cancellation,
-                                    backend='wikipedia' if payload['tool'] == 'wikipedia' else None)
+                    raise WebError('general_search_not_available')
                 result['tool'] = payload['tool']
             else:
                 raise WebError('tool_not_available')

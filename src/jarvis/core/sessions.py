@@ -9,10 +9,10 @@ from uuid import uuid4
 from jarvis.conversations import Conversations
 from jarvis.models.base import ModelRequest, Turn
 from jarvis.models.errors import ModelBusy, ModelContextExceeded, ModelError, ModelTimeout, ModelUnavailable
-from jarvis.tools.client import plan_query
-from jarvis.tools.clock import ClockTool, unsupported_live_request
+from jarvis.tools.clock import ClockTool
 from jarvis.tools.relevance import assess, public_evidence
 from jarvis.tools.weather import weather_plan
+from jarvis.tools.contracts import Planner, search_plan
 
 
 class Sessions:
@@ -25,6 +25,7 @@ class Sessions:
         self.tools = tools
         self.auth = auth
         self.clock = ClockTool()
+        self.planner = Planner(self.clock)
 
     def owned(self, owner):
         if self.auth:
@@ -33,12 +34,18 @@ class Sessions:
         return self.repository  # Internal pre-migration unit tests, never HTTP.
 
     def browsing(self, mode):
-        backend = os.getenv("JARVIS_SEARCH_BACKEND", "wikipedia")
+        services = self.store.services()
+        deployment = os.getenv('JARVIS_SEARCH_BACKEND', 'wikipedia')
+        backend = deployment if services['search_backend'] == 'deployment' else services['search_backend']
         labels = {"wikipedia": "Wikipedia en espanol (enciclopedica)",
-                  "duckduckgo-html": "DuckDuckGo HTML (experimental)"}
+                  "duckduckgo-html": "DuckDuckGo HTML (experimental)",
+                  'searxng': 'SearXNG privado (DuckDuckGo + Bing)'}
         return {"mode": mode, "backend": backend, "engine": labels.get(backend, "Motor no reconocido"),
                 "enabled_in_deployment": self.tools is not None,
-                "availability": "configured" if self.tools is not None and backend in labels else "not_available"}
+                'services': services, 'deployment_backend': deployment,
+                'weather': 'Open-Meteo (prevision por API)' if self.tools and services['weather_enabled'] else 'No disponible',
+                "availability": "configured" if self.tools is not None and backend in labels and
+                (backend != 'searxng' or deployment == 'searxng') and services['search_enabled'] else "not_available"}
 
     def operation(self, identifier, owner):
         with self.lock:
@@ -53,7 +60,7 @@ class Sessions:
         if identifier:
             self.cancel(identifier, owner)
 
-    def chat(self, coordinator, message, owner, guard):
+    def chat(self, coordinator, message, owner, guard, web_requested=False):
         options = self.auth.effective(owner)
         if not self.slot.acquire(blocking=False):
             raise ModelBusy("Jarvis ya tiene una operacion activa.")
@@ -62,6 +69,7 @@ class Sessions:
         with self.lock:
             self.active = active
         complete = False
+        started = time.monotonic()
         try:
             deadline = time.monotonic() + options["timeout"]
             self._check(active, deadline)
@@ -73,9 +81,33 @@ class Sessions:
                 from jarvis.core.coordinator import ChatResult
                 complete = True
                 return ChatResult(identifier, 'local-tool', 'Open-Meteo',
-                                  result.get('reply') or result.get('error'), finish_reason='stop')
-            result = coordinator.handle_message(message, options=options, request_id=identifier)
+                                  result.get('reply') or result.get('error'), finish_reason='error' if result.get('error') else 'stop',
+                                  navigation=result, tool_seconds=result.get('tool_seconds'), total_seconds=time.monotonic()-started)
+            evidence = None
+            plan = search_plan(message, options['web_mode'], web_requested) if isinstance(message, str) else None
+            if plan:
+                from jarvis.core.coordinator import ChatResult
+                if plan['tool'] == 'clarification':
+                    complete = True
+                    return ChatResult(identifier, 'local-tool', 'Coordinador', plan['reply'], finish_reason='stop')
+                missing = self.web_missing(plan, self.browsing(options['web_mode']))
+                if missing:
+                    complete = True
+                    return ChatResult(identifier, 'local-tool', 'Coordinador', missing, finish_reason='stop',
+                                      navigation={'state': 'unsupported', 'error': missing})
+                active['uses_model'], active['uses_tools'] = False, True
+                evidence = assess(plan['query'], self.tools.query(plan, deadline, identifier, owner), plan.get('url'))
+                self._check(active, deadline)
+                if not evidence['relevant']:
+                    raise ModelError(evidence.get('error') or 'Sin fuentes pertinentes; no se puede responder con evidencia web.')
+            active['uses_model'] = True
+            remaining = {**options, 'timeout': deadline-time.monotonic()}
+            result = coordinator.handle_message(message, options=remaining, request_id=identifier, evidence=evidence)
             self._check(active, deadline)
+            from dataclasses import replace
+            result = replace(result, navigation=public_evidence(evidence) if evidence else None,
+                             tool_seconds=evidence.get('tool_seconds') if evidence else None,
+                             total_seconds=time.monotonic()-started)
             complete = True
             return result
         finally:
@@ -102,11 +134,19 @@ class Sessions:
             pass  # Supervisor watchdog remains independent.
         return True
 
+    def web_missing(self, plan, navigation):
+        services = navigation['services']
+        capability = services['read_enabled'] if plan['tool'] == 'read' else services['search_enabled']
+        if plan['tool'] == 'search' and navigation['backend'] == 'wikipedia':
+            return 'Busqueda general no disponible: el administrador debe instalar/activar SearXNG privado; Wikipedia es solo enciclopedica.'
+        if not self.tools or not capability or (plan['tool'] == 'search' and navigation['availability'] != 'configured'):
+            return 'Esta herramienta web no esta habilitada. El administrador debe revisar los servicios globales y el despliegue.'
+
     def weather(self, plan, options, deadline, active):
         if options['web_mode'] == 'disabled':
             return {'tool': 'weather', 'state': 'unsupported', 'found': [], 'read': [], 'sources': [],
                     'reply': 'Meteorologia requiere consultar Open-Meteo. Activa navegacion en tus preferencias o en esta conversacion.'}
-        if not self.tools:
+        if not self.tools or not self.store.services()['weather_enabled']:
             return {'tool': 'weather', 'state': 'unsupported', 'found': [], 'read': [], 'sources': [],
                     'reply': 'Open-Meteo no esta instalado: el administrador debe habilitar el servicio de herramientas.'}
         active['uses_tools'] = True
@@ -202,11 +242,16 @@ class Sessions:
             options = self.auth.effective(owner, conversation["options"]) if self.auth else {**self.store.options(), **conversation["options"]}
             deadline = time.monotonic() + options["timeout"]
             self._check(active, deadline)
-            local = None if continuing else self.clock.answer(message)
             previous = next((r['evidence'].get('weather_location') for r in reversed(conversation['web_runs'])
                              if r['evidence'].get('weather_location')), None)
-            weather = None if continuing or local else weather_plan(message, previous)
-            unavailable = None if continuing or local else unsupported_live_request(message)
+            if conversation['web_runs']:
+                last = conversation['web_runs'][-1]['evidence']
+                if last.get('tool') == 'weather' and last.get('state') == 'clarification' and last.get('choices'):
+                    previous = {'choices': last['choices'], 'arguments': last['weather_arguments']}
+            selection, result = (None, None) if continuing else self.planner.local(message, previous)
+            local = result if selection and selection.tool == 'clock' else None
+            weather = selection.document() if selection and selection.tool == 'weather' else None
+            unavailable = result['reply'] if result and not local else None
             active["uses_model"] = not (local or unavailable or weather)
             user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id)
             navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
@@ -221,13 +266,15 @@ class Sessions:
                 yield {'type': 'navigation', **navigation}
                 result = self.weather(weather, options, deadline, active)
                 self._check(active, deadline)
-                navigation = {**navigation, **result, 'tool': 'weather',
+                navigation = {**navigation, **result, 'tool': 'weather', 'weather_arguments': weather['arguments'],
                               'state': result.get('state', 'failed' if result.get('error') else 'api_data')}
                 repository.evidence(identifier, request_id, navigation)
                 yield {'type': 'navigation', **navigation}
                 text = result.get('reply') or result.get('error') or 'Prevision no disponible; no se han obtenido datos.'
                 reason = 'error' if result.get('error') else 'stop'
                 repository.response(assistant, text, 'complete' if reason == 'stop' else 'error', reason, None)
+                navigation['total_seconds'] = round(options['timeout'] - (deadline - time.monotonic()), 4)
+                repository.evidence(identifier, request_id, navigation)
                 yield {'type': 'delta', 'text': text}
                 yield {'type': 'done', 'finish_reason': reason, 'usage': None, 'truncated': False,
                        'provider': 'local-tool', 'tool_seconds': result.get('tool_seconds'),
@@ -247,18 +294,40 @@ class Sessions:
                        "provider": "local-tool"}
                 return
             rows = [row for row in repository.get(identifier)["messages"] if row["content"]]
-            plan = None if continuing else plan_query(message, options["web_mode"], web_requested)
+            subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
+                            if r['evidence'].get('search_subject')), None)
+            plan = None if continuing else search_plan(message, options["web_mode"], web_requested, subject)
+            if plan and plan['tool'] == 'clarification':
+                text = plan['reply']
+                repository.response(assistant, text, 'complete', 'stop', None)
+                reason = 'stop'
+                yield {'type': 'delta', 'text': text}
+                yield {'type': 'done', 'finish_reason': 'stop', 'usage': None, 'provider': 'local-tool'}
+                return
             if plan:
-                navigation = {**navigation, "state": "querying"}
+                missing = self.web_missing(plan, navigation)
+                if missing:
+                    text = missing
+                    navigation = {**navigation, 'state': 'unsupported', 'error': text, 'tool': plan['tool']}
+                    repository.evidence(identifier, request_id, navigation)
+                    yield {'type': 'navigation', **navigation}
+                    repository.response(assistant, text, 'complete', 'stop', None)
+                    reason = 'stop'
+                    yield {'type': 'delta', 'text': text}
+                    yield {'type': 'done', 'finish_reason': 'stop', 'usage': None, 'provider': 'local-tool', 'code': 'capability_unavailable'}
+                    return
+                navigation = {**navigation, "state": "querying", 'tool': plan['tool'], 'search_subject': plan['query']}
                 repository.evidence(identifier, request_id, navigation)
                 yield {"type": "navigation", **navigation}
                 self._check(active, deadline)
                 if self.tools:
-                    evidence = self.tools.query(plan, deadline)
+                    active['uses_tools'] = True
+                    active['uses_model'] = False
+                    evidence = self.tools.query(plan, deadline, request_id, owner)
                 else:
                     evidence = {"found": [], "read": [], "error": "Componente de navegacion no habilitado en este despliegue."}
                 # A result link/snippet is not evidence of a completed page read.
-                evidence = assess(message, evidence, plan.get("url"))
+                evidence = assess(plan['query'], evidence, plan.get("url"))
                 if not evidence["read"] and not evidence.get("error"):
                     evidence["error"] = "Sin contenido leido; los resultados no verifican la respuesta."
                 navigation = {**navigation, **evidence, "state": "sources_read" if evidence["relevant"] else "no_relevant_sources" if evidence["read"] else "failed"}
@@ -301,7 +370,11 @@ class Sessions:
             if reason not in ("stop", "length"):
                 raise ModelError("Proveedor no envio una finalizacion valida.")
             repository.response(assistant, text, "complete", reason, usage)
-            yield {"type": "done", "finish_reason": reason, "usage": usage, "truncated": reason == "length"}
+            navigation['total_seconds'] = round(options['timeout'] - (deadline - time.monotonic()), 4)
+            repository.evidence(identifier, request_id, navigation)
+            yield {"type": "done", "finish_reason": reason, "usage": usage, "truncated": reason == "length",
+                   'tool_seconds': navigation.get('tool_seconds'),
+                   'total_seconds': round(options['timeout'] - (deadline - time.monotonic()), 4)}
         except (ModelError, ValueError, InterruptedError) as error:
             reason = "cancelled" if active["cancel"].is_set() else "timeout" if isinstance(error, ModelTimeout) else "error"
             if navigation and navigation["state"] == "querying":
