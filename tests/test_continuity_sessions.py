@@ -71,3 +71,17 @@ class ContinuityApiTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('Lovaina', next(e['text'] for e in events if e['type'] == 'delta'))
         self.assertEqual(self.server.sessions.tools.execute.call_count, 2)
+
+    def test_disconnect_before_ack_replays_cancelled_pair_without_generation(self):
+        cid = self.conversation(self.alice)
+        provider = self.server.sessions.provider = Mock(wraps=FakeDeterministicProvider())
+        key = str(uuid4())
+        stream = self.server.sessions.stream(cid, 'Hola', owner=self.users['alice'], submission_id=key)
+        accepted = next(stream)
+        stream.close()  # Equivalent to response socket disappearing before start is received.
+        retry = list(self.server.sessions.stream(cid, 'Hola', owner=self.users['alice'], submission_id=key))
+        self.assertEqual(accepted['request_id'], retry[0]['request_id'])
+        self.assertEqual(retry[-1]['finish_reason'], 'cancelled')
+        self.assertTrue(retry[-1]['replayed'])
+        self.assertEqual(len(self.server.sessions.owned(self.users['alice']).get(cid)['messages']), 2)
+        provider.stream.assert_not_called()

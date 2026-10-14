@@ -10,7 +10,7 @@ require('fs').mkdirSync('.validation',{recursive:true});
   await page.getByRole('button',{name:'Fuentes historicas',exact:true}).click();
   await page.locator('#history .evidence a').filter({hasText:'Fuente historica'}).waitFor({state:'attached'});
   await page.locator('#history .evidence details').evaluateAll(items=>items.forEach(el=>el.open=true));
-  await page.locator('#history .turn').getByRole('link',{name:'Fuente historica',exact:true}).waitFor();
+  await page.locator('#history .turn').getByRole('link',{name:'Fuente: Fuente historica',exact:true}).waitFor();
   await page.getByRole('button',{name:'Nueva conversacion',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#send').disabled);
   if(!(await page.locator('#web-requested').isDisabled()))throw Error('disabled checkbox enabled');
   const sent='SLOW mensaje inmediato '+String.fromCodePoint(0x1f642).repeat(15)+' con un titulo largo para envolver en movil';

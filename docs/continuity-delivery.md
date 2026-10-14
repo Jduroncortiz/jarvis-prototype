@@ -46,6 +46,13 @@ No se ha inspeccionado la captura: estos controles no prueban su causa original.
   contenedor nuevo. No consultas externas de herramientas en estas pruebas.
 - Continuidad y planes semanticos simulados no aceptan ambos GGUF reales.
 
+Ampliacion de navegador: chat_navigation.cjs e idempotency.cjs OK en escritorio
+1280x900 y movil390x844. Conserva posicion/identidad/parcial al cancelar y
+recargar; doble submit y respuesta perdida no crean otro turno, replay conserva
+UUID y repetir texto con UUID nuevo crea turno valido. Etiqueta de fallo corregida:
+configuracion resolution.enabled=false no se confunde con traza de ciclo ejecutado.
+Prueba API adicional: desconexion antes de ACK recupera par cancelado, sin generar.
+
 ## Actualizar y restaurar en el i7
 
 Ejecutar literalmente el bloque de [actualizacion](adaptive-delivery.md#actualizacion-ubuntu-operador-no-ejecutada-por-el-agente),
