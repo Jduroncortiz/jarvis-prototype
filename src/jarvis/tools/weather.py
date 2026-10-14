@@ -14,6 +14,10 @@ def normalized(text):
     return ''.join(c for c in unicodedata.normalize('NFD', text.lower()) if not unicodedata.combining(c))
 
 
+def temporal_constraint(message):
+    return bool(re.search(r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b', normalized(message)))
+
+
 def weather_plan(message, previous=None):
     text = normalized(message).strip(' ?!\u00bf\u00a1.')
     if isinstance(previous, dict):
@@ -193,11 +197,11 @@ class Weather:
         def display(value, unit):
             return 'no disponible' if value is None else f'{value:g} {unit}'
         label = f"{geo['name']}, {geo['country']}"
-        reply = (f"Prevision para {label}, {date} ({geo['timezone']}): {description}. "
+        reply = (f"Prevision para {label}, {date}: {description}. "
                  f"Minima {display(minimum, 'grados C')}; maxima {display(maximum, 'grados C')}. "
                  f"Probabilidad maxima de precipitacion {display(values['precipitation_probability_max'], '%')}; "
                  f"viento maximo {display(values['wind_speed_10m_max'], 'km/h')}. "
-                 f"Open-Meteo; consulta {saved['fetched_at']}" + (' (cache).' if cached else '.'))
+                 'Fuente: Open-Meteo.' + (' Datos en cache.' if cached else ''))
         result = {'tool': 'weather', 'state': 'api_data', 'reply': reply, 'found': [], 'read': [],
                   'data': {'kind': 'forecast', 'location': label, 'date': date, 'timezone': geo['timezone'],
                            'request': dict(arguments),

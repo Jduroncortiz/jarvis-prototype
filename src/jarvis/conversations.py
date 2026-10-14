@@ -24,6 +24,9 @@ class Conversations:
                   id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL,
                   request_id TEXT NOT NULL, evidence TEXT NOT NULL);
             ''')
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('CREATE TABLE IF NOT EXISTS conversation_tasks (conversation_id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version=1), value TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS turn_submissions (conversation_id TEXT NOT NULL, submission_id TEXT NOT NULL, fingerprint TEXT NOT NULL, request_id TEXT NOT NULL, PRIMARY KEY(conversation_id,submission_id))')
             db.execute("UPDATE messages SET status='interrupted', finish_reason='interrupted' WHERE status='pending'")
 
     def for_user(self, owner, limit=100):
@@ -55,11 +58,33 @@ class Conversations:
             result = dict(row)
             result["options"] = json.loads(result["options"])
             result["messages"] = [dict(row) for row in db.execute("SELECT * FROM messages WHERE conversation_id=? ORDER BY id", (identifier,))]
+            submissions = {r['request_id']: r['submission_id'] for r in db.execute('SELECT request_id,submission_id FROM turn_submissions WHERE conversation_id=?', (identifier,))}
+            for message in result['messages']:
+                message['submission_id'] = submissions.get(message['request_id'])
             result["summaries"] = [{**dict(row), "covered": json.loads(row["covered"])} for row in
                                    db.execute("SELECT * FROM summaries WHERE conversation_id=? ORDER BY id", (identifier,))]
             result["web_runs"] = [{"request_id": row["request_id"], "evidence": json.loads(row["evidence"])} for row in
                                   db.execute("SELECT * FROM web_runs WHERE conversation_id=? ORDER BY id", (identifier,))]
+            saved = db.execute('SELECT value FROM conversation_tasks WHERE conversation_id=?', (identifier,)).fetchone()
+            result['task_context'] = json.loads(saved[0]) if saved else None
             return result
+
+    def task_context(self, identifier, value):
+        with self.store.connect() as db:
+            db.execute('INSERT INTO conversation_tasks VALUES(?,1,?) ON CONFLICT(conversation_id) DO UPDATE SET value=excluded.value',
+                       (identifier, json.dumps(value)))
+
+    def submission(self, identifier, key, fingerprint):
+        if key is None:
+            return None
+        from uuid import UUID
+        if not isinstance(key, str) or len(key) != 36 or str(UUID(key)) != key:
+            raise ValueError('Identificador de envio invalido.')
+        with self.store.connect() as db:
+            row = db.execute('SELECT * FROM turn_submissions WHERE conversation_id=? AND submission_id=?', (identifier, key)).fetchone()
+            if row and row['fingerprint'] != fingerprint:
+                raise ValueError('La clave de envio ya identifica otro contenido.')
+            return dict(row) if row else None
 
     def update_options(self, identifier, options):
         validate_options(options, partial=True)
@@ -73,7 +98,7 @@ class Conversations:
 
     def delete(self, identifier):
         with self.store.connect() as db:
-            for table in ("messages", "summaries", "web_runs"):
+            for table in ("messages", "summaries", "web_runs", 'conversation_tasks', 'turn_submissions'):
                 db.execute(f"DELETE FROM {table} WHERE conversation_id=?", (identifier,))
             db.execute("DELETE FROM conversations WHERE id=?", (identifier,))
 
@@ -96,10 +121,12 @@ class Conversations:
                                 (identifier, role, content, status, request_id))
             return cursor.lastrowid
 
-    def begin_turn(self, identifier, content, request_id):
+    def begin_turn(self, identifier, content, request_id, submission_id=None, fingerprint=None):
         # Both rows exist before start is acknowledged, or neither is written.
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            if self.submission(identifier, submission_id, fingerprint):
+                raise ValueError('Envio ya registrado; recuperar el turno existente.')
             if db.execute("SELECT 1 FROM conversations WHERE id=?", (identifier,)).fetchone() is None:
                 raise ValueError("Conversacion no encontrada.")
             if db.execute("SELECT COUNT(*) FROM messages WHERE conversation_id=?", (identifier,)).fetchone()[0] > 998:
@@ -110,6 +137,8 @@ class Conversations:
                               (identifier, content, request_id)).lastrowid
             assistant = db.execute("INSERT INTO messages(conversation_id,role,content,status,request_id) VALUES(?,'assistant','','pending',?)",
                                    (identifier, request_id)).lastrowid
+            if submission_id:
+                db.execute('INSERT INTO turn_submissions VALUES(?,?,?,?)', (identifier, submission_id, fingerprint, request_id))
             return user, assistant
 
     def response(self, message_id, text, status, reason=None, usage=None):
@@ -181,6 +210,12 @@ class OwnedConversations:
 
     def evidence(self, identifier, *args):
         return self._call("evidence", identifier, *args)
+
+    def task_context(self, identifier, *args):
+        return self._call('task_context', identifier, *args)
+
+    def submission(self, identifier, *args):
+        return self._call('submission', identifier, *args)
 
     def response(self, message_id, *args):
         with self.repository.store.lock:

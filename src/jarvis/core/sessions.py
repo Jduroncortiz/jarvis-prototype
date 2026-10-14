@@ -14,6 +14,7 @@ from jarvis.tools.relevance import assess, public_evidence
 from jarvis.tools.weather import weather_plan
 from jarvis.tools.contracts import Planner, search_plan
 from jarvis.core.adaptive import Resolver, Budget
+from jarvis.core.task import current, task
 
 
 class Sessions:
@@ -146,7 +147,10 @@ class Sessions:
     def resolver(self, message, options, deadline, active, initial, conversation, web_requested):
         limits = {**self.store.resolution(), 'output_tokens': options.get('output_limit', 1536)}
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
-        if not limits['enabled'] or (not initial and not permitted):
+        turn = sum(m['role'] == 'user' for m in conversation['messages'])
+        saved = current(conversation.get('task_context'), turn)
+        weather_continuation = saved and saved['hypothesis'] == 'weather' and options['web_mode'] != 'disabled'
+        if not limits['enabled'] or (not initial and not permitted and not weather_continuation):
             return None
         import re
         from jarvis.tools.general import canonical
@@ -166,7 +170,7 @@ class Sessions:
             tool = action['tool']
             if tool in ('clarify', 'answer', 'clock'):
                 return
-            weather_permission = initial and initial.get('tool') == 'weather' and options['web_mode'] != 'disabled'
+            weather_permission = (initial and initial.get('tool') == 'weather' and options['web_mode'] != 'disabled') or weather_continuation
             if not permitted and not (tool == 'weather' and weather_permission):
                 raise ModelUnavailable('Consulta externa no autorizada por las preferencias del usuario.')
             if tool == 'weather':
@@ -184,19 +188,19 @@ class Sessions:
                             limits, active['id'], deadline)
         from jarvis.tools.catalog import CATALOG
         availability = {'clock':True, 'weather':bool(self.tools and navigation['services']['weather_enabled'] and
-                        (permitted or (initial and initial.get('tool') == 'weather' and options['web_mode'] != 'disabled'))),
+                        (permitted or weather_continuation or (initial and initial.get('tool') == 'weather' and options['web_mode'] != 'disabled'))),
                         'search':bool(permitted and navigation['availability'] == 'configured' and
                                       navigation['backend'] != 'wikipedia' and navigation['services']['read_enabled']),
                         'read':bool(permitted and self.tools and navigation['services']['read_enabled']),
                         'wikipedia':bool(permitted and self.tools and navigation['services']['search_enabled'] and navigation['services']['read_enabled'])}
         resolver.catalog = {k:{**v,'available':availability[k]} for k,v in CATALOG.items()}
         active['resolver'] = resolver
-        previous = conversation.get('web_runs', [])
-        context = {}
-        for key in ('weather_location', 'search_subject'):
-            value = next((r['evidence'].get(key) for r in reversed(previous) if r['evidence'].get(key)), None)
-            if value:
-                context[key] = str(value)[:160]
+        context = {'turn': turn}
+        # An explicit, complete forecast starts its own task without inference.
+        from jarvis.tools.weather import temporal_constraint
+        complete = initial and initial.get('tool') == 'weather' and initial['arguments'].get('location') and temporal_constraint(message)
+        if saved and not complete:
+            context['task'] = saved
         return resolver, resolver.run(message, context, initial, urls, initial.get('intent') if initial else None)
 
     def cancel(self, identifier, owner=None):
@@ -298,9 +302,28 @@ class Sessions:
             raise ModelContextExceeded("El ultimo turno no cabe con el presupuesto elegido; reducir mensaje o limite manual.")
         return turns, min(desired, available), notice
 
-    def stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None):
+    def stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None):
         repository = self.owned(owner)
         repository.get(identifier)  # Denied before slot acquisition or any SSE headers.
+        fingerprint = hashlib.sha256(json.dumps([message.strip() if isinstance(message, str) else message,
+                                                continuing, web_requested], ensure_ascii=False).encode()).hexdigest()
+        existing = repository.submission(identifier, submission_id, fingerprint)
+        if existing:
+            if guard:
+                guard()
+            saved = repository.get(identifier)
+            rows = [m for m in saved['messages'] if m['request_id'] == existing['request_id']]
+            user, reply = rows
+            yield {'type': 'start', 'request_id': existing['request_id'], 'conversation_id': identifier,
+                   'user_message_id': user['id'], 'assistant_message_id': reply['id'], 'message': user['content'], 'replayed': True}
+            for run in saved['web_runs']:
+                if run['request_id'] == existing['request_id']:
+                    yield {'type': 'navigation', **public_evidence(run['evidence'])}
+            if guard:
+                guard()
+            yield {'type': 'delta', 'text': reply['content']}
+            yield {'type': 'done', 'finish_reason': reply['finish_reason'] or reply['status'], 'replayed': True}
+            return
         if not self.slot.acquire(blocking=False):
             raise ModelBusy("Jarvis ya tiene una operacion activa.")
         request_id = str(uuid4())
@@ -324,18 +347,14 @@ class Sessions:
             options = self.auth.effective(owner, conversation["options"]) if self.auth else {**self.store.options(), **conversation["options"]}
             deadline = time.monotonic() + options["timeout"]
             self._check(active, deadline)
-            previous = next((r['evidence'].get('weather_location') for r in reversed(conversation['web_runs'])
-                             if r['evidence'].get('weather_location')), None)
-            if conversation['web_runs']:
-                last = conversation['web_runs'][-1]['evidence']
-                if last.get('weather_arguments') and last.get('state') == 'clarification' and last.get('choices'):
-                    previous = {'choices': last['choices'], 'arguments': last['weather_arguments']}
+            saved_task = current(conversation.get('task_context'), sum(m['role'] == 'user' for m in conversation['messages']))
+            previous = saved_task['entities'].get('location') if saved_task and saved_task['hypothesis'] == 'weather' else None
             selection, result = (None, None) if continuing else self.planner.local(message, previous)
             local = result if selection and selection.tool == 'clock' else None
             weather = selection.document() if selection and selection.tool == 'weather' else None
             unavailable = result['reply'] if result and not local else None
             active["uses_model"] = not (local or unavailable or weather)
-            user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id)
+            user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id, submission_id, fingerprint)
             navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
             repository.evidence(identifier, request_id, navigation)
             yield {"type": "start", "request_id": request_id, "conversation_id": identifier,
@@ -357,6 +376,8 @@ class Sessions:
                         if initial and initial.get('query'):
                             navigation['search_subject'] = initial['query']
                         repository.evidence(identifier, request_id, navigation)
+                        if resolver.task:
+                            repository.task_context(identifier, resolver.task)
                         yield {'type':'navigation', **public_evidence(navigation)}
                     if resolver.reply is not None:
                         text, reason = resolver.reply, 'stop'
@@ -367,11 +388,19 @@ class Sessions:
                                'resolution':navigation['resolution']}
                         return
             if weather:
+                repository.task_context(identifier, task(message, 'weather', weather['arguments'],
+                                        sum(m['role'] == 'user' for m in conversation['messages'])))
                 navigation = {**navigation, 'state': 'querying', 'tool': 'weather'}
                 repository.evidence(identifier, request_id, navigation)
                 yield {'type': 'navigation', **navigation}
                 result = self.weather(weather, options, deadline, active)
                 self._check(active, deadline)
+                saved = task(message, 'weather', {**weather['arguments'],
+                             'location': result.get('weather_location') or weather['arguments'].get('location')},
+                             sum(m['role'] == 'user' for m in conversation['messages']),
+                             {'question': result.get('reply'), 'choices': result.get('choices', [])}
+                             if result.get('state') == 'clarification' else None)
+                repository.task_context(identifier, saved)
                 navigation = {**navigation, **result, 'tool': 'weather', 'weather_arguments': weather['arguments'],
                               'state': result.get('state', 'failed' if result.get('error') else 'api_data')}
                 repository.evidence(identifier, request_id, navigation)
@@ -388,6 +417,7 @@ class Sessions:
                        'code': 'capability_unavailable' if result.get('state') == 'unsupported' else reason}
                 return
             if local or unavailable:
+                repository.task_context(identifier, None)
                 navigation = {**navigation, "local_tool": local or {"tool": "capability-router", "state": "unsupported"}}
                 if limits['enabled']:
                     navigation['resolution'] = {'trace':[{'kind':'finish','reason':'structured_data' if local else 'capability_unavailable'}],
@@ -456,6 +486,8 @@ class Sessions:
                 # Put external data before the latest user turn; never in system.
                 rows = rows[:-1] + [{"id": "web:" + request_id, "role": "user", "content": content}] + rows[-1:]
             active["uses_model"] = True
+            if not active.get('resolver'):
+                repository.task_context(identifier, None)
             if response_budget:
                 response_budget.take('inferences')
             if not response_budget and hasattr(self.provider, "ready") and not self.provider.ready():
