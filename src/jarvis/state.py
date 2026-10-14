@@ -81,3 +81,23 @@ class StateStore:
             updated = validate_options({**current, **values})
             db.execute("UPDATE settings SET value=? WHERE id=1", (json.dumps(updated),))
         return updated
+
+    def resolution(self):
+        from jarvis.core.adaptive import DEFAULT_LIMITS
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('CREATE TABLE IF NOT EXISTS resolution_settings (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL CHECK(version=1), value TEXT NOT NULL)')
+            db.execute('INSERT OR IGNORE INTO resolution_settings VALUES(1,1,?)', (json.dumps(DEFAULT_LIMITS),))
+            return json.loads(db.execute('SELECT value FROM resolution_settings WHERE id=1').fetchone()[0])
+
+    def update_resolution(self, values):
+        current = self.resolution()
+        if not isinstance(values, dict) or set(values) - set(current):
+            raise ValueError('Limites de resolucion desconocidos.')
+        updated = {**current, **values}
+        if type(updated['enabled']) is not bool or any(type(updated[k]) is not int or not 1 <= updated[k] <= 6
+                                                      for k in ('steps', 'queries', 'inferences')):
+            raise ValueError('Limites de resolucion invalidos.')
+        with self.connect() as db:
+            db.execute('UPDATE resolution_settings SET value=? WHERE id=1', (json.dumps(updated),))
+        return updated

@@ -9,6 +9,20 @@ from jarvis.models.base import ModelDelta
 from jarvis.state import StateStore
 
 class Provider(FakeDeterministicProvider):
+    def generate(self, request):
+        if os.getenv('JARVIS_TEST_ADAPTIVE') == '1' and request.purpose in ('plan','revise','evaluate'):
+            import json
+            from jarvis.models.base import ModelResponse
+            action={'tool':'search','arguments':{'query':'IRRELEVANT NASA Artemis','url':None}}
+            result={'goal':'general',**action}
+            if request.purpose == 'evaluate':
+                wrong='Cugnot' in request.message and 'Contenido sintetico de prueba NASA Artemis' not in request.message
+                result={'verdict':'retry' if wrong else 'enough','reason':'irrelevant' if wrong else 'supported',
+                        'quotes':[] if wrong else [{'source':1,'quote':'Contenido sintetico de prueba NASA Artemis'}],
+                        'inference':'','next':{'tool':'search','arguments':{'query':'NASA Artemis','url':None}} if wrong else None}
+            return ModelResponse('controlled-fixture',json.dumps(result),200,50,'stop')
+        return super().generate(request)
+
     def stream(self, request):
         count = 20 if 'SLOW' in request.message else 3
         for n in range(count):
@@ -19,13 +33,15 @@ class Provider(FakeDeterministicProvider):
 class Tools:
     def query(self, plan, deadline, request_id=None, owner=None):
         time.sleep(.4)
-        url=plan.get('url') or 'https://example.org/'
+        url=plan.get('url') or ('https://example.org/cugnot' if 'IRRELEVANT' in plan['query'] else 'https://example.org/nasa')
         found=[{'url':url,'title':'Resultado sintetico'}]
         read=[] if 'FAIL' in plan['query'] else [{'url':url,'title':'Cugnot' if 'IRRELEVANT' in plan['query'] else 'Fuente sintetica','text':'Ingeniero frances' if 'IRRELEVANT' in plan['query'] else 'Contenido sintetico de prueba '+plan['query'],'status':'read','method':'fixture','fetched_at':'2026-10-14T00:00:00Z'}]
         return {'found':found,'read':read,'error':None,'tool_seconds':.4,'search_seconds':.1,'read_seconds':.3,
                 'errors':['bing:captcha'] if 'PARTIAL' in plan['query'] else [],'partial':'PARTIAL' in plan['query']}
 
     def execute(self, plan, deadline, request_id, owner):
+        if plan['tool'] != 'weather':
+            return self.query({'tool':plan['tool'],**plan['arguments']},deadline,request_id,owner)
         time.sleep(.2)
         args=plan['arguments']
         if not args['location']:
@@ -49,6 +65,8 @@ with tempfile.TemporaryDirectory() as directory:
     server=make_server(Settings('127.0.0.1',8093,'fake-test','test','ERROR',state_dir=directory,public_origin='http://127.0.0.1:8093'))
     server.coordinator._provider=server.sessions.provider=Provider()
     server.sessions.tools=Tools()
+    if os.getenv('JARVIS_TEST_ADAPTIVE') == '1':
+        server.store.update_resolution({'enabled':True})
     owner=next(user['id'] for user in server.auth.users() if user['username']=='admin')
     repository=server.sessions.owned(owner)
     legacy=repository.create('Fuentes historicas')['id']

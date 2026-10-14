@@ -6,7 +6,7 @@ import time
 import unittest
 from unittest.mock import Mock
 
-from jarvis.core.adaptive import Resolver, Budget, PortableDecider, strict_json
+from jarvis.core.adaptive import Resolver, Budget, PortableDecider, strict_json, weather_check
 from jarvis.models.base import ModelResponse
 from jarvis.models.fake import FakeDeterministicProvider
 from jarvis.models.local import LocalProvider
@@ -141,6 +141,41 @@ class AdaptiveTest(unittest.TestCase):
         self.assertEqual(events[-1]['resolution']['reason'], 'conversation')
         self.assertEqual(r.budget.counts['steps'], 0)
 
+    def test_weather_date_location_echo_units_and_essential_fields(self):
+        from datetime import timedelta
+        from jarvis.tools.weather import FIELDS
+        action={'tool':'weather','arguments':{'location':'Lovaina, Belgica','day_offset':1}}
+        result={'data':{'kind':'forecast','location':'Leuven, Belgium','timezone':'UTC',
+                        'date':(datetime.now(timezone.utc).date()+timedelta(days=1)).isoformat(),
+                        'request':dict(action['arguments']), 'values':{k:10 for k in FIELDS},
+                        'units':{k:unit for k,(unit,_,_) in FIELDS.items()}}, 'sources':[{'provider':'Open-Meteo'}]}
+        self.assertEqual(weather_check(action,result),'supported')
+        result['data']['request']['location']='Bruselas'
+        self.assertEqual(weather_check(action,result),'date_or_location_mismatch')
+        result['data']['request']=dict(action['arguments'])
+        result['data']['date']='2001-01-01'
+        self.assertEqual(weather_check(action,result),'date_or_location_mismatch')
+        result['data']['date']=(datetime.now(timezone.utc).date()+timedelta(days=1)).isoformat()
+        result['data']['values']['temperature_2m_min']=None
+        self.assertEqual(weather_check(action,result),'missing')
+
+    def test_malformed_proposal_types_and_deep_json_are_controlled(self):
+        for proposed in ({'goal':[],'tool':'search','arguments':{}},
+                         {'goal':'general','tool':{},'arguments':{}},
+                         {'goal':'weather','tool':'weather','arguments':{'location':'Lovaina','day_offset':1,'date':7}}):
+            r,_,execute=self.resolver([proposed],[])
+            events=list(r.run('Me interesa una respuesta actual'))
+            self.assertEqual(events[-1]['state'],'failed')
+            execute.assert_not_called()
+        with self.assertRaises(ValueError):strict_json('['*2000+'0'+']'*2000)
+
+    def test_steps_exhausted_does_not_invoke_unnecessary_revision(self):
+        r,p,execute=self.resolver([], [{'found':[],'read':[],'errors':['network_failed']}],steps=1)
+        events=list(r.run('Busca NASA',initial={'tool':'search','query':'NASA','url':None}))
+        self.assertEqual(events[-1]['resolution']['reason'],'resolution_budget')
+        self.assertEqual(len(p.requests),0)
+        self.assertEqual(execute.call_count,1)
+
 
 class PlanningRuntime(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
@@ -179,3 +214,4 @@ class PortableProfilesTest(unittest.TestCase):
                 finally:
                     server.shutdown(); server.server_close(); worker.join(2)
                 self.assertFalse(worker.is_alive())
+                self.assertFalse(any(t.name == 'jarvis-web-deadline' for t in threading.enumerate()))

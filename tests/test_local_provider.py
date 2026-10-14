@@ -88,6 +88,27 @@ class LocalProviderTest(unittest.TestCase):
         self.assertEqual(self.server.last_payload["max_tokens"], 128)
         self.assertTrue(self.provider.ready())
 
+    def test_internal_dns_is_bounded_reaped_and_next_request_recovers(self):
+        import subprocess
+        import sys
+        from jarvis.tools import general
+        children=[]
+        original=subprocess.Popen
+        def slow_resolver(command, **kwargs):
+            self.assertEqual(command[-1],'llama-runtime')
+            child=original([sys.executable,'-c','import time; time.sleep(5)'],**kwargs)
+            children.append(child)
+            return child
+        provider=LocalProvider(timeout=.15)
+        with patch.object(general.subprocess,'Popen',side_effect=slow_resolver):
+            start=time.monotonic()
+            with self.assertRaises(ModelTimeout):
+                provider._json('GET','/health',None,start+.15)
+            self.assertLess(time.monotonic()-start,.15+.35)
+        self.assertTrue(children and all(child.poll() is not None for child in children))
+        self.assertFalse(any(t.name == 'jarvis-web-deadline' for t in threading.enumerate()))
+        self.assertTrue(self.provider.ready())
+
     def test_context_limit(self):
         self.server.tokens = 1921
         with self.assertRaises(ModelContextExceeded):

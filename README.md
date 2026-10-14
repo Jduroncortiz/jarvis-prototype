@@ -4,6 +4,8 @@ Entrega Internet encadenada: [meteorologia estructurada](docs/internet-weather.m
 Segunda entrega: [SearXNG privado y lectura publica](docs/internet-search.md).
 Entrega integrada: [coordinacion, pruebas y actualizacion/restauracion del i7](docs/internet-delivery.md).
 Pruebas locales y consultas externas no sustituyen validacion Docker/i7.
+Coordinacion adaptativa optativa: [diseno previo](docs/adaptive-design.md) y
+[entrega, comparacion y restauracion](docs/adaptive-delivery.md).
 
 Plataforma modular de asistente personal para ejecutar en equipo propio mediante Docker Compose. Jarvis recibirá peticiones, recuperará contexto y ejecutará tareas con herramientas autorizadas. Voz, agentes especializados y conexiones externas se incorporarán por fases.
 
