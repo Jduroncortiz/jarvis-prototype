@@ -14,6 +14,8 @@ from jarvis.interfaces.chat_page import CHAT_HTML
 from jarvis.interfaces.settings_page import SETTINGS_HTML
 from jarvis.interfaces.ui import NAV, UI_CSS, UI_JS
 from jarvis.models.errors import ModelError, ModelBusy
+from jarvis.voice.base import VoiceError
+from jarvis.interfaces.voice_ui import VOICE_JS
 
 
 class AccountRequestHandler(JarvisRequestHandler):
@@ -72,7 +74,7 @@ class AccountRequestHandler(JarvisRequestHandler):
             status = error.status
         elif isinstance(error, ConversationNotFound):
             status = 404
-        elif isinstance(error, (RequestBodyError, ModelError)):
+        elif isinstance(error, (RequestBodyError, ModelError, VoiceError)):
             status = error.status
         else:
             status = 400
@@ -90,6 +92,9 @@ class AccountRequestHandler(JarvisRequestHandler):
         if self.path == "/session.js":
             self._send_text(SESSION_JS, "text/javascript; charset=utf-8")
             return
+        if self.path == '/voice.js':
+            self._send_text(VOICE_JS, 'text/javascript; charset=utf-8')
+            return
         if self.path in ("/ui.css", "/ui.js"):
             self._send_text(UI_CSS if self.path == "/ui.css" else UI_JS,
                             "text/css; charset=utf-8" if self.path == "/ui.css" else "text/javascript; charset=utf-8")
@@ -104,6 +109,8 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self._send_json({**actor, "secure_transport": self.server.public_origin.startswith("https://")})
             elif self.path == "/api/preferences":
                 self._send_json({"preferences": auth.preferences(owner), "effective_options": auth.effective(owner), "limits": auth.limits()})
+            elif self.path == '/api/voice/settings':
+                self._send_json(self.server.voice.settings(owner))
             elif self.path == "/api/admin/users":
                 self._send_json({"users": auth.users()})
             elif self.path == "/api/settings":
@@ -124,7 +131,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                                  "operation": self.server.sessions.operation(conversation["id"], owner)})
             else:
                 self._send_json({"error": "No encontrado."}, 404)
-        except (AuthError, ValueError, ModelError) as error:
+        except (AuthError, ValueError, ModelError, VoiceError) as error:
             self._failure(error)
 
     def do_POST(self):
@@ -148,6 +155,7 @@ class AccountRequestHandler(JarvisRequestHandler):
             if self.path == "/api/logout":
                 auth.logout(token)
                 self.server.sessions.revoke(owner)
+                self.server.voice.cancel(owner)
                 self._cookie()
                 self._send_json({"logged_out": True})
             elif self.path == "/api/password":
@@ -157,6 +165,28 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self._send_json({"changed": True, "login_required": True})
             elif self.path in ("/api/preferences", "/api/preferences/reset"):
                 self._send_json({"preferences": auth.update_preferences(owner, body, self.path.endswith("/reset"))})
+            elif self.path == '/api/voice/settings':
+                self._send_json(self.server.voice.settings(owner, body))
+            elif self.path == '/api/voice/cancel':
+                from uuid import UUID
+                identifier = body.get('request_id')
+                if not isinstance(identifier, str) or len(identifier) != 36 or str(UUID(identifier)) != identifier:
+                    raise ValueError('Identificador de voz invalido.')
+                self._send_json({'cancelled': self.server.voice.cancel(owner, identifier)})
+            elif self.path == '/api/voice':
+                result = self.server.voice.synthesize(owner, body, lambda: self._guard(token))
+                self._guard(token)
+                self.send_response(200)
+                self.send_header('Content-Type', 'audio/wav')
+                self.send_header('Content-Length', str(len(result.content)))
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Server-Timing', f'tts;dur={result.synthesis_seconds*1000:.3f}')
+                self.end_headers()
+                try:
+                    self.wfile.write(result.content)
+                except (BrokenPipeError, ConnectionError, TimeoutError):
+                    self.close_connection = True
             elif self.path == "/api/admin/users":
                 auth.create_user(body.get("username"), body.get("password"), body.get("role", "user"),
                                  guard=lambda: self._session(mutation=True, admin=True))
@@ -224,6 +254,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                 repository.get(parts[2])
                 action = parts[3]
                 if action == "delete":
+                    self.server.voice.cancel(owner)
                     self.server.sessions.delete(parts[2], owner)
                     self._send_json({"deleted": True})
                 elif action == "options":
@@ -244,5 +275,5 @@ class AccountRequestHandler(JarvisRequestHandler):
                     raise ConversationNotFound("Conversacion no encontrada.")
             else:
                 self._send_json({"error": "No encontrado."}, 404)
-        except (AuthError, ValueError, ModelError, InterruptedError) as error:
+        except (AuthError, ValueError, ModelError, VoiceError, InterruptedError) as error:
             self._failure(error)

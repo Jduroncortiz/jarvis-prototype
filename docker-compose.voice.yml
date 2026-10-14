@@ -1,0 +1,19 @@
+services:
+  jarvis-web:
+    build:
+      context: .
+      dockerfile: deploy/Voice.Dockerfile
+    image: jarvis-prototype:local-voice
+    environment:
+      JARVIS_VOICE_DIR: /voices
+    volumes:
+      - type: bind
+        source: ${JARVIS_VOICES_DIR:-/srv/data/jarvis/voices}
+        target: /voices
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 768m
+    pids_limit: 64
+    tmpfs:
+      - /tmp:size=64m,mode=1777

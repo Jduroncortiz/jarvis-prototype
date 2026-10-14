@@ -157,7 +157,9 @@ def make_server(settings: Settings):
     server.auth = AuthStore(server.store)
     if server.auth.ready:
         server.sessions = Sessions(server.store, provider, ToolsClient(settings.tools_token_file) if settings.tools_token_file else None, server.auth)
-        server.auth.on_revoke = server.sessions.revoke
+        from jarvis.voice.service import VoiceService
+        server.voice = VoiceService(server.sessions)
+        server.auth.on_revoke = lambda owner: (server.sessions.revoke(owner), server.voice.cancel(owner))
     if hasattr(provider, "control_key"):
         server.access = AccessPolicy(settings.admin_token_file, settings.public_origin)
         provider.control_key = server.access.token
