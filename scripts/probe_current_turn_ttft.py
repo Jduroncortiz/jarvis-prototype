@@ -25,7 +25,7 @@ def main():
         raise RuntimeError('Perfil no disponible; no se activa ni descarga aquí.')
     request = ModelRequest(str(uuid4()), 'synthetic TTFT replay',
         tuple(Turn(m['role'], m['content']) for m in source['messages'] if m['role'] != 'system'),
-        source['max_tokens'], {'temperature': 0, 'seed': 42, 'top_p': 1, 'top_k': 40, 'min_p': 0}, 120,
+        source['max_tokens'], source.get('sampling') or {'temperature': 0, 'seed': 42, 'top_p': 1, 'top_k': 40, 'min_p': 0}, 120,
         source['purpose'], response_schema=(source.get('response_format') or {}).get('schema'))
     if provider._payload(request)['messages'] != source['messages']:
         raise ValueError('El contexto efectivo ya no coincide con el registrado.')

@@ -183,6 +183,8 @@ class PortableDecider:
             if maximum < 96:
                 raise ModelContextExceeded('Sin contexto para decisión estructurada.')
             sampling = {'temperature': 0, 'seed': 42, 'top_p': 1, 'top_k': 40, 'min_p': 0}
+            if inline_allowed and kind in ('plan', 'context', 'revise'):
+                sampling.update(self.budget.limits.get('sampling', {}))
             request = ModelRequest(self.request_id, content, turns, maximum,
                                    {k: sampling[k] for k in self.provider.capabilities.sampling}, self.budget.remaining(), kind,
                                    response_schema=decision_schema(kind, inline_allowed, allow_data=data_allowed))
@@ -197,6 +199,8 @@ class PortableDecider:
             if response.finish_reason == 'length':
                 raise DecisionError('truncation')
             document = strict_json(response.text)
+            if not inline_allowed and isinstance(document, dict) and document.get('response') is not None:
+                raise DecisionError('inline_disabled')
             if isinstance(document, dict) and isinstance(document.get('response'), str) and len(document['response']) >= 900:
                 self.budget.usage[-1]['truncated'] = True
                 raise DecisionError('truncation')

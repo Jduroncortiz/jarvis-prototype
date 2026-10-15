@@ -71,6 +71,11 @@ una petición larga puede deferir. En esa vía el texto llega como un delta comp
 tras validar JSON, no como fragmentos de JSON sin validar. La vía normal conserva
 streaming progresivo. Cancelar antes de validar no publica el borrador; el mensaje
 del usuario queda guardado. No cambia la autorización ni la lectura por voz.
+La pasada que puede entregar texto usa el muestreo efectivo de la conversación
+(preferencias y límites incluidos); sólo las decisiones sin texto y la evaluación
+mantienen muestreo determinista. El esquema no sustituye la validación semántica,
+también cuando el muestreo no es determinista. Si la vía breve está deshabilitada,
+un proveedor que devuelva texto de todos modos se rechaza con diagnóstico concreto.
 La solicitud literal llega como último turno del protocolo, después de hechos y
 respuesta anterior. Una propuesta meteorológica de responder sin evidencia para
 el lugar/día solicitados se convierte en consulta necesaria (con todos los

@@ -52,6 +52,7 @@ class RecordedRuntime(LocalProvider):
 
     def remember(self, request):
         record = {'purpose': request.purpose, 'max_tokens': request.max_tokens,
+                  'sampling': request.sampling,
                   'messages': self._payload(request)['messages'],
                   'response_format': self._payload(request).get('response_format')}
         self.requests.append(record)

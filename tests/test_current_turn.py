@@ -198,6 +198,31 @@ class CurrentTurnApiTest(unittest.TestCase):
         self.assertEqual(events[-1]['finish_reason'], 'error')
         self.assertNotIn('This must not be published', ''.join(e.get('text', '') for e in events))
 
+    def test_inline_response_uses_effective_user_and_conversation_sampling(self):
+        self.enable()
+        p = self.server.sessions.provider = Decisions([{'goal': 'conversation', 'tool': 'answer',
+                'arguments': {}, 'response': 'Una respuesta sintética.'}])
+        self.assertEqual(self.call('/api/preferences', {'temperature': .4, 'seed': 123,
+                'top_p': .8, 'top_k': 20, 'min_p': .1}, self.alice)[0], 200)
+        cid = self.conversation(self.alice)
+        self.assertEqual(self.call('/api/conversations/'+cid+'/options', {'temperature': .6}, self.alice)[0], 200)
+        self.assertEqual(self.run_turn(cid, 'Inventa un cuento')[-1]['finish_reason'], 'stop')
+        self.assertEqual(p.requests[0].sampling,
+                {'temperature': .6, 'seed': 123, 'top_p': .8, 'top_k': 20, 'min_p': .1})
+
+    def test_disabled_inline_cannot_publish_unrequested_model_draft(self):
+        self.enable()
+        p = self.server.sessions.provider = Decisions([{'goal': 'conversation', 'tool': 'answer',
+                'arguments': {}, 'response': 'Este borrador no debe publicarse.'}])
+        self.call('/api/preferences', {'length_mode': 'manual', 'manual_tokens': 64}, self.alice)
+        cid = self.conversation(self.alice)
+        events = self.run_turn(cid, 'Inventa un cuento')
+        self.assertEqual(events[-1]['finish_reason'], 'error')
+        self.assertNotIn('Este borrador', ''.join(e.get('text', '') for e in events))
+        evidence = self.call('/api/conversations/'+cid, actor=self.alice)[1]['web_runs'][-1]['evidence']
+        self.assertIn('inline_disabled', str(evidence['resolution']))
+        self.assertEqual(p.requests[0].sampling['temperature'], 0)
+
     def test_answer_is_terminal_after_failed_search_no_legacy_query(self):
         self.enable()
         p = self.server.sessions.provider = Decisions([{'goal': 'conversation', 'tool': 'answer', 'arguments': {}}])

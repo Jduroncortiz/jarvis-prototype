@@ -148,6 +148,7 @@ class Sessions:
     def resolver(self, message, options, deadline, active, initial, conversation, web_requested):
         limits = {**self.store.resolution(), 'output_tokens': options.get('output_limit', 1536)}
         limits['inline_tokens'] = options['manual_tokens'] if options['length_mode'] == 'manual' else options.get('output_limit', 1536)
+        limits['sampling'] = {key: options[key] for key in self.provider.capabilities.sampling}
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
