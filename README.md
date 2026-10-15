@@ -1,5 +1,9 @@
 # Jarvis Prototype
 
+Continuación P0 de #42: [correcciones, comparaciones con ambos GGUF y
+guía de reproducción física](docs/coordinator-p0-validation.md). El PR sigue
+en borrador: hay fallos semánticos registrados y validación Docker/i7 pendiente.
+
 Corrección amplia sobre #41: [turno actual, reutilización de evidencia y guía
 física de actualización/restauración](docs/current-turn-coordination.md).
 

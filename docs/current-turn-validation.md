@@ -1,5 +1,10 @@
 # Validación de la coordinación del turno
 
+**Informe histórico**, anterior a la corrección P0. Los resultados actuales,
+con ambos GGUF sobre la misma revisión, están en
+[validación P0](coordinator-p0-validation.md). La vía breve descrita aquí ya no
+entrega texto en producción. Se conservan los fallos y ensayos anteriores.
+
 Base integrada actual: #41 `4ae91f0128db14db22a61c8f6674ad6ab3faf622`.
 Esta página distingue ejecución del agente, fixtures y evidencia del usuario.
 No declara aceptación universal, física del i7 ni rendimiento de producción.
@@ -241,8 +246,9 @@ medición histórica fake-test se mantiene como muestra puntual con
 La aceptación funcional/semántica de todo el corpus **no está cumplida**, en
 particular con el 1,5B. Antes de aceptar hay que corregir y repetir los casos que
 fallan, además de la validación física; ni tests verdes ni una sonda HTTP bastan.
-Siguiente trabajo concreto: aislar repetición y clasificación equivocada del
-1,5B con su entrada efectiva y una batería semántica, sin ampliar plazos,
+Las comparaciones P0 posteriores muestran también contribución del formato de
+contexto del coordinador; no se atribuyen todos los fallos al 1,5B. El trabajo
+pendiente y los replay directos están en el informe nuevo, sin ampliar plazos,
 ocultar fallos ni dar por aprobada una solución por mocks. Esta corrección
 estructural se publica en borrador; **no está lista para aceptación completa**.
 

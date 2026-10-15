@@ -26,17 +26,20 @@ no valida esta corrección ni WOL. No se atribuyen pruebas remotas al agente.
 ## Contrato y coste CPU
 
 `answer` es terminal para cualquier objetivo, incluido `weather` cuando ya hay
-datos. Puede incluir una respuesta breve generada en la misma pasada estructurada
-(campo `response`); se publica sólo después de validar la decisión y los permisos.
-Si devuelve null o no incluye respuesta, sigue la generación conversacional normal
-con el presupuesto común. No son cadenas de pensamiento ni acciones ejecutables.
+datos. La continuación P0 retira la respuesta visible del JSON de routing:
+`response` debe ser null. La generación conversacional separada usa el muestreo
+y presupuesto de contenido efectivos, sin imponer una o dos frases. El protocolo
+tiene su propio límite, pero comparte contexto, cuota y deadline con el contenido.
 Sessions no vuelve a meteorología/búsqueda heredadas. Automático y la casilla
 son permisos, no una obligación de enviar el turno al buscador.
 
 El texto literal del usuario es autoritativo; nunca se sustituye por el resumen
 `need` del modelo. Estado privado: solicitud original y actual, correcciones
 acotadas, hipótesis revisable y procedencia `explicit`/`inherited`/`resolved`.
-Estados antiguos recuperan su solicitud del mensaje propio guardado.
+Las restricciones intermedias llegan como citas literales con ID de mensajes
+propios de SQLite. La respuesta anterior del asistente no las sustituye. Si no
+caben en el protocolo se intenta la generación normal; si tampoco caben allí,
+se devuelve un error controlado, sin recortarlas silenciosamente.
 
 Se separan spans de lugar/tiempo, sin tabla especial Leuven/Lovaina. Ediciones
 que sólo contienen argumentos y conectores gramaticales no requieren inferencia;
@@ -56,33 +59,27 @@ El plan distingue entrega `data` (previsión/corrección) de `compose` (consejo)
 sin reemplazar la solicitud literal. Esa clasificación sigue siendo falible;
 se evalúa en el corpus, no se considera prueba de cumplimiento.
 La entrega sólo de datos no se habilita por tener un resultado previo: requiere
-anclaje en los argumentos del turno o una ruta meteorológica determinista.
-Sin ese anclaje, el esquema exige componer la respuesta y el coordinador no
-acepta `data` como finalización. Es un límite conservador, no un detector
-infalible de intención; no añade una lista de frases sobre ropa o agradecimientos.
+una previsión simple completamente reconocida, su edición de argumentos o
+una selección validada de esa tarea. **Ciudad/fecha explícitas no bastan** para
+autorizar `data`: también pueden formar parte de un consejo o una creación.
+Es un límite conservador, no un detector infalible de intención; no añade una
+lista de frases sobre ropa o agradecimientos.
 Éxito de API no completa automáticamente un consejo. La generación recibe
 solicitud actual, contexto mínimo y datos/fuentes acotados; se distinguen datos
 e interpretación. Previsiones obsoletas se excluyen de esa inferencia sin borrar
 el historial. Se conserva el último turno asistente para adaptar el consejo.
-La vía de una pasada recibe los datos pertinentes y el último texto asistente
-completo sólo si cabe (1000 caracteres); si no, el esquema exige deferir a la
-generación normal. Respuestas breves están acotadas por tokens y caracteres;
-una petición larga puede deferir. En esa vía el texto llega como un delta completo
-tras validar JSON, no como fragmentos de JSON sin validar. La vía normal conserva
-streaming progresivo. Cancelar antes de validar no publica el borrador; el mensaje
-del usuario queda guardado. No cambia la autorización ni la lectura por voz.
-La pasada que puede entregar texto usa el muestreo efectivo de la conversación
-(preferencias y límites incluidos); sólo las decisiones sin texto y la evaluación
-mantienen muestreo determinista. El esquema no sustituye la validación semántica,
-también cuando el muestreo no es determinista. Si la vía breve está deshabilitada,
-un proveedor que devuelva texto de todos modos se rechaza con diagnóstico concreto.
-La solicitud literal llega como último turno del protocolo, después de hechos y
-respuesta anterior. Una propuesta meteorológica de responder sin evidencia para
-el lugar/día solicitados se convierte en consulta necesaria (con todos los
-controles), nunca en cifras generadas. Si es entrega de datos, devuelve la API;
-si requiere consejo, necesita generación posterior dentro del mismo plazo.
-Un límite de tokens o saturación del límite de caracteres se marca como fallo de
-truncamiento, no como una respuesta completa ni como una verdad verificada.
+La generación normal conserva streaming progresivo, cancelación y el mensaje
+del usuario guardado. No cambia la autorización ni la lectura por voz. Los planes
+sin texto y la evaluación mantienen muestreo determinista. Una recuperación
+conversacional acotada puede evitar que una clasificación inválida bloquee una
+respuesta antes de ejecutar; no elude permisos, opciones pendientes, cuotas,
+destinos prohibidos, cancelación ni plazo. No se añaden filtros temáticos ni
+respuestas sustitutivas.
+
+No se promete que un plan válido detecte toda necesidad de información: el
+corpus real encuentra propuestas `answer` sin datos actuales suficientes y
+respuestas con cifras/horas no respaldadas. Son fallos pendientes, no éxitos
+por haber producido texto. Un límite de tokens se registra como truncamiento.
 Se mantienen plazo de 120 s y límites existentes, no se aumentan timeouts.
 Decisiones aún pueden fallar o ser insuficientes: HTTP 200 no acepta calidad.
 
@@ -97,18 +94,25 @@ estructura, herramientas y combinaciones; no demuestra pertinencia ni concede
 permisos. Se mantienen validación posterior, controles de red y pruebas con
 decisiones formalmente válidas pero semánticamente erróneas. Chat normal no
 recibe esa restricción. No hay otra inferencia para «reparar» texto generado.
-El esquema elige primero acción y después dominio; `ambiguous` sólo permite
+El esquema elige primero necesidad de información (`request_kind`) y después
+herramienta/dominio; `ambiguous` sólo permite
 aclarar, y fecha absoluta y día de semana son alternativas excluyentes. El
-protocolo de enrutamiento está en español y separado del evaluador de fuentes.
+protocolo compacto está separado del evaluador de fuentes y del contenido.
 Estas restricciones evitan combinaciones inválidas, no una clasificación
-semánticamente equivocada; los fallos observados del 1,5B se publican también.
+semánticamente equivocada. [Resultados P0 y comparaciones directas con ambos
+GGUF](coordinator-p0-validation.md) reemplazan las conclusiones de la vía breve
+histórica. El formato del coordinador contribuye a algunos fallos: no se
+atribuyen todos al 1,5B. La aceptación semántica y física sigue pendiente.
 
 ## Pruebas
 
-Resultados separados en [validación](current-turn-validation.md).
+Resultados actuales en [validación P0](coordinator-p0-validation.md);
+la [validación anterior](current-turn-validation.md) se conserva como histórica.
 `tests/fixtures/current-turn-corpus.json` fija antes de evaluar dos conversaciones
 reconstruidas/anonimizadas, 14 turnos y rúbrica 0/1/2 (enrutamiento, hechos,
 continuidad y controles). No es una exportación literal de historiales privados.
+P0 añade cuatro turnos de restricciones literales y petición compuesta en
+`tests/fixtures/coordinator-p0-corpus.json`, antes de evaluar ambos GGUF.
 Regresiones incluyen decisiones válidas pero equivocadas, ciudad/fecha vieja,
 placeholder, `weather/answer`, búsqueda vacía seguida de `answer`, consejo,
 caducidad, recarga, entrada real de `stream`, selección y aislamiento.
@@ -167,9 +171,14 @@ if test -f .env.local; then sudo cp -a .env.local "$BACKUP/env.local"; fi
 printf '%s\n' "$OLD_SHA" | sudo tee "$BACKUP/previous-sha" >/dev/null
 printf '%s\n' "${COMPOSE_FILES[@]}" | sudo tee "$BACKUP/compose-files" >/dev/null
 printf '%s\n' "$PROJECT" | sudo tee "$BACKUP/project" >/dev/null
+read -r -p 'SHA completo publicado y revisado de #42: ' EXPECTED_SHA
+[[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
 git fetch origin codex/current-turn-coordination
-git switch --detach origin/codex/current-turn-coordination
-git rev-parse HEAD # Comparar con el SHA publicado del PR; parar si no coincide
+git cat-file -e "${EXPECTED_SHA}^{commit}"
+git merge-base --is-ancestor "$EXPECTED_SHA" origin/codex/current-turn-coordination
+git switch --detach "$EXPECTED_SHA"
+test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+git rev-parse HEAD
 git merge-base --is-ancestor 4ae91f0128db14db22a61c8f6674ad6ab3faf622 HEAD
 dc config --quiet
 dc build jarvis-web jarvis-tools llama-runtime
