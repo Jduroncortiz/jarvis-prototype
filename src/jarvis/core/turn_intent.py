@@ -1,12 +1,34 @@
 """Current-turn constraints and owned evidence, independent of model hypotheses."""
 import time
+import re
+import unicodedata
 from datetime import datetime
 
 from jarvis.tools.places import comparison
-from jarvis.tools.weather import explicit_arguments
+from jarvis.tools.weather import explicit_arguments, constraint_edit, forecast_only, normalized
 
 
 EVIDENCE_TTL = 600
+
+
+def forecast_requirement(message, previous=None):
+    """Literal data obligations, not authority inferred from a model's tool choice."""
+    message = unicodedata.normalize('NFC', message).strip()
+    continuing = (previous or {}).get('hypothesis') == 'weather'
+    edit = constraint_edit(message) if continuing else None
+    if continuing and not edit:
+        # A correction frame only modifies a task when its entire complement
+        # consists of arguments. A new deliverable is not an argument edit.
+        frame = re.match(r'^(?:(?:queria|quise|quiero)\s+decir|me\s+referia\s+a|correccion)\s*:?\s+',
+                         normalized(message).strip(' ¿¡'))
+        if frame:
+            edit = constraint_edit(message[frame.end():])
+    if not forecast_only(message) and not edit:
+        return None
+    arguments, origins = reconcile(message, {}, previous if continuing else None)
+    arguments.setdefault('location', None)
+    return {'arguments': arguments, 'provenance': origins, 'continuing': continuing,
+            'reason': 'argument_edit' if edit else 'literal_forecast'}
 
 
 def reconcile(message, arguments, previous=None):
@@ -48,6 +70,8 @@ def reusable(previous, arguments=None):
         if not 0 <= time.time() - checked <= EVIDENCE_TTL:
             return None
         args = arguments or previous['resolved_arguments']
+        if not isinstance(args, dict):
+            return None
         if not matches_location(args.get('location'), evidence['data'].get('identity')):
             return None
         # Compare the original requested local day, not merely the cached argument echo.

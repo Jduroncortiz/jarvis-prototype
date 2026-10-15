@@ -17,6 +17,8 @@ from jarvis.tools.contracts import Planner, search_plan
 from jarvis.core.adaptive import Resolver, Budget
 from jarvis.core.task import current, task, select
 from jarvis.core.user_context import user_turns
+from jarvis.core.generation_context import generation_rows
+from jarvis.core.turn_intent import forecast_requirement
 
 
 class Sessions:
@@ -158,7 +160,8 @@ class Sessions:
             if type(index) is int and 0 <= index < len(requests):
                 saved = {**saved, 'need': requests[index], 'original_request': requests[index]}
         weather_continuation = saved and saved['hypothesis'] == 'weather' and options['web_mode'] != 'disabled'
-        if (not limits['enabled'] and not active.get('selected_action')) or (not initial and not permitted and not weather_continuation):
+        required = forecast_requirement(message, saved)
+        if (not limits['enabled'] and not active.get('selected_action')) or (not initial and not permitted and not weather_continuation and not required):
             return None
         import re
         from jarvis.tools.general import canonical
@@ -273,7 +276,7 @@ class Sessions:
         if time.monotonic() >= deadline:
             raise ModelTimeout("Plazo completo de la petición agotado.")
 
-    def _context(self, identifier, rows, request_id, deadline, active, options, repository=None):
+    def _context(self, identifier, rows, request_id, deadline, active, options, repository=None, protected=None):
         repository = repository or self.repository
         context = self.provider.capabilities.context_tokens
         reserve = getattr(getattr(self.provider, "profile", None), "reserve_tokens", 0)
@@ -284,6 +287,20 @@ class Sessions:
         tokens = 0 if transport_full else self.provider.count_tokens(turns, request_id, deadline)
         minimum = min(desired, 256) if options["length_mode"] == "auto" else desired
         notice = None
+        if protected is not None:
+            omitted = []
+            while transport_full or tokens + minimum + reserve > context:
+                self._check(active, deadline)
+                index = next((n for n, row in enumerate(rows) if row['role'] == 'assistant' and row['id'] not in protected), None)
+                if index is None:
+                    raise ModelContextExceeded('Las instrucciones de usuario y los datos necesarios no caben en el contexto elegido.')
+                omitted.append(rows[index]['id'])
+                rows = rows[:index] + rows[index+1:]
+                turns = tuple(Turn(row['role'], row['content']) for row in rows)
+                transport_full = sum(len(t.content.encode('utf-8')) for t in turns) > 48000 or len(turns) > 64
+                tokens = 0 if transport_full else self.provider.count_tokens(turns, request_id, deadline)
+            notice = {'strategy': 'native_task_roles', 'omitted_assistant_ids': omitted, 'lossy': bool(omitted)} if omitted else None
+            return turns, min(desired, context-tokens-reserve), notice
         if (transport_full or tokens + minimum + reserve > context) and len(rows) > 1:
             # Bounded extractive summaries: quotes only, never invented facts/system turns.
             cut = max(1, len(rows) - 6)
@@ -535,12 +552,11 @@ class Sessions:
                     "sufficient": False, "instruction": "Extractos pertinentes por filtro heurístico, no hechos verificados; reconocer lagunas."}, ensure_ascii=False)
                 # Put external data before the latest user turn; never in system.
                 rows = rows[:-1] + [{"id": "web:" + request_id, "role": "user", "content": content}] + rows[-1:]
+            protected = None
             if composition:
-                content = json.dumps(composition, ensure_ascii=False)
-                # Protect literal task instructions, not a model summary or old forecast.
-                previous = next((r for r in reversed(rows[:-1]) if r['role'] == 'assistant'), None)
-                rows = ([previous] if previous else []) + rows[-1:]
-                rows = rows[:-1] + [{'id': 'web:' + request_id, 'role': 'user', 'content': content}] + rows[-1:]
+                rows, protected, selection = generation_rows(repository.get(identifier), composition, request_id)
+                resolver.record('generation_context', **selection)
+                navigation['resolution']['trace'] = list(resolver.trace)
             active["uses_model"] = True
             if not active.get('resolver'):
                 repository.task_context(identifier, None)
@@ -548,7 +564,7 @@ class Sessions:
                 response_budget.take('inferences')
             if not response_budget and hasattr(self.provider, "ready") and not self.provider.ready():
                 raise ModelUnavailable("Runtime no disponible.")
-            turns, limit, notice = self._context(identifier, rows, request_id, deadline, active, options, repository)
+            turns, limit, notice = self._context(identifier, rows, request_id, deadline, active, options, repository, protected)
             if notice:
                 yield {"type": "context", **notice}
             self._check(active, deadline)

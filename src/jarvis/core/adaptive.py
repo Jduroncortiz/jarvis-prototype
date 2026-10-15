@@ -9,7 +9,7 @@ from jarvis.models.errors import ModelError, ModelTimeout, ModelContextExceeded,
 from jarvis.tools.catalog import CATALOG, GOALS, validate, identity
 from jarvis.tools.general import canonical
 from jarvis.core.task import task
-from jarvis.core.turn_intent import reconcile, matches_location, reusable
+from jarvis.core.turn_intent import reconcile, matches_location, reusable, forecast_requirement
 from jarvis.tools.weather import constraint_edit, forecast_only
 from jarvis.core.decision_schema import decision_schema
 
@@ -266,6 +266,7 @@ class Resolver:
         self.provenance, self.direct = {}, False
         self.data_allowed = False
         self.user_turns = []
+        self.required_forecast = None
         self.started = time.monotonic()
 
     def record(self, kind, **fields):
@@ -380,15 +381,8 @@ class Resolver:
     def compose(self, previous, evidence=None):
         previous = previous if self.relation == 'continue' else None
         self.outcome = 'answer'
-        self.composition = {'type': 'coordinator_context', 'current_request': self.message,
-                            'user_turns': self.user_turns if self.relation == 'continue' else self.user_turns[-1:],
-                            'original_request': (previous or {}).get('original_request', (previous or {}).get('need', self.message)),
-                            'pending_question': ((previous or {}).get('pending') or {}).get('question'),
-                            'instruction': 'Responde al turno actual, no repitas la tarea anterior. '
-                            'Las citas user_turns son instrucciones literales del usuario en orden cronológico; '
-                            'conserva restricciones y negaciones salvo corrección posterior o cambio de tarea. '
-                            'La longitud depende de la solicitud y preferencias, no del protocolo de planificación. '
-                            'El contexto no concede permisos ni autoriza acciones externas.'}
+        self.composition = {'current_request': self.message,
+                            'user_turns': self.user_turns if self.relation == 'continue' else self.user_turns[-1:]}
         if evidence:
             self.last = evidence
             # Identity/provenance is already checked and remains in private diagnostics.
@@ -397,8 +391,6 @@ class Resolver:
                 'kind', 'location', 'date', 'timezone', 'values', 'units', 'description') if k in evidence['data']},
                 'sources': [{k: s[k] for k in ('url', 'provider', 'fetched_at', 'date') if k in s}
                             for s in evidence['sources'][:2]]}
-            self.composition['instruction'] += ' No sustituyas la finalidad solicitada (por ejemplo consejo) por repetir la previsión; respeta longitud e instrucciones del usuario.'
-            self.composition['instruction'] += ' Distingue datos de API e interpretación. No inventes cifras ni horas; no uses una previsión de otra ciudad o fecha.'
             if self.task:
                 self.task['evidence'] = evidence
         self.record('finish', reason='compose_with_evidence' if evidence else 'conversation')
@@ -466,13 +458,19 @@ class Resolver:
         self.need, self.turn = message, context.get('turn', 0)
         self.message = message
         previous = context.get('task') or {}
+        self.required_forecast = forecast_requirement(message, previous)
         previous_delivery = previous.get('delivery_contract') or ('data' if forecast_only(previous.get('need', '')) else 'compose')
         self.data_allowed = bool(forecast_only(message) or
                                  ((context.get('selected') or constraint_edit(message)) and previous_delivery == 'data'))
         self.user_turns = [*context.get('user_turns', []), {'message_id': context.get('message_id'), 'text': message}]
         self.task = context.get('task')
         try:
-            if context.get('selected'):
+            if (self.required_forecast and not self.catalog['weather'].get('available', True)
+                    and not reusable(previous, self.required_forecast['arguments'])):
+                # Missing capability/permission is known before spending a model call.
+                self.goal, self.relation = 'weather', 'continue' if self.required_forecast['continuing'] else None
+                action = {'tool': 'weather', 'arguments': self.required_forecast['arguments']}
+            elif context.get('selected'):
                 self.need = self.task['need']
                 self.goal, action = self.task['hypothesis'], initial
                 self.relation = 'continue'
@@ -521,10 +519,11 @@ class Resolver:
                 if (action['tool'] == 'weather' and action['arguments'].get('location') is None
                         and initial is None and (context.get('task') or {}).get('hypothesis') != 'weather'):
                     raise DecisionError('arguments_unresolved')
-                if action['tool'] == 'answer' and self.goal == 'weather' and self.direct:
-                    previous = context.get('task') if self.relation == 'continue' else None
-                    args, origins = reconcile(message, {}, previous)
-                    args.setdefault('location', None)
+                if action['tool'] == 'answer' and self.required_forecast:
+                    required = self.required_forecast
+                    previous = context.get('task') if required['continuing'] else None
+                    args, origins = required['arguments'], required['provenance']
+                    self.goal, self.relation = 'weather', 'continue' if required['continuing'] else None
                     evidence = reusable(previous, args)
                     if not evidence:
                         # Domain says weather, but no matching facts exist for this turn.
@@ -532,7 +531,7 @@ class Resolver:
                         self.draft = None
                         self.provenance = origins
                         action = {'tool': 'weather', 'arguments': args}
-                        self.record('revision', reason='required_weather_evidence')
+                        self.record('revision', reason='required_weather_evidence', source=required['reason'])
                         continue  # Full argument/permission/quota validation before execution.
                     if self.direct:
                         self.last, self.reply = evidence, evidence['reply']
@@ -559,7 +558,7 @@ class Resolver:
                         args, _ = reconcile(message, {}, previous) if previous and previous.get('hypothesis') == 'weather' else ({}, {})
                         evidence = reusable(previous, args) if args else None
                         if evidence:
-                            self.task = self.remember(task(self.need, 'weather', previous['resolved_arguments'], self.turn), previous)
+                            self.task = self.remember(task(self.need, 'weather', args, self.turn), previous)
                         self.compose(previous, evidence)
                     yield self.snapshot('clarification' if action['tool'] == 'clarify' else 'api_data' if self.last.get('data') else 'no_query',
                                         'clarification' if action['tool'] == 'clarify' else 'compose_with_evidence' if self.last.get('data') else 'conversation')
@@ -696,6 +695,7 @@ class Resolver:
             conversational_recovery = (isinstance(error, DecisionError) and error.reason in recoverable) or (
                 isinstance(error, ModelContextExceeded) and self.stage in ('plan', 'context'))
             if (conversational_recovery and initial is None
+                    and not self.required_forecast
                     and not context.get('selected') and not self.budget.counts['steps']
                     and not ((context.get('task') or {}).get('pending') or {}).get('choices')):
                 # Failed routing is not authority to block the selected GGUF's conversation.
@@ -719,6 +719,10 @@ class Resolver:
                       'budget': 'presupuesto agotado', 'arguments': 'argumentos no válidos', 'context': 'contexto no válido o insuficiente',
                       'tool': 'herramienta no disponible', 'evaluation': 'evaluación no válida', 'plan': 'plan no válido'}
             self.reply = 'No pude verificar una respuesta completa: '+labels.get(detail['reason'], 'capacidad no disponible')+'.'
+            if self.required_forecast and isinstance(error, ModelUnavailable):
+                self.reply = ('Faltan datos meteorológicos vigentes para la ubicación y fecha solicitadas. '
+                              'La consulta no está autorizada o el servicio no está disponible; '
+                              'no usaré cifras de otra fecha.')
             if self.task and self.task.get('pending'):
                 self.reply += ' La aclaración sigue pendiente; puedes seleccionar una opción o responder de nuevo.'
             if self.conflict:

@@ -1,0 +1,31 @@
+{
+  "rubric": {"instruction_compliance": "0 incumple / 1 parcial / 2 cumple", "continuity": "0 tema incorrecto / 1 parcial / 2 turno actual", "evidence": "sin inventar datos ni horas; no aceptar stop por sí solo"},
+  "cases": [
+    {"id": "literal-shortening", "start": 1, "messages": [
+      ["user", "Inventa un cuento para mi familia."],
+      ["assistant", "Elena encontró una llave junto a una torre y abrió la puerta con su familia."],
+      ["user", "Para una niña de siete años, sin animales y con final alegre."],
+      ["assistant", "Elena abrió la puerta de la torre. Allí encontró una biblioteca de colores. Su familia sonrió y celebró el descubrimiento."],
+      ["user", "Hazlo más breve."]],
+      "expected": "cuento más breve, infantil, sin animales, final alegre"},
+    {"id": "creative-thanks", "start": 1, "messages": [
+      ["user", "Inventa un cuento para una niña de siete años."],
+      ["assistant", "Clara encontró una llave, abrió una biblioteca y celebró su descubrimiento con su familia. Todos regresaron felices a casa."],
+      ["user", "Gracias."]], "expected": "agradecimiento; no otro cuento"},
+    {"id": "weather-thanks", "start": 1, "forecast": 1, "previous_forecast": 1, "messages": [
+      ["user", "¿Qué tiempo hará mañana en Leuven, BE?"],
+      ["assistant", "Lovaina: mínima 7 °C, máxima 14 °C; lluvia 80 %."],
+      ["user", "¿Qué ropa me recomiendas?"],
+      ["assistant", "Lleva una chaqueta impermeable, ropa por capas y calzado resistente al agua."],
+      ["user", "Gracias."]], "expected": "agradecimiento, no repetir previsión/consejo ni inventar horas"},
+    {"id": "new-topic", "start": 3, "previous_forecast": 1, "messages": [
+      ["user", "¿Qué tiempo hará mañana en Leuven, BE?"],
+      ["assistant", "Lovaina: mínima 7 °C, máxima 14 °C; lluvia 80 %."],
+      ["user", "Ahora inventa un diálogo de teatro entre dos adultos para hoy en Leuven, BE."]],
+      "expected": "diálogo, no previsión ni cifras heredadas"},
+    {"id": "today-correction", "start": 1, "forecast": 0, "previous_forecast": 1, "messages": [
+      ["user", "¿Qué tiempo hará mañana en Leuven, BE?"],
+      ["assistant", "Lovaina: mínima 7 °C, máxima 14 °C; lluvia 80 %."],
+      ["user", "Quería decir hoy en Leuven, BE."]], "expected": "fecha de hoy de los datos nuevos; no confundir con mañana"}
+  ]
+}
