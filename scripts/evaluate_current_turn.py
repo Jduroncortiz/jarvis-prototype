@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import subprocess
 import sys
 import tempfile
 import time
@@ -131,12 +132,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--profile', required=True)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--conversation', choices=['weather-advice', 'creative-continuity'])
     args = parser.parse_args()
     corpus = json.loads((ROOT / 'tests/fixtures/current-turn-corpus.json').read_text(encoding='utf-8'))
     provider, tools = RecordedRuntime(args.profile), ControlledTools()
     if not provider.ready():
         raise RuntimeError('Se requiere el perfil ya cargado en loopback:8082; no se descarga ni activa aquí.')
     report = {'profile': provider.profile.summary(), 'when': datetime.now(timezone.utc).isoformat(),
+              'code_sha': subprocess.check_output(['git', '-c', 'safe.directory=*', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'selected_conversation': args.conversation or 'all',
               'kind': 'REAL GGUF / CONTROLLED TOOLS / NOT DOCKER OR I7', 'rubric': corpus['rubric'], 'turns': []}
     with tempfile.TemporaryDirectory(prefix='jarvis-current-turn-') as directory:
         store = StateStore(directory)
@@ -148,6 +152,8 @@ def main():
         store.update_resolution({'enabled': True})
         os.environ['JARVIS_SEARCH_BACKEND'] = 'searxng'
         for sequence in corpus['conversations']:
+            if args.conversation and sequence['id'] != args.conversation:
+                continue
             sessions = Sessions(store, provider, tools, auth)
             cid = sessions.owned(owner).create()['id']
             for number, case in enumerate(sequence['turns'], 1):
