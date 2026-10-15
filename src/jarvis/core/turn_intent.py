@@ -10,7 +10,8 @@ EVIDENCE_TTL = 600
 
 
 def reconcile(message, arguments, previous=None):
-    inherited = (previous or {}).get('resolved_arguments', {})
+    inherited = {k: v for k, v in (previous or {}).get('resolved_arguments', {}).items()
+                 if (previous or {}).get('hypothesis') == 'weather' and k in ('location', 'day_offset', 'date', 'weekday')}
     explicit = explicit_arguments(message)
     merged = {**inherited, **arguments, **explicit}
     if inherited and not any(k in explicit for k in ('day_offset', 'date', 'weekday')):

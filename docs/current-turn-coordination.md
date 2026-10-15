@@ -26,7 +26,10 @@ no valida esta corrección ni WOL. No se atribuyen pruebas remotas al agente.
 ## Contrato y coste CPU
 
 `answer` es terminal para cualquier objetivo, incluido `weather` cuando ya hay
-datos. Después sigue generación conversacional con el presupuesto común.
+datos. Puede incluir una respuesta breve generada en la misma pasada estructurada
+(campo `response`); se publica sólo después de validar la decisión y los permisos.
+Si devuelve null o no incluye respuesta, sigue la generación conversacional normal
+con el presupuesto común. No son cadenas de pensamiento ni acciones ejecutables.
 Sessions no vuelve a meteorología/búsqueda heredadas. Automático y la casilla
 son permisos, no una obligación de enviar el turno al buscador.
 
@@ -49,10 +52,27 @@ real, nunca renovados por reutilizar. Se guarda por conversación/propietario;
 tarea expira en 30 min/cuatro turnos. Permisos se verifican antes de ejecutar
 incluso con caché; cuotas, SSRF, TLS y cancelación no se relajan.
 
+El plan distingue entrega `data` (previsión/corrección) de `compose` (consejo),
+sin reemplazar la solicitud literal. Esa clasificación sigue siendo falible;
+se evalúa en el corpus, no se considera prueba de cumplimiento.
 Éxito de API no completa automáticamente un consejo. La generación recibe
 solicitud actual, contexto mínimo y datos/fuentes acotados; se distinguen datos
 e interpretación. Previsiones obsoletas se excluyen de esa inferencia sin borrar
 el historial. Se conserva el último turno asistente para adaptar el consejo.
+La vía de una pasada recibe los datos pertinentes y el último texto asistente
+completo sólo si cabe (1000 caracteres); si no, el esquema exige deferir a la
+generación normal. Respuestas breves están acotadas por tokens y caracteres;
+una petición larga puede deferir. En esa vía el texto llega como un delta completo
+tras validar JSON, no como fragmentos de JSON sin validar. La vía normal conserva
+streaming progresivo. Cancelar antes de validar no publica el borrador; el mensaje
+del usuario queda guardado. No cambia la autorización ni la lectura por voz.
+La solicitud literal llega como último turno del protocolo, después de hechos y
+respuesta anterior. Una propuesta meteorológica de responder sin evidencia para
+el lugar/día solicitados se convierte en consulta necesaria (con todos los
+controles), nunca en cifras generadas. Si es entrega de datos, devuelve la API;
+si requiere consejo, necesita generación posterior dentro del mismo plazo.
+Un límite de tokens o saturación del límite de caracteres se marca como fallo de
+truncamiento, no como una respuesta completa ni como una verdad verificada.
 Se mantienen plazo de 120 s y límites existentes, no se aumentan timeouts.
 Decisiones aún pueden fallar o ser insuficientes: HTTP 200 no acepta calidad.
 
@@ -141,7 +161,12 @@ dc build jarvis-web jarvis-tools llama-runtime
 dc up -d --no-build --pull never --force-recreate jarvis-web jarvis-tools llama-runtime searxng
 dc ps
 curl -fsS http://127.0.0.1:8080/health
-curl -fsS http://127.0.0.1:8080/ready
+READY=0
+for n in $(seq 1 60); do
+  if curl --max-time 5 -fsS http://127.0.0.1:8080/ready; then READY=1; break; fi
+  sleep 5
+done
+test "$READY" -eq 1
 ```
 
 Si servicios, bind o env son distintos, parar y revisar el despliegue real, no

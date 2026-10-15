@@ -10,6 +10,14 @@ from jarvis.state import StateStore
 
 class Provider(FakeDeterministicProvider):
     def generate(self, request):
+        if os.getenv('JARVIS_TEST_INLINE') == '1' and request.purpose in ('plan', 'context'):
+            import json
+            from jarvis.models.base import ModelResponse
+            result = {'goal': 'conversation', 'tool': 'answer', 'arguments': {}, 'delivery': 'compose',
+                      'response': 'Mañana hará frío. El año próximo habrá otro cuento. ¡No se ha confirmado lluvia!'}
+            if request.purpose == 'context':
+                result['relation'] = 'continue'
+            return ModelResponse('controlled-inline', json.dumps(result), 100, 40, 'stop')
         if os.getenv('JARVIS_TEST_CHOICES') == '1' and request.purpose == 'context':
             from jarvis.models.base import ModelResponse
             return ModelResponse('controlled-invalid-json', 'not JSON', 100, 20, 'stop')

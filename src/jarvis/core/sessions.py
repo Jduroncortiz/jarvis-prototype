@@ -147,6 +147,7 @@ class Sessions:
 
     def resolver(self, message, options, deadline, active, initial, conversation, web_requested):
         limits = {**self.store.resolution(), 'output_tokens': options.get('output_limit', 1536)}
+        limits['inline_tokens'] = options['manual_tokens'] if options['length_mode'] == 'manual' else options.get('output_limit', 1536)
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
@@ -211,7 +212,11 @@ class Sessions:
         from jarvis.tools.weather import temporal_constraint
         complete = initial and initial.get('tool') == 'weather' and initial['arguments'].get('location') and temporal_constraint(message)
         if saved and (not complete or active.get('selected_action')):
+            recent = next((m['content'] for m in reversed(conversation['messages']) if m['role'] == 'assistant' and m['content']), '')
             context['task'] = saved
+            context['inline_allowed'] = len(recent) <= 1000
+            if context['inline_allowed']:
+                context['recent_reply'] = recent
         if active.get('selected_action'):
             context['selected'] = True
         return resolver, resolver.run(message, context, initial, urls, initial.get('intent') if initial else None)
@@ -416,6 +421,7 @@ class Sessions:
                             repository.task_context(identifier, resolver.task)
                         yield {'type':'navigation', **public_evidence(navigation)}
                     if resolver.reply is not None:
+                        self._check(active, deadline)
                         text = resolver.reply
                         reason = 'error' if navigation['state'] == 'failed' else 'stop'
                         repository.response(assistant, text, 'error' if reason == 'error' else 'complete', reason, None)

@@ -62,6 +62,7 @@ class RecordedRuntime(LocalProvider):
         try:
             proposed = json.loads(result.text)
             record['proposal_shape'] = {'goal': proposed.get('goal'), 'tool': proposed.get('tool'),
+                                        'delivery': proposed.get('delivery'),
                                         'argument_keys': list(proposed.get('arguments', {}))}
         except (ValueError, TypeError, AttributeError):
             record['proposal_shape'] = {'error': 'invalid_shape'}

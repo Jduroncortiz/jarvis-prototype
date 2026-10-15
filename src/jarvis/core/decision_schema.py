@@ -2,7 +2,7 @@
 from jarvis.tools.catalog import GOALS
 
 
-def decision_schema(kind):
+def decision_schema(kind, inline=True, reply_chars=900):
     if kind not in ('plan', 'revise', 'context'):
         return None
     text = lambda maximum: {'type': 'string', 'minLength': 1, 'maxLength': maximum}
@@ -28,5 +28,13 @@ def decision_schema(kind):
                                 'required': required, 'additionalProperties': False}}
         if kind == 'context':
             fields['relation'] = {'enum': ['continue', 'replace', 'ambiguous']}
+        if tool == 'weather':
+            fields['delivery'] = {'enum': ['data', 'compose']}
+        if tool == 'answer':
+            fields['delivery'] = {'const': 'compose'}
+            fields['response'] = {'type': ['string', 'null'], 'minLength': 1, 'maxLength': reply_chars} if inline else {'type': 'null'}
         variants.append({'type': 'object', 'properties': fields, 'required': list(fields), 'additionalProperties': False})
+        if tool == 'answer':
+            data_fields = {**fields, 'goal': {'const': 'weather'}, 'delivery': {'const': 'data'}, 'response': {'type': 'null'}}
+            variants.append({'type': 'object', 'properties': data_fields, 'required': list(data_fields), 'additionalProperties': False})
     return {'oneOf': variants}
