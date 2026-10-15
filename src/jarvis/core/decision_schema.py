@@ -12,7 +12,7 @@ def decision_schema(kind, inline=True, reply_chars=900, allow_data=True):
         'clock': ({'message': text(240)}, ['message']),
         'weather': ({'location': {'type': ['string', 'null'], 'minLength': 2, 'maxLength': 120},
                      'day_offset': {'type': 'integer', 'minimum': 0, 'maximum': 7},
-                     'date': {'type': 'string', 'pattern': '^\\d{4}-\\d{2}-\\d{2}$'},
+                     'date': {'type': 'string', 'pattern': '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'},
                      'weekday': {'type': 'integer', 'minimum': 0, 'maximum': 6}},
                     [] if kind == 'context' else ['location', 'day_offset']),
         'search': ({'query': text(240), 'url': {'type': 'null'},

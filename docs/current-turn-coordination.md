@@ -97,6 +97,11 @@ estructura, herramientas y combinaciones; no demuestra pertinencia ni concede
 permisos. Se mantienen validación posterior, controles de red y pruebas con
 decisiones formalmente válidas pero semánticamente erróneas. Chat normal no
 recibe esa restricción. No hay otra inferencia para «reparar» texto generado.
+El esquema elige primero acción y después dominio; `ambiguous` sólo permite
+aclarar, y fecha absoluta y día de semana son alternativas excluyentes. El
+protocolo de enrutamiento está en español y separado del evaluador de fuentes.
+Estas restricciones evitan combinaciones inválidas, no una clasificación
+semánticamente equivocada; los fallos observados del 1,5B se publican también.
 
 ## Pruebas
 

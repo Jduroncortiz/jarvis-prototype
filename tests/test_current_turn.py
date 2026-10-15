@@ -53,6 +53,8 @@ class CurrentTurnTest(unittest.TestCase):
                 for arguments in fields['arguments']['oneOf']:
                     self.assertFalse({'date', 'weekday'} <= set(arguments['properties']))
                     self.assertFalse(arguments['additionalProperties'])
+                    if 'date' in arguments['properties']:
+                        self.assertEqual(arguments['properties']['date']['pattern'], '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
 
     def test_explicit_city_date_override_formally_valid_wrong_model_arguments(self):
         prior = task('Mañana en Bruselas', 'weather', {'location': 'Bruselas, BE', 'day_offset': 1})
