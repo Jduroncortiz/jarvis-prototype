@@ -2,7 +2,7 @@
 from jarvis.tools.catalog import GOALS
 
 
-def decision_schema(kind, inline=True, reply_chars=900):
+def decision_schema(kind, inline=True, reply_chars=900, allow_data=True):
     if kind not in ('plan', 'revise', 'context'):
         return None
     text = lambda maximum: {'type': 'string', 'minLength': 1, 'maxLength': maximum}
@@ -29,12 +29,12 @@ def decision_schema(kind, inline=True, reply_chars=900):
         if kind == 'context':
             fields['relation'] = {'enum': ['continue', 'replace', 'ambiguous']}
         if tool == 'weather':
-            fields['delivery'] = {'enum': ['data', 'compose']}
+            fields['delivery'] = {'enum': ['data', 'compose']} if allow_data else {'const': 'compose'}
         if tool == 'answer':
             fields['delivery'] = {'const': 'compose'}
             fields['response'] = {'type': ['string', 'null'], 'minLength': 1, 'maxLength': reply_chars} if inline else {'type': 'null'}
         variants.append({'type': 'object', 'properties': fields, 'required': list(fields), 'additionalProperties': False})
-        if tool == 'answer':
+        if tool == 'answer' and allow_data:
             data_fields = {**fields, 'goal': {'const': 'weather'}, 'delivery': {'const': 'data'}, 'response': {'type': 'null'}}
             variants.append({'type': 'object', 'properties': data_fields, 'required': list(data_fields), 'additionalProperties': False})
     return {'oneOf': variants}

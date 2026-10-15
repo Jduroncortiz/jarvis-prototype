@@ -132,6 +132,17 @@ class CurrentTurnTest(unittest.TestCase):
         self.assertEqual(execute.call_args.args[0]['arguments'], {'location': 'Lovaina', 'day_offset': 0})
         self.assertIn('Lovaina', r.reply)
 
+    def test_model_data_only_proposal_cannot_finish_advice_without_data_request(self):
+        prior = task('Previsión mañana', 'weather', {'location': 'Leuven, BE', 'day_offset': 1})
+        prior['evidence'] = forecast(prior['resolved_arguments'])
+        for message in ('Voy a salir caminando temprano; adapta el consejo.', 'Gracias'):
+            r, p, execute = self.run_cycle(message, prior, decision('weather', delivery='data',
+                arguments={'location': 'Leuven, BE', 'day_offset': 1}))
+            execute.assert_not_called()
+            self.assertIsNone(r.reply)
+            self.assertEqual(r.outcome, 'answer')
+            self.assertIn('"data_delivery_allowed": false', p.requests[0].message)
+
 
 class CurrentTurnApiTest(unittest.TestCase):
     setUp = api.AdaptiveApiTest.setUp

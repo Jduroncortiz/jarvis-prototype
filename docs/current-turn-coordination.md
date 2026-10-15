@@ -55,6 +55,11 @@ incluso con caché; cuotas, SSRF, TLS y cancelación no se relajan.
 El plan distingue entrega `data` (previsión/corrección) de `compose` (consejo),
 sin reemplazar la solicitud literal. Esa clasificación sigue siendo falible;
 se evalúa en el corpus, no se considera prueba de cumplimiento.
+La entrega sólo de datos no se habilita por tener un resultado previo: requiere
+anclaje en los argumentos del turno o una ruta meteorológica determinista.
+Sin ese anclaje, el esquema exige componer la respuesta y el coordinador no
+acepta `data` como finalización. Es un límite conservador, no un detector
+infalible de intención; no añade una lista de frases sobre ropa o agradecimientos.
 Éxito de API no completa automáticamente un consejo. La generación recibe
 solicitud actual, contexto mínimo y datos/fuentes acotados; se distinguen datos
 e interpretación. Previsiones obsoletas se excluyen de esa inferencia sin borrar
