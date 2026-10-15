@@ -67,7 +67,10 @@ lista de frases sobre ropa o agradecimientos.
 Éxito de API no completa automáticamente un consejo. La generación recibe
 solicitud actual, contexto mínimo y datos/fuentes acotados; se distinguen datos
 e interpretación. Previsiones obsoletas se excluyen de esa inferencia sin borrar
-el historial. Se conserva el último turno asistente para adaptar el consejo.
+el historial. La [continuación de contexto](coordinator-context-validation.md)
+conserva los mensajes propios de la tarea en orden y con sus roles, no un último
+asistente incondicional de otro tema. Al omitir un cuerpo obsoleto se conserva
+su posición con un metadato explícito, nunca sus cifras como evidencia vigente.
 La generación normal conserva streaming progresivo, cancelación y el mensaje
 del usuario guardado. No cambia la autorización ni la lectura por voz. Los planes
 sin texto y la evaluación mantienen muestreo determinista. Una recuperación
@@ -106,7 +109,8 @@ atribuyen todos al 1,5B. La aceptación semántica y física sigue pendiente.
 
 ## Pruebas
 
-Resultados actuales en [validación P0](coordinator-p0-validation.md);
+Resultados de esta continuación en [contexto y suficiencia](coordinator-context-validation.md);
+la [validación P0](coordinator-p0-validation.md) conserva su revisión y ensayos;
 la [validación anterior](current-turn-validation.md) se conserva como histórica.
 `tests/fixtures/current-turn-corpus.json` fija antes de evaluar dos conversaciones
 reconstruidas/anonimizadas, 14 turnos y rúbrica 0/1/2 (enrutamiento, hechos,

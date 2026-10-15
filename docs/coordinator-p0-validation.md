@@ -1,5 +1,11 @@
 # Corrección P0: evidencia y reproducción
 
+Esta tanda conserva sus SHA históricos. La continuación desde f0ce198 se
+documenta en [contexto y suficiencia](coordinator-context-validation.md), con
+roles nativos y dos aceptaciones independientes. No se reetiquetan estos
+ensayos anteriores ni se condiciona el arreglo físico del bloqueo a aceptar
+toda la calidad/continuidad/rendimiento.
+
 PR #42 sigue en borrador. No hay merge, cierres ni aceptación universal. El
 arreglo de #41 se conserva; no cambian GGUF, plantillas, cuentas, secretos,
 historial, Piper ni overlays. Núcleo de comparación:

@@ -10,7 +10,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from compare_content_p0 import direct
 from evaluate_current_turn import ROOT, RecordedRuntime, ControlledTools
-from jarvis.core.generation_context import generation_rows
+from jarvis.core.generation_context import generation_rows, forecast_frame
 from jarvis.models.base import ModelRequest, Turn
 
 
@@ -27,6 +27,7 @@ def inputs(case):
         result = tools.execute({'tool': 'weather', 'arguments': {'location': 'Leuven, BE', 'day_offset': case['forecast']}}, 0, 'r', 'owner')
         composition['forecast_evidence'] = {'data': {k: result['data'][k] for k in (
             'kind', 'location', 'date', 'timezone', 'values', 'units', 'description')}, 'sources': result['sources']}
+        composition['resolved_request'] = forecast_frame(result)
     if 'previous_forecast' in case:
         old = tools.execute({'tool': 'weather', 'arguments': {'location': 'Leuven, BE', 'day_offset': case['previous_forecast']}}, 0, 'r', 'owner')
         runs = [{'request_id': r['request_id'], 'evidence': old} for r in rows if r['role'] == 'assistant']

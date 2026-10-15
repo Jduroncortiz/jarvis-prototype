@@ -52,9 +52,10 @@ class GenerationRowsTest(unittest.TestCase):
         conversation = {'messages': rows, 'web_runs': [{'request_id': 'old', 'evidence': old}]}
         selected, protected, selection = generation_rows(conversation, composition, 'r')
         self.assertEqual(selection['omitted_assistant_ids'], [2])
-        self.assertEqual([r['role'] for r in selected], ['user', 'user', 'user'])
+        self.assertEqual([r['role'] for r in selected], ['user', 'assistant', 'user', 'user'])
+        self.assertNotIn('Cifras de mañana.', selected[1]['content'])
         self.assertEqual(selected[-1], rows[-1])
-        self.assertEqual(protected, {1, 3, 'web:r'})
+        self.assertEqual(protected, {1, 2, 3, 'web:r'})
         old['data'] = copy.deepcopy(current['data'])
         old['sources'][0]['fetched_at'] = (datetime.now(timezone.utc)-timedelta(seconds=601)).isoformat()
         self.assertEqual(generation_rows(conversation, composition, 'r')[2]['omitted_assistant_ids'], [2])
@@ -185,7 +186,9 @@ class GenerationApiTest(unittest.TestCase):
                 self.assertEqual(events[-1]['finish_reason'], 'stop')
                 self.assertEqual(len(tools.actions)-before, 1)
                 self.assertEqual(tools.actions[-1]['action']['arguments']['day_offset'], 0)
-                self.assertFalse(any(t.role == 'assistant' for t in p.requests[-1].turns))
+                assistants = [t.content for t in p.requests[-1].turns if t.role == 'assistant']
+                self.assertTrue(assistants)
+                self.assertTrue(all('Metadato del coordinador' in t and '°C' not in t for t in assistants))
                 self.assertIn('forecast_evidence', p.requests[-1].turns[-2].content)
             else:
                 # Fresh owned data for today already exists; no external query

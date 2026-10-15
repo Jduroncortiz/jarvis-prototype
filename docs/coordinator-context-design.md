@@ -31,3 +31,24 @@ Dos estados independientes: bloqueo conversacional (reproducción local y
 repetición física de incidentes en i7 pendiente) y calidad/continuidad/
 suficiencia/rendimiento (por caso, sin aceptación universal). La validación
 física del primero no exige declarar resueltos todos los fallos del segundo.
+
+## Ajuste tras la primera tanda real
+
+El corpus de `2644736` cruzó medianoche local en el ensayo 4B automático.
+Al caducar las previsiones se retiraron todas las respuestas meteorológicas
+del contexto de generación: los turnos de usuario parecían peticiones sin
+respuesta y un agradecimiento acabó generando otra previsión inventada.
+Es un defecto del empaquetado, no evidencia de negativa del modelo.
+
+Se conserva ahora cada posición/rol mediante un metadato explícito del
+coordinador cuando el cuerpo de esa respuesta no puede reutilizarse. No se
+reescribe SQLite ni se inventa una respuesta del usuario/asistente; se marca
+la omisión y su estado, también si hubo error o truncamiento. Esas posiciones
+y las instrucciones literales quedan protegidas frente a poda por tokens.
+La evidencia vigente lleva fecha solicitada, zona y referencia local resueltas
+por el servidor; un timestamp UTC no se convierte en el calendario del lugar.
+Una propuesta válida de otra herramienta tampoco sustituye la necesidad
+independiente de datos. Los controles rechazados siguen siendo terminales.
+
+La tanda inicial se conserva con su SHA y fallos; la recuperación se vuelve a
+medir con ambos GGUF y una revisión distinta, sin reetiquetar la anterior.

@@ -12,6 +12,7 @@ from jarvis.core.task import task
 from jarvis.core.turn_intent import reconcile, matches_location, reusable, forecast_requirement
 from jarvis.tools.weather import constraint_edit, forecast_only
 from jarvis.core.decision_schema import decision_schema
+from jarvis.core.generation_context import forecast_frame
 
 
 DEFAULT_LIMITS = {'enabled': False, 'steps': 3, 'queries': 3, 'inferences': 3}
@@ -386,11 +387,13 @@ class Resolver:
         if evidence:
             self.last = evidence
             # Identity/provenance is already checked and remains in private diagnostics.
-            # Generation only needs the facts, local day and their actual source age.
+            # Freshness was checked before compose. Full timestamps remain in
+            # diagnostics; generation gets the validated local temporal frame.
             self.composition['forecast_evidence'] = {'data': {k: evidence['data'][k] for k in (
                 'kind', 'location', 'date', 'timezone', 'values', 'units', 'description') if k in evidence['data']},
-                'sources': [{k: s[k] for k in ('url', 'provider', 'fetched_at', 'date') if k in s}
+                'sources': [{k: s[k] for k in ('url', 'provider', 'date') if k in s}
                             for s in evidence['sources'][:2]]}
+            self.composition['resolved_request'] = forecast_frame(evidence)
             if self.task:
                 self.task['evidence'] = evidence
         self.record('finish', reason='compose_with_evidence' if evidence else 'conversation')
@@ -519,7 +522,7 @@ class Resolver:
                 if (action['tool'] == 'weather' and action['arguments'].get('location') is None
                         and initial is None and (context.get('task') or {}).get('hypothesis') != 'weather'):
                     raise DecisionError('arguments_unresolved')
-                if action['tool'] == 'answer' and self.required_forecast:
+                if action['tool'] != 'weather' and self.required_forecast:
                     required = self.required_forecast
                     previous = context.get('task') if required['continuing'] else None
                     args, origins = required['arguments'], required['provenance']
@@ -540,6 +543,7 @@ class Resolver:
                         self.record('finish', reason='structured_data')
                         yield self.snapshot('api_data', 'structured_data')
                         return
+                    action = {'tool': 'answer', 'arguments': {}}
                 candidate = self.remember(task(self.need, self.goal, action['arguments'], self.turn), context.get('task'))
                 if self.task is None or self.relation == 'replace':
                     self.task = candidate
