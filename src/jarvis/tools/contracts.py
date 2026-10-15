@@ -55,7 +55,10 @@ def search_plan(message, mode, requested=False, previous=None):
                              r'que\s+(?:ha\s+)?(?:pasado|ocurrido|ocurre|anuncio|aprobo|publico)|que\s+esta\s+pasando|quien\s+es\s+(?:el\s+)?actual)', text))
     encyclopedia = bool(re.match(r'(?:que es|definicion de|historia de|explica que es|consulta wikipedia)\s+\S', text)) and not current
     reference = bool(re.search(r'\b(?:eso|esa|ese|sus consecuencias|esa decision|ese tema)\b', text))
-    if mode == 'automatic' and not (requested or explicit or current or direct or encyclopedia or (reference and previous)):
+    # A checked permission is not a request to search every message. In
+    # particular, personal/creative conversation must not leak to a search
+    # engine just because the user left the checkbox enabled.
+    if not (explicit or current or direct or encyclopedia or (reference and (previous or requested))):
         return None
     if reference and not previous:
         return {'tool': 'clarification', 'reply': 'Indica la entidad o tema de la consulta; no hay una referencia web anterior en esta conversación.'}

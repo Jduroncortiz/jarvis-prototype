@@ -9,7 +9,7 @@ search:
   autocomplete: ""
   favicon_resolver: ""
   default_lang: es
-  safe_search: 1
+  safe_search: 0
   max_page: 1
 server:
   secret_key: overridden-from-file-in-wrapper

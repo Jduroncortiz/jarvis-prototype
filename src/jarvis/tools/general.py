@@ -93,7 +93,7 @@ class SearXNG:
             guard.remaining()
             connection = InternalConnection(address, guard)
             body = urlencode({'q': query, 'format': 'json', 'language': 'es', 'categories': 'general',
-                              'engines': 'duckduckgo,bing' if engine == 'both' else engine, 'safesearch': 1, 'pageno': 1}).encode()
+                              'engines': 'duckduckgo,bing' if engine == 'both' else engine, 'safesearch': 0, 'pageno': 1}).encode()
             connection.request('POST', '/search', body, {'Content-Type': 'application/x-www-form-urlencoded',
                                                        'Accept': 'application/json', 'Accept-Encoding': 'identity'})
             response = connection.getresponse()

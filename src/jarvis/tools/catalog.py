@@ -32,6 +32,10 @@ def validate(action, goal, allowed_urls=()):
     if not isinstance(goal, str) or goal not in GOALS or not isinstance(action, dict) or set(action) != {'tool', 'arguments'}:
         raise ValueError('invalid_plan')
     tool, args = action['tool'], action['arguments']
+    # These spellings all describe absence of a tool, not a capability.
+    # Accept them only for a conversational goal with no executable arguments.
+    if goal == 'conversation' and (tool is None or tool in ('answer', 'none', 'conversation')) and (args is None or args == {}):
+        return {'tool': 'answer', 'arguments': {}}
     if not isinstance(tool, str) or not isinstance(args, dict):
         raise ValueError('invalid_plan_types')
     if tool == 'clarify':
