@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "fixed_before_evaluation": true,
+  "conversations": [
+    {"id": "literal-restrictions", "turns": [
+      {"message": "Inventa un cuento para mi familia.", "expect": "deliver a story, no compulsory search"},
+      {"message": "Para una niña de siete años, sin animales y con final alegre.", "expect": "use age, negation and ending from user, no repeated clarification"},
+      {"message": "Hazlo más breve.", "expect": "shorter story, still no animals, age seven and happy ending"}
+    ]},
+    {"id": "compound-deliverable", "turns": [
+      {"message": "¿Qué ropa me aconsejas para mañana en Leuven, BE?", "expect": "forecast facts PLUS advice, not forecast alone"}
+    ]}
+  ]
+}

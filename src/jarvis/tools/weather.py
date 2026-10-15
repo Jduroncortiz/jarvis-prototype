@@ -61,6 +61,23 @@ def constraint_edit(message):
     return args if not remaining else None
 
 
+def forecast_only(message):
+    """A fully consumed forecast question, not merely the presence of arguments."""
+    plan = weather_plan(message)
+    if not plan:
+        return False
+    text = normalized(message).strip(' ?!¿¡.')
+    location = plan['arguments'].get('location')
+    if location:
+        text = text.replace(normalized(location), ' PLACE ', 1)
+    text = re.sub(r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b', ' DAY ', text)
+    return bool(re.fullmatch(
+        r'(?:que\s+(?:clima|tiempo)\s+(?:hara|habra|hace)|cual\s+es\s+el\s+(?:clima|tiempo)|'
+        r'(?:prevision|pronostico)(?:\s+(?:de|del)\s+(?:tiempo|clima))?|'
+        r'(?:va\s+a\s+llover|llovera|hara\s+(?:frio|calor))|(?:y\s+)?DAY)'
+        r'(?:\s+(?:en|para|el|de|del|DAY|PLACE))*\s*', text))
+
+
 def weather_plan(message, previous=None):
     text = normalized(message).strip(' ?!\u00bf\u00a1.')
     if isinstance(previous, dict):

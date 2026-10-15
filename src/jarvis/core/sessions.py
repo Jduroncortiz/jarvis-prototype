@@ -12,10 +12,11 @@ from jarvis.models.base import ModelRequest, Turn
 from jarvis.models.errors import ModelBusy, ModelContextExceeded, ModelError, ModelTimeout, ModelUnavailable
 from jarvis.tools.clock import ClockTool
 from jarvis.tools.relevance import assess, public_evidence
-from jarvis.tools.weather import weather_plan
+from jarvis.tools.weather import weather_plan, forecast_only
 from jarvis.tools.contracts import Planner, search_plan
 from jarvis.core.adaptive import Resolver, Budget
 from jarvis.core.task import current, task, select
+from jarvis.core.user_context import user_turns
 
 
 class Sessions:
@@ -147,8 +148,6 @@ class Sessions:
 
     def resolver(self, message, options, deadline, active, initial, conversation, web_requested):
         limits = {**self.store.resolution(), 'output_tokens': options.get('output_limit', 1536)}
-        limits['inline_tokens'] = options['manual_tokens'] if options['length_mode'] == 'manual' else options.get('output_limit', 1536)
-        limits['sampling'] = {key: options[key] for key in self.provider.capabilities.sampling}
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
@@ -208,16 +207,13 @@ class Sessions:
                         'wikipedia':bool(permitted and self.tools and navigation['services']['search_enabled'] and navigation['services']['read_enabled'])}
         resolver.catalog = {k:{**v,'available':availability[k]} for k,v in CATALOG.items()}
         active['resolver'] = resolver
-        context = {'turn': turn}
+        context = {'turn': turn, 'message_id': active.get('user_message_id')}
         # An explicit, complete forecast starts its own task without inference.
         from jarvis.tools.weather import temporal_constraint
-        complete = initial and initial.get('tool') == 'weather' and initial['arguments'].get('location') and temporal_constraint(message)
+        complete = initial and initial.get('tool') == 'weather' and initial['arguments'].get('location') and forecast_only(message) and temporal_constraint(message)
         if saved and (not complete or active.get('selected_action')):
-            recent = next((m['content'] for m in reversed(conversation['messages']) if m['role'] == 'assistant' and m['content']), '')
             context['task'] = saved
-            context['inline_allowed'] = len(recent) <= 1000
-            if context['inline_allowed']:
-                context['recent_reply'] = recent
+            context['user_turns'] = user_turns(conversation, saved)
         if active.get('selected_action'):
             context['selected'] = True
         return resolver, resolver.run(message, context, initial, urls, initial.get('intent') if initial else None)
@@ -387,6 +383,7 @@ class Sessions:
             unavailable = result['reply'] if result and not local else None
             active["uses_model"] = not (chosen or local or unavailable or weather)
             user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id, submission_id, fingerprint)
+            active['user_message_id'] = user_message
             navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
             repository.evidence(identifier, request_id, navigation)
             yield {"type": "start", "request_id": request_id, "conversation_id": identifier,
@@ -540,10 +537,9 @@ class Sessions:
                 rows = rows[:-1] + [{"id": "web:" + request_id, "role": "user", "content": content}] + rows[-1:]
             if composition:
                 content = json.dumps(composition, ensure_ascii=False)
-                if composition.get('forecast_evidence'):
-                    # The validated packet supersedes obsolete forecasts, not saved history.
-                    previous = next((r for r in reversed(rows[:-1]) if r['role'] == 'assistant'), None)
-                    rows = ([previous] if previous else []) + rows[-1:]
+                # Protect literal task instructions, not a model summary or old forecast.
+                previous = next((r for r in reversed(rows[:-1]) if r['role'] == 'assistant'), None)
+                rows = ([previous] if previous else []) + rows[-1:]
                 rows = rows[:-1] + [{'id': 'web:' + request_id, 'role': 'user', 'content': content}] + rows[-1:]
             active["uses_model"] = True
             if not active.get('resolver'):

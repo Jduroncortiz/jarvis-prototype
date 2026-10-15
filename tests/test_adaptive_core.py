@@ -166,7 +166,10 @@ class AdaptiveTest(unittest.TestCase):
                          {'goal':'weather','tool':'weather','arguments':{'location':'Lovaina','day_offset':1,'date':7}}):
             r,_,execute=self.resolver([proposed],[])
             events=list(r.run('Me interesa una respuesta actual'))
-            self.assertEqual(events[-1]['state'],'failed')
+            self.assertEqual(events[-1]['state'],'no_query')
+            self.assertTrue(any(e['kind'] == 'failure' for e in r.trace))
+            self.assertEqual(r.outcome, 'answer')
+            self.assertIsNone(r.reply)  # Never publish the malformed decision as text.
             execute.assert_not_called()
         with self.assertRaises(ValueError):strict_json('['*2000+'0'+']'*2000)
 

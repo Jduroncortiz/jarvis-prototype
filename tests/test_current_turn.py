@@ -23,6 +23,14 @@ def decision(tool='answer', **fields):
             'tool': tool, 'arguments': {}, **fields}
 
 
+def chat(provider, text='Respuesta generada completa, sin límite universal de frases.'):
+    def stream(request):
+        provider.requests.append(request)
+        yield ModelDelta(text)
+        yield ModelDelta(finish_reason='stop', prompt_tokens=100, completion_tokens=40)
+    provider.stream = Mock(side_effect=stream)
+
+
 class CurrentTurnTest(unittest.TestCase):
     def test_local_adapters_send_coordinator_schema_not_chat_or_native_tool_call(self):
         from jarvis.models.base import ModelRequest
@@ -119,7 +127,7 @@ class CurrentTurnTest(unittest.TestCase):
 
     def test_weather_delivery_is_not_equated_with_tool_success(self):
         prior = task('Previsión mañana', 'weather', {'location': 'Leuven, BE', 'day_offset': 1})
-        for delivery, expected in (('data', None), ('compose', 'answer')):
+        for delivery, expected in (('data', 'answer'), ('compose', 'answer')):
             r, _, _ = self.run_cycle('Quería decir hoy en Leuven, BE', prior,
                 decision('weather', delivery=delivery, arguments={'location': 'Bruselas', 'day_offset': 1}))
             self.assertEqual(r.task['resolved_arguments'], {'location': 'Leuven, BE', 'day_offset': 0})
@@ -130,20 +138,48 @@ class CurrentTurnTest(unittest.TestCase):
         prior['evidence'] = forecast(prior['resolved_arguments'])
         for delivery, response in (('data', None), ('compose', 'Mañana habrá 80 % de lluvia.')):
             r, p, execute = self.run_cycle('Quería decir hoy en Leuven, BE', prior,
-                decision(goal='weather', delivery=delivery, response=response))
+                decision('weather', delivery=delivery, arguments={'location': 'Bruselas', 'day_offset': 1},
+                         **({'response': response} if response is not None else {})))
+            if response is not None:
+                execute.assert_not_called()
+                self.assertIn('inline_disabled', str(r.trace))
+                continue
             self.assertEqual(execute.call_args.args[0]['arguments']['day_offset'], 0)
             self.assertEqual(execute.call_count, 1)
             self.assertEqual(r.budget.counts, {'steps': 1, 'queries': 1, 'inferences': 1})
             self.assertIsNone(r.draft)
             self.assertEqual(p.requests[0].turns[-1].content, 'Quería decir hoy en Leuven, BE')
-            self.assertTrue(any(e.get('reason') == 'required_weather_evidence' for e in r.trace))
+            self.assertEqual(r.outcome, 'answer')
+
+    def test_answer_is_terminal_even_with_wrong_weather_hypothesis(self):
+        prior = task('¿Qué tiempo hará mañana en Leuven, BE?', 'weather', {'location': 'Leuven, BE', 'day_offset': 1})
+        r, _, execute = self.run_cycle('Inventa un diálogo para mañana en Leuven, BE.', prior,
+            decision(goal='weather'))
+        execute.assert_not_called()
+        self.assertEqual(r.outcome, 'answer')
 
     def test_cross_domain_context_does_not_inherit_search_arguments(self):
         prior = task('Busca novedades de NASA', 'general', {'query': 'NASA', 'url': None})
         r, _, execute = self.run_cycle('¿Y el tiempo de hoy en Lovaina?', prior,
             decision('weather', delivery='data', arguments={'location': 'Lovaina', 'day_offset': 0}))
         self.assertEqual(execute.call_args.args[0]['arguments'], {'location': 'Lovaina', 'day_offset': 0})
-        self.assertIn('Lovaina', r.reply)
+        self.assertIn('Lovaina', r.composition['forecast_evidence']['data']['location'])
+
+    def test_explicit_arguments_do_not_authorize_data_only_completion(self):
+        messages = ('¿Qué ropa me aconsejas para mañana en Leuven, BE?',
+                    'Compara alternativas de transporte para mañana en Leuven, BE.',
+                    'Explica los efectos del clima de mañana en Leuven, BE.',
+                    'Redacta una recomendación para mañana en Leuven, BE.')
+        for message in messages:
+            with self.subTest(message=message):
+                r, p, execute = self.run_cycle(message, None, {'goal': 'weather', 'tool': 'weather', 'delivery': 'data',
+                    'arguments': {'location': 'Bruselas', 'day_offset': 0}})
+                self.assertEqual(r.outcome, 'answer')
+                self.assertIsNone(r.reply)
+                self.assertFalse(r.data_allowed)
+                self.assertEqual(execute.call_args.args[0]['arguments'], {'location': 'Leuven, BE', 'day_offset': 1})
+                self.assertEqual(r.composition['current_request'], message)
+                self.assertIn('"data_delivery_allowed": false', p.requests[0].message)
 
     def test_model_data_only_proposal_cannot_finish_advice_without_data_request(self):
         prior = task('Previsión mañana', 'weather', {'location': 'Leuven, BE', 'day_offset': 1})
@@ -165,42 +201,45 @@ class CurrentTurnApiTest(unittest.TestCase):
     enable = api.AdaptiveApiTest.enable
     run_turn = api.AdaptiveApiTest.run_turn
 
-    def test_inline_reply_validated_then_saved_no_second_inference_or_tool(self):
+    def test_protocol_and_content_are_separate_and_do_not_execute_tools(self):
         self.enable()
         p = self.server.sessions.provider = Decisions([{'goal': 'conversation', 'tool': 'answer', 'arguments': {},
-                                                       'response': 'Un cuento breve, alegre y con final feliz.'}])
-        p.stream = Mock(side_effect=AssertionError('No second inference'))
+                                                       'response': None}])
+        chat(p, 'Un cuento breve, alegre y con final feliz.')
         tools = self.server.sessions.tools = Mock()
         cid = self.conversation(self.alice)
         events = self.run_turn(cid, 'Inventa un cuento para una niña de siete años')
         self.assertEqual(events[-1]['finish_reason'], 'stop')
-        self.assertEqual(events[-1]['resolution']['counts']['inferences'], 1)
+        self.assertEqual(self.call('/api/conversations/'+cid, actor=self.alice)[1]['web_runs'][-1]['evidence']['resolution']['counts']['inferences'], 2)
         self.assertIn('Un cuento breve', ''.join(e.get('text', '') for e in events))
-        p.stream.assert_not_called()
+        p.stream.assert_called_once()
+        self.assertEqual([r.purpose for r in p.requests], ['plan', 'chat'])
+        self.assertIsNone(p.requests[-1].response_schema)
         tools.execute.assert_not_called()
         saved = self.call('/api/conversations/'+cid, actor=self.alice)[1]
         self.assertEqual(saved['messages'][-1]['status'], 'complete')
         self.assertEqual(self.call('/api/conversations/'+cid, actor=self.bob)[0], 404)
 
-    def test_inline_weather_advice_gets_matching_facts_and_recent_reply(self):
+    def test_separate_weather_advice_gets_matching_facts_and_user_quotes(self):
         from scripts.evaluate_current_turn import ControlledTools
         self.enable()
         self.server.sessions.tools = ControlledTools()
         cid = self.conversation(self.alice)
         self.run_turn(cid, '¿Qué tiempo hará mañana en Leuven, BE?')
-        proposal = decision(goal='weather', response='Lleva una chaqueta y un paraguas; es un consejo, no una observación.')
+        proposal = decision(goal='weather', response=None)
         p = self.server.sessions.provider = Decisions([proposal])
-        p.stream = Mock(side_effect=AssertionError('No second inference'))
+        chat(p, 'Lleva una chaqueta y un paraguas; es un consejo, no una observación.')
         before = len(self.server.sessions.tools.actions)
         events = self.run_turn(cid, '¿Qué ropa me recomiendas?')
         self.assertEqual(events[-1]['finish_reason'], 'stop')
         self.assertEqual(len(self.server.sessions.tools.actions), before)
-        self.assertEqual(events[-1]['resolution']['counts']['inferences'], 1)
+        evidence = self.call('/api/conversations/'+cid, actor=self.alice)[1]['web_runs'][-1]['evidence']
+        self.assertEqual(evidence['resolution']['counts']['inferences'], 2)
         self.assertIn('"temperature_2m_min": 7', p.requests[0].message)
-        self.assertIn('recent_reply', p.requests[0].message)
+        self.assertIn('user_turns', p.requests[0].message)
         self.assertEqual(p.requests[0].turns[-1].content, '¿Qué ropa me recomiendas?')
         self.assertIn('"2026-', p.requests[0].message)
-        self.assertEqual(events[-1]['resolution']['counts']['queries'], 0)
+        self.assertEqual(evidence['resolution']['counts']['queries'], 0)
 
     def test_inline_draft_does_not_bypass_action_validation(self):
         self.enable()
@@ -211,17 +250,51 @@ class CurrentTurnApiTest(unittest.TestCase):
         self.assertEqual(events[-1]['finish_reason'], 'error')
         self.assertNotIn('This must not be published', ''.join(e.get('text', '') for e in events))
 
-    def test_inline_response_uses_effective_user_and_conversation_sampling(self):
+    def test_content_sampling_and_manual_budget_do_not_include_protocol(self):
         self.enable()
         p = self.server.sessions.provider = Decisions([{'goal': 'conversation', 'tool': 'answer',
-                'arguments': {}, 'response': 'Una respuesta sintética.'}])
+                'arguments': {}, 'response': None}])
+        chat(p)
         self.assertEqual(self.call('/api/preferences', {'temperature': .4, 'seed': 123,
-                'top_p': .8, 'top_k': 20, 'min_p': .1}, self.alice)[0], 200)
+                'top_p': .8, 'top_k': 20, 'min_p': .1, 'length_mode': 'manual', 'manual_tokens': 192}, self.alice)[0], 200)
         cid = self.conversation(self.alice)
         self.assertEqual(self.call('/api/conversations/'+cid+'/options', {'temperature': .6}, self.alice)[0], 200)
         self.assertEqual(self.run_turn(cid, 'Inventa un cuento')[-1]['finish_reason'], 'stop')
-        self.assertEqual(p.requests[0].sampling,
+        self.assertEqual(p.requests[-1].sampling,
                 {'temperature': .6, 'seed': 123, 'top_p': .8, 'top_k': 20, 'min_p': .1})
+        self.assertEqual(p.requests[-1].max_tokens, 192)
+        self.assertEqual(p.requests[0].sampling['temperature'], 0)
+        self.assertNotIn('60 palabras', p.requests[-1].message)
+
+    def test_owned_user_restrictions_survive_reload_and_are_not_assistant_text(self):
+        from jarvis.core.sessions import Sessions
+        self.enable()
+        cid = self.conversation(self.alice)
+        messages = ['Inventa un cuento para mi familia.',
+                    'Para una niña de siete años, sin animales y con final alegre.', 'Hazlo más breve.']
+        for index, message in enumerate(messages):
+            p = Decisions([{'goal': 'conversation', 'tool': 'answer', 'arguments': {},
+                            **({'relation': 'continue'} if index else {})}])
+            chat(p, 'Texto asistente sin ninguna de las restricciones del usuario.')
+            self.server.sessions = Sessions(self.server.store, p, Mock(), self.server.auth)
+            self.assertEqual(self.run_turn(cid, message)[-1]['finish_reason'], 'stop')
+        context = p.requests[0].message
+        generation = '\n'.join(t.content for t in p.requests[-1].turns)
+        for message in messages:
+            self.assertIn(message, context)
+            self.assertIn(message, generation)
+        self.assertIn('message_id', context)
+        self.assertNotIn('Texto asistente', context)
+        self.assertEqual(self.call('/api/conversations/'+cid, actor=self.bob)[0], 404)
+        # A new task must not inherit constraints from the prior subject.
+        p = self.server.sessions.provider = Decisions([decision(relation='replace')])
+        chat(p)
+        self.run_turn(cid, 'Ahora explica cómo funciona un reloj mecánico.')
+        p = self.server.sessions.provider = Decisions([decision()])
+        chat(p)
+        self.run_turn(cid, 'Con más detalle, por favor.')
+        self.assertNotIn('sin animales', p.requests[0].message)
+        self.assertNotIn('sin animales', '\n'.join(t.content for t in p.requests[-1].turns))
 
     def test_disabled_inline_cannot_publish_unrequested_model_draft(self):
         self.enable()

@@ -179,6 +179,23 @@ class WebDeadlineTest(unittest.TestCase):
         with transport() as fixture:
             self.assert_aborted(fixture, "/slow-chunk")
 
+    def test_buffered_chunk_parser_enforces_deadline_with_delayed_watchdog(self):
+        original = web.NetworkDeadline._wait_deadline
+        def delayed(guard):
+            guard.stopping.wait(.6)
+            original(guard)
+        with transport() as fixture, patch.object(web.NetworkDeadline, '_wait_deadline', delayed):
+            self.assert_aborted(fixture, '/slow-chunk')
+            self.assertEqual(web.Fetcher().fetch('http://example.test/fast')['text'], 'ok')
+            self.assert_released(fixture)
+
+    def test_watchdog_wait_uses_absolute_time_when_worker_is_scheduled(self):
+        guard = web.NetworkDeadline(10)
+        with patch.object(web.time, 'monotonic', return_value=9.75), \
+             patch.object(guard.stopping, 'wait', return_value=True) as wait:
+            guard._wait_deadline()
+        wait.assert_called_once_with(.25)
+
     def test_https_slow_headers_and_buffered_body_are_interruptible(self):
         original_context = ssl.create_default_context
         def context():

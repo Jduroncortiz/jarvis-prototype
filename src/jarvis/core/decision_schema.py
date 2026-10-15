@@ -2,7 +2,7 @@
 from jarvis.tools.catalog import GOALS
 
 
-def decision_schema(kind, inline=True, reply_chars=900, allow_data=True):
+def decision_schema(kind, inline=False, reply_chars=900, allow_data=True):
     if kind not in ('plan', 'revise', 'context'):
         return None
     text = lambda maximum: {'type': 'string', 'minLength': 1, 'maxLength': maximum}

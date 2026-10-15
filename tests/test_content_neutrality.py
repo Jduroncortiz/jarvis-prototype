@@ -157,6 +157,18 @@ class ContentNeutralityApiTest(unittest.TestCase):
         saved = self.call('/api/conversations/'+cid, actor=self.alice)[1]
         self.assertTrue(saved['messages'][-1]['content'].endswith(reply))
 
+    def test_wrong_tool_goal_contract_does_not_block_normal_model_generation(self):
+        self.enable()
+        provider = self.server.sessions.provider = ChatProvider([
+            {'goal': 'conversation', 'tool': 'weather', 'arguments': {'location': None, 'day_offset': 0}}])
+        tools = self.server.sessions.tools = Mock()
+        events = self.turn(self.conversation(self.alice), 'Inventa una escena para una comedia.')
+        self.assertEqual(events[-1]['finish_reason'], 'stop')
+        self.assertEqual(len(provider.chat_requests), 1)
+        self.assertIn(provider.reply, ''.join(e.get('text', '') for e in events))
+        tools.execute.assert_not_called()
+        tools.query.assert_not_called()
+
 
 class SearchContentPreferenceTest(unittest.TestCase):
     server = search_fixtures.GeneralSearchTest.server

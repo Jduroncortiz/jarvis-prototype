@@ -173,8 +173,9 @@ se atribuyen los 14 turnos anteriores a esa revisión.
 Repetición [brief-creative-4b.json](current-turn-evidence/brief-creative-4b.json):
 cuatro `stop`, sin truncamientos, herramientas ni búsquedas, una inferencia por
 turno. 46,3724 / 45,9425 / 38,1844 / 37,3668 s. El agente observa cuento entregado,
-adaptación a niña/final alegre, versión más corta y agradecimiento apropiado;
-no equivale a puntuación humana ni a aceptación literaria universal.
+adaptación a niña/final alegre y versión más corta. **Corrección de la valoración
+anterior:** al responder a «Gracias» vuelve a contar otro cuento; no es un
+agradecimiento satisfactorio. El `stop` de ese turno no acepta continuidad.
 
 Repetición [brief-creative-15b.json](current-turn-evidence/brief-creative-15b.json):
 primer turno sigue truncado; los siguientes sugieren qué contar y repiten

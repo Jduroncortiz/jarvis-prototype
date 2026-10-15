@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from jarvis.auth import AuthStore
 from jarvis.core.sessions import Sessions
 from jarvis.models.local import LocalProvider
+from jarvis.models.errors import ModelError
 from jarvis.state import StateStore
 from jarvis.tools.weather import FIELDS, normalized
 
@@ -60,7 +61,11 @@ class RecordedRuntime(LocalProvider):
 
     def generate(self, request):
         record, start = self.remember(request), time.monotonic()
-        result = super().generate(request)
+        try:
+            result = super().generate(request)
+        except ModelError as error:
+            record.update(seconds=round(time.monotonic()-start, 4), error_code=error.code)
+            raise
         try:
             proposed = json.loads(result.text)
             record['proposal_shape'] = {'goal': proposed.get('goal'), 'tool': proposed.get('tool'),
@@ -135,14 +140,19 @@ def main():
     parser.add_argument('--profile', required=True)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--conversation', choices=['weather-advice', 'creative-continuity'])
+    parser.add_argument('--length-mode', choices=['manual', 'auto'], default='manual')
+    parser.add_argument('--extra-corpus', type=Path)
     args = parser.parse_args()
     corpus = json.loads((ROOT / 'tests/fixtures/current-turn-corpus.json').read_text(encoding='utf-8'))
+    if args.extra_corpus:
+        corpus['conversations'].extend(json.loads(args.extra_corpus.read_text(encoding='utf-8'))['conversations'])
     provider, tools = RecordedRuntime(args.profile), ControlledTools()
     if not provider.ready():
         raise RuntimeError('Se requiere el perfil ya cargado en loopback:8082; no se descarga ni activa aquí.')
     report = {'profile': provider.profile.summary(), 'when': datetime.now(timezone.utc).isoformat(),
               'code_sha': subprocess.check_output(['git', '-c', 'safe.directory=*', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
               'selected_conversation': args.conversation or 'all',
+              'length_mode': args.length_mode, 'manual_tokens': 192,
               'kind': 'REAL GGUF / CONTROLLED TOOLS / NOT DOCKER OR I7', 'rubric': corpus['rubric'], 'turns': []}
     with tempfile.TemporaryDirectory(prefix='jarvis-current-turn-') as directory:
         store = StateStore(directory)
@@ -150,7 +160,8 @@ def main():
         auth.bootstrap('synthetic-evaluator', secrets.token_hex(24), assign_legacy=True)
         owner = auth.users()[0]['id']
         auth.update_preferences(owner, {'web_mode': 'automatic', 'temperature': 0, 'seed': 42,
-                                        'length_mode': 'manual', 'manual_tokens': 192})
+                                        'top_p': 1, 'top_k': 40, 'min_p': 0,
+                                        'length_mode': args.length_mode, 'manual_tokens': 192})
         store.update_resolution({'enabled': True})
         os.environ['JARVIS_SEARCH_BACKEND'] = 'searxng'
         for sequence in corpus['conversations']:
@@ -170,6 +181,8 @@ def main():
                           'total_seconds': round(time.monotonic()-start, 4),
                           'resolution': evidence.get('resolution'), 'actions': tools.actions[before:],
                           'model_requests': provider.requests[requests:], 'manual_scores': None}
+                record['owned_user_history'] = [{'message_id': m['id'], 'text': m['content']}
+                                                for m in saved['messages'] if m['role'] == 'user']
                 report['turns'].append(record)
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')

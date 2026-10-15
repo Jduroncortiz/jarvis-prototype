@@ -14,7 +14,7 @@ class Provider(FakeDeterministicProvider):
             import json
             from jarvis.models.base import ModelResponse
             result = {'goal': 'conversation', 'tool': 'answer', 'arguments': {}, 'delivery': 'compose',
-                      'response': 'Mañana hará frío. El año próximo habrá otro cuento. ¡No se ha confirmado lluvia!'}
+                      'response': None}
             if request.purpose == 'context':
                 result['relation'] = 'continue'
             return ModelResponse('controlled-inline', json.dumps(result), 100, 40, 'stop')
@@ -35,6 +35,10 @@ class Provider(FakeDeterministicProvider):
         return super().generate(request)
 
     def stream(self, request):
+        if os.getenv('JARVIS_TEST_INLINE') == '1':
+            yield ModelDelta('Mañana hará frío. El año próximo habrá otro cuento. ¡No se ha confirmado lluvia!')
+            yield ModelDelta(finish_reason='stop', prompt_tokens=100, completion_tokens=40)
+            return
         count = 20 if 'SLOW' in request.message else 3
         for n in range(count):
             time.sleep(.25)
