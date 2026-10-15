@@ -1,0 +1,32 @@
+"""Coordinator-owned syntax constraints; grammar is not semantic validation or permission."""
+from jarvis.tools.catalog import GOALS
+
+
+def decision_schema(kind):
+    if kind not in ('plan', 'revise', 'context'):
+        return None
+    text = lambda maximum: {'type': 'string', 'minLength': 1, 'maxLength': maximum}
+    args = {
+        'answer': ({}, []),
+        'clarify': ({'question': text(240)}, ['question']),
+        'clock': ({'message': text(240)}, ['message']),
+        'weather': ({'location': {'type': ['string', 'null'], 'minLength': 2, 'maxLength': 120},
+                     'day_offset': {'type': 'integer', 'minimum': 0, 'maximum': 7},
+                     'date': {'type': 'string', 'pattern': '^\\d{4}-\\d{2}-\\d{2}$'},
+                     'weekday': {'type': 'integer', 'minimum': 0, 'maximum': 6}},
+                    [] if kind == 'context' else ['location', 'day_offset']),
+        'search': ({'query': text(240), 'url': {'type': 'null'},
+                    'engine': {'enum': ['both', 'bing', 'duckduckgo']}}, ['query', 'url']),
+        'read': ({'query': text(240), 'url': text(2048)}, ['query', 'url']),
+        'wikipedia': ({'query': text(240), 'url': {'type': 'null'}}, ['query', 'url']),
+    }
+    variants = []
+    for tool, (properties, required) in args.items():
+        goals = list(GOALS) if tool in ('answer', 'clarify') else [g for g, tools in GOALS.items() if tool in tools]
+        fields = {'goal': {'enum': goals}, 'tool': {'const': tool},
+                  'arguments': {'type': 'object', 'properties': properties,
+                                'required': required, 'additionalProperties': False}}
+        if kind == 'context':
+            fields['relation'] = {'enum': ['continue', 'replace', 'ambiguous']}
+        variants.append({'type': 'object', 'properties': fields, 'required': list(fields), 'additionalProperties': False})
+    return {'oneOf': variants}

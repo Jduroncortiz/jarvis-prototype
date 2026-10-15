@@ -150,6 +150,12 @@ class Sessions:
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
+        if saved and 'original_request' not in saved:
+            # Upgrade older task summaries from the owned, literal message, never a schema example.
+            requests = [m['content'] for m in conversation['messages'] if m['role'] == 'user']
+            index = saved.get('turn', -1)
+            if type(index) is int and 0 <= index < len(requests):
+                saved = {**saved, 'need': requests[index], 'original_request': requests[index]}
         weather_continuation = saved and saved['hypothesis'] == 'weather' and options['web_mode'] != 'disabled'
         if (not limits['enabled'] and not active.get('selected_action')) or (not initial and not permitted and not weather_continuation):
             return None
@@ -391,8 +397,8 @@ class Sessions:
                 yield {'type': 'done', 'finish_reason': reason}
                 return
             limits = self.store.resolution()
-            conversational = False
             response_budget = Budget(deadline, limits, lambda: self._check(active, deadline)) if limits['enabled'] else None
+            composition = None
             if (limits['enabled'] or chosen) and not continuing and not local and not unavailable:
                 subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
                                 if r['evidence'].get('search_subject')), None)
@@ -418,11 +424,11 @@ class Sessions:
                                'provider':'adaptive', 'total_seconds':navigation['total_seconds'],
                                'resolution':navigation['resolution'], 'code':navigation['resolution']['reason']}
                         return
-                    # The adaptive resolver already chose the no-tool branch.
-                    # Do not run the legacy planner again, or require web
-                    # evidence before letting the same model answer normally.
-                    conversational = navigation.get('state') == 'no_query' and navigation['resolution']['reason'] == 'conversation'
-            if weather and not conversational:
+                    if resolver.outcome == 'answer':
+                        composition = resolver.composition
+                        # Terminal routing: never re-enter the legacy weather/search paths.
+                        weather = None
+            if weather:
                 if not chosen:
                     repository.task_context(identifier, task(message, 'weather', weather['arguments'],
                                             sum(m['role'] == 'user' for m in conversation['messages'])))
@@ -476,7 +482,7 @@ class Sessions:
             rows = [row for row in repository.get(identifier)["messages"] if row["content"]]
             subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
                             if r['evidence'].get('search_subject')), None)
-            plan = None if continuing or conversational else search_plan(message, options["web_mode"], web_requested, subject)
+            plan = None if continuing or composition else search_plan(message, options["web_mode"], web_requested, subject)
             if plan and plan['tool'] == 'clarification':
                 text = plan['reply']
                 repository.response(assistant, text, 'complete', 'stop', None)
@@ -525,6 +531,13 @@ class Sessions:
                     "sufficient": False, "instruction": "Extractos pertinentes por filtro heurístico, no hechos verificados; reconocer lagunas."}, ensure_ascii=False)
                 # Put external data before the latest user turn; never in system.
                 rows = rows[:-1] + [{"id": "web:" + request_id, "role": "user", "content": content}] + rows[-1:]
+            if composition:
+                content = json.dumps(composition, ensure_ascii=False)
+                if composition.get('forecast_evidence'):
+                    # The validated packet supersedes obsolete forecasts, not saved history.
+                    previous = next((r for r in reversed(rows[:-1]) if r['role'] == 'assistant'), None)
+                    rows = ([previous] if previous else []) + rows[-1:]
+                rows = rows[:-1] + [{'id': 'web:' + request_id, 'role': 'user', 'content': content}] + rows[-1:]
             active["uses_model"] = True
             if not active.get('resolver'):
                 repository.task_context(identifier, None)
@@ -539,7 +552,8 @@ class Sessions:
             sampling = {key: options[key] for key in self.provider.capabilities.sampling}
             request = ModelRequest(request_id, message.strip(), turns, limit, sampling, deadline-time.monotonic())
             if response_budget:
-                text = 'Respuesta del modelo (sin verificación externa):\n'
+                text = ('Datos de Open-Meteo; consejo o interpretación del modelo:\n' if composition and composition.get('forecast_evidence')
+                        else 'Respuesta del modelo (sin verificación externa):\n')
                 repository.response(assistant, text, 'pending')
                 yield {'type':'delta', 'text':text}
             stream = self.provider.stream(request)

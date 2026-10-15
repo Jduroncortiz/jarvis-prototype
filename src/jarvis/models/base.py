@@ -30,6 +30,7 @@ class ModelRequest:
     sampling: dict | None = None
     timeout: float | None = None
     purpose: str = 'chat'
+    response_schema: dict | None = None
 
 
 @dataclass(frozen=True)

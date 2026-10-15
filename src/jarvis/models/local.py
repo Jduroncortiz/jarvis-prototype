@@ -162,6 +162,8 @@ class LocalProvider:
                 {"role": t.role, "content": t.content} for t in request.turns]
         if request.max_tokens is not None:
             payload["max_tokens"] = request.max_tokens
+        if request.response_schema is not None:
+            payload['response_format'] = {'type': 'json_object', 'schema': request.response_schema}
         if request.sampling is not None:
             if set(request.sampling) - set(self.capabilities.sampling):
                 raise ValueError("Muestreo no admitido.")

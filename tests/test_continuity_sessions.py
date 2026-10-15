@@ -30,6 +30,7 @@ class ContinuityApiTest(unittest.TestCase):
                                 ('Lovaina, Belgica.', 'Lovaina, Belgica'), ('Me refiero al tiempo.', 'Lovaina, Belgica')]:
             provider = Decisions([{'relation': 'continue', 'need': 'prevision manana en '+location,
                                   'goal': 'weather', 'tool': 'weather', 'arguments': {'location': location}}])
+            provider.stream = FakeDeterministicProvider().stream
             self.server.sessions = Sessions(self.server.store, provider, tools=tools, auth=self.server.auth)
             events = self.run_turn(cid, text)
             self.assertEqual(events[-1]['finish_reason'], 'stop')
@@ -62,8 +63,9 @@ class ContinuityApiTest(unittest.TestCase):
 
     def test_wrong_classification_with_web_requested_recovers_weather(self):
         self.enable()
-        args = {'location': 'Lovaina, Belgica', 'day_offset': 0}
+        args = {'location': 'Lovaina', 'day_offset': 0}
         self.server.sessions.provider = Decisions([{'goal': 'weather', 'tool': 'weather', 'arguments': args}])
+        self.server.sessions.provider.stream = FakeDeterministicProvider().stream
         self.server.sessions.tools = Mock(execute=Mock(side_effect=[{'read': [], 'errors': ['captcha']}, forecast(args)]))
         cid = self.conversation(self.alice)
         # Inject the mistaken classification explicitly: granting web
@@ -73,8 +75,10 @@ class ContinuityApiTest(unittest.TestCase):
             status, events, _ = self.call('/api/conversations/'+cid+'/stream',
                                          {'message': 'Cuál es el clima de hoy en Lovaina?', 'web_requested': True}, self.alice)
         self.assertEqual(status, 200)
-        self.assertIn('Lovaina', next(e['text'] for e in events if e['type'] == 'delta'))
         self.assertEqual(self.server.sessions.tools.execute.call_count, 2)
+        self.assertEqual([c.args[0]['tool'] for c in self.server.sessions.tools.execute.call_args_list], ['search', 'weather'])
+        saved = self.call('/api/conversations/'+cid, actor=self.alice)[1]
+        self.assertIn('Lovaina', str(saved['web_runs'][-1]['evidence']['data']))
 
     def test_disconnect_before_ack_replays_cancelled_pair_without_generation(self):
         cid = self.conversation(self.alice)

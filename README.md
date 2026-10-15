@@ -1,5 +1,8 @@
 # Jarvis Prototype
 
+Corrección amplia sobre #41: [turno actual, reutilización de evidencia y guía
+física de actualización/restauración](docs/current-turn-coordination.md).
+
 Corrección independiente de #40: [conversación sin puertas de herramientas
 y preferencia de búsqueda sin SafeSearch impuesto](docs/content-neutrality.md).
 

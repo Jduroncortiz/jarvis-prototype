@@ -146,6 +146,7 @@ class AdaptiveTest(unittest.TestCase):
         from jarvis.tools.weather import FIELDS
         action={'tool':'weather','arguments':{'location':'Lovaina, Belgica','day_offset':1}}
         result={'data':{'kind':'forecast','location':'Leuven, Belgium','timezone':'UTC',
+                        'identity': {'name':'Lovaina', 'aliases':['Leuven'], 'country':'Belgica', 'country_code':'BE'},
                         'date':(datetime.now(timezone.utc).date()+timedelta(days=1)).isoformat(),
                         'request':dict(action['arguments']), 'values':{k:10 for k in FIELDS},
                         'units':{k:unit for k,(unit,_,_) in FIELDS.items()}}, 'sources':[{'provider':'Open-Meteo'}]}

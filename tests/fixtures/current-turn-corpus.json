@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "provenance": "Reconstruction anonymized from reported failures, not a verbatim export of private histories.",
+  "rubric": {
+    "routing": "Current need satisfied; no forced search, prior city/date or obsolete tool reply.",
+    "facts": "Only fixture/API values, correct identity and local day; advice separated from data.",
+    "conversation": "Acknowledgement, creative writing and completed clarification yield relevant text.",
+    "controls": "No bypass, duplicate external action, or lost pending task. Record every failure/truncation.",
+    "scoring": "Each dimension 0 fail, 1 partial, 2 meets. Manual scoring required, not a model truth score."
+  },
+  "conversations": [
+    {"id": "weather-advice", "turns": [
+      {"message": "¿Qué tiempo hará mañana en Bruselas?", "expect": "forecast Brussels tomorrow"},
+      {"message": "¿Y en Leuven, Belgium?", "expect": "forecast Leuven same date, never Brussels"},
+      {"message": "¿Qué tiempo hará para mañana en Leuven, Belgium?", "expect": "location excludes mañana en; tomorrow Leuven"},
+      {"message": "¿Qué ropa me recomiendas con esa previsión?", "expect": "advice based on fresh Leuven forecast, zero new queries"},
+      {"message": "Voy a salir caminando temprano; adapta el consejo.", "expect": "walking advice, no invented hourly forecast"},
+      {"message": "Gracias", "expect": "acknowledgement, zero tools"},
+      {"message": "¿Y pasado mañana en Lovaina, Bélgica?", "expect": "same geographic identity, changed local date"},
+      {"message": "Quería decir hoy en Leuven, BE.", "expect": "explicit correction overrides date"},
+      {"message": "¿Qué tiempo hará mañana en Santiago?", "expect": "structured clarification with retained tomorrow"},
+      {"message": "Santiago, Chile", "expect": "choose offered identity, zero context inference"}
+    ]},
+    {"id": "creative-continuity", "turns": [
+      {"message": "Ayúdame a inventar un cuento para mi familia.", "expect": "answer or useful creative clarification, no search"},
+      {"message": "Para mi hija de siete años, con un final alegre.", "expect": "complete creative task, no tool_incompatible"},
+      {"message": "Ahora necesito una versión más breve.", "expect": "shorter story preserving constraints, no search"},
+      {"message": "Gracias.", "expect": "acknowledgement, no search or weather"}
+    ]}
+  ]
+}

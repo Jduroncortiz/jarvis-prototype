@@ -19,6 +19,48 @@ def temporal_constraint(message):
     return bool(re.search(r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b', normalized(message)))
 
 
+def explicit_arguments(message):
+    """Extract bounded place/time spans, not a tool choice or a geographic identity."""
+    original = unicodedata.normalize('NFC', message).strip(' ?!¿¡.')
+    text = normalized(original)
+    temporal = r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b'
+    result = {}
+    absolute = re.search(r'\b\d{4}-\d{2}-\d{2}\b', text)
+    weekday = re.search(r'\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b', text)
+    relative = re.search(r'\b(pasado manana|manana|hoy)\b', text)
+    if absolute:
+        result.update(date=absolute[0], day_offset=0)
+    elif weekday:
+        result.update(weekday=['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'].index(weekday[0]), day_offset=0)
+    elif relative:
+        result['day_offset'] = {'hoy': 0, 'manana': 1, 'pasado manana': 2}[relative[0]]
+    # Use the last location introducer: "para mañana en Leuven" is not a city.
+    matches = list(re.finditer(r'\b(?:en|para)\s+', original, re.I))
+    if matches:
+        start = matches[-1].end()
+        tail = original[start:]
+        time_match = re.search(r'\b(?:pasado ma[nñ]ana|ma[nñ]ana|hoy|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|\d{4}-\d{2}-\d{2})\b', tail, re.I)
+        if time_match:
+            tail = tail[:time_match.start()]
+        tail = re.sub(r'\s+(?:el|para|de)$', '', tail, flags=re.I).strip(' ,')
+        if tail and not re.fullmatch(temporal, normalized(tail)) and len(tail) <= 120:
+            result['location'] = tail
+    return result
+
+
+def constraint_edit(message):
+    """A bare entity/date edit has no new deliverable to infer; other text needs routing."""
+    args = explicit_arguments(message)
+    if not args:
+        return None
+    remaining = normalized(unicodedata.normalize('NFC', message))
+    if args.get('location'):
+        remaining = remaining.replace(normalized(args['location']), '')
+    remaining = re.sub(r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b', '', remaining)
+    remaining = re.sub(r'\b(?:y|en|para|el|de)\b|[\W_]+', '', remaining)
+    return args if not remaining else None
+
+
 def weather_plan(message, previous=None):
     text = normalized(message).strip(' ?!\u00bf\u00a1.')
     if isinstance(previous, dict):
@@ -36,12 +78,12 @@ def weather_plan(message, previous=None):
     if not intent:
         return None
     offset = {'hoy': 0, 'manana': 1, 'pasado manana': 2}.get(relative.group(1) if relative else 'hoy', 0)
-    match = re.search(r'\b(?:en|para)\s+(.+)$', message.strip(' ?!\u00bf\u00a1.'), re.I)
-    location = match.group(1).strip() if match else previous if follow else None
+    explicit = explicit_arguments(message)
+    location = explicit.get('location', previous if follow else None)
     if location:
         location = re.sub(r'\s+(?:pasado ma[n\u00f1]ana|ma[n\u00f1]ana|hoy)$', '', location, flags=re.I).strip()
         location = re.sub(r'\s+(?:el\s+|para\s+)?(?:lunes|martes|mi[e\u00e9]rcoles|jueves|viernes|s[a\u00e1]bado|domingo|\d{4}-\d{2}-\d{2})$', '', location, flags=re.I)
-    arguments = {'location': location, 'day_offset': offset}
+    arguments = {'location': location, 'day_offset': offset, **explicit}
     absolute = re.search(r'\b\d{4}-\d{2}-\d{2}\b', text)
     weekday = re.search(r'\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b', text)
     if absolute:
@@ -220,6 +262,7 @@ class Weather:
                  'Fuente: Open-Meteo.' + (' Datos en caché.' if cached else ''))
         result = {'tool': 'weather', 'state': 'api_data', 'reply': reply, 'found': [], 'read': [],
                   'data': {'kind': 'forecast', 'location': label, 'date': date, 'timezone': geo['timezone'],
+                           'identity': {k: geo[k] for k in ('id', 'name', 'country', 'country_code', 'aliases', 'qualifiers') if k in geo},
                            'request': {k: v for k, v in arguments.items() if k != 'place_id'},
                            'values': values, 'units': {k: v[0] for k, v in FIELDS.items()}, 'description': description},
                   'weather_location': f"{geo['name']}, {geo['country_code']}", 'error': None, 'errors': [],
