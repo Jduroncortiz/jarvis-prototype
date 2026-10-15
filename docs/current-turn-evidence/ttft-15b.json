@@ -1,0 +1,38 @@
+{
+  "profile": {
+    "id": "qwen2.5-1.5b-instruct-q4_k_m",
+    "display_name": "Qwen2.5 1.5B Instruct Q4_K_M",
+    "repository": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "model_file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "model_bytes": 1117320736,
+    "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "architecture": "qwen2",
+    "template_sha256": "d5495a1e5db0611132a97e46a65dbb64a642a499421228b9c8b93229097fa9a4",
+    "reasoning_mode": "none",
+    "context_tokens": 2048,
+    "output_tokens": 128,
+    "reserve_tokens": 0,
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "top_p": 1,
+      "top_k": 40,
+      "min_p": 0
+    },
+    "deployment_memory_mib": 4096,
+    "alias": "qwen2.5-1.5b-instruct-q4_k_m",
+    "template_source": "gguf"
+  },
+  "kind": "additional synthetic SSE probe, not a corpus rerun",
+  "messages_sha256": "969c794656eba30475a80870d3085a927168553987f4c9289929a1b758ea8993",
+  "seconds": 15.5614,
+  "finish_reason": "stop",
+  "error": null,
+  "runtime_ttft_seconds": 11.4613,
+  "provider_first_text_seconds": 11.5112,
+  "prompt_tokens": 942,
+  "completion_tokens": 66,
+  "truncated": false,
+  "limitations": "First JSON token, not first validated user-facing answer. Warm single sample; no Docker/i7."
+}
