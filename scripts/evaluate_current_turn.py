@@ -69,6 +69,7 @@ class RecordedRuntime(LocalProvider):
         try:
             proposed = json.loads(result.text)
             record['proposal_shape'] = {'goal': proposed.get('goal'), 'tool': proposed.get('tool'),
+                                        'request_kind': proposed.get('request_kind'),
                                         'relation': proposed.get('relation'),
                                         'delivery': proposed.get('delivery'),
                                         'argument_keys': list(proposed.get('arguments', {}))}
@@ -151,6 +152,7 @@ def main():
         raise RuntimeError('Se requiere el perfil ya cargado en loopback:8082; no se descarga ni activa aquí.')
     report = {'profile': provider.profile.summary(), 'when': datetime.now(timezone.utc).isoformat(),
               'code_sha': subprocess.check_output(['git', '-c', 'safe.directory=*', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'worktree_dirty': bool(subprocess.check_output(['git', '-c', f'safe.directory={ROOT.as_posix()}', 'diff', '--name-only'], cwd=ROOT, text=True).strip()),
               'selected_conversation': args.conversation or 'all',
               'length_mode': args.length_mode, 'manual_tokens': 192,
               'kind': 'REAL GGUF / CONTROLLED TOOLS / NOT DOCKER OR I7', 'rubric': corpus['rubric'], 'turns': []}

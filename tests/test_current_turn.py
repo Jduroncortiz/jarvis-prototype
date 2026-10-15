@@ -54,7 +54,7 @@ class CurrentTurnTest(unittest.TestCase):
     def test_schema_forbids_ambiguous_execution_and_conflicting_dates(self):
         for variant in decision_schema('context')['oneOf']:
             fields = variant['properties']
-            self.assertEqual(next(iter(fields)), 'tool')
+            self.assertEqual(next(iter(fields)), 'request_kind')
             if fields['tool']['const'] != 'clarify':
                 self.assertNotIn('ambiguous', fields['relation']['enum'])
             if fields['tool']['const'] == 'weather':

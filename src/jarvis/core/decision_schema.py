@@ -24,7 +24,8 @@ def decision_schema(kind, inline=False, reply_chars=900, allow_data=True):
     for tool, (properties, required) in args.items():
         goals = list(GOALS) if tool in ('answer', 'clarify') else [g for g, tools in GOALS.items() if tool in tools]
         # Choose the action before its domain; avoid a domain default steering all tools.
-        fields = {'tool': {'const': tool}, 'goal': {'enum': goals},
+        fields = {'request_kind': {'const': 'respond' if tool == 'answer' else 'clarify' if tool == 'clarify' else 'retrieve'},
+                  'tool': {'const': tool}, 'goal': {'enum': goals},
                   'arguments': {'type': 'object', 'properties': properties,
                                 'required': required, 'additionalProperties': False}}
         if kind == 'context':

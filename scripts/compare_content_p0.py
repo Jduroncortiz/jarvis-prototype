@@ -35,7 +35,7 @@ def redact(record):
     result = {k: record[k] for k in ('id', 'private', 'request_sha256')}
     result['conditions'] = []
     for condition in record['conditions']:
-        clean = {k: condition.get(k) for k in ('mode', 'status', 'error_code', 'seconds', 'counts')}
+        clean = {k: condition.get(k) for k in ('mode', 'status', 'error_code', 'seconds', 'counts', 'same_input_as_automatic')}
         clean.update(response_sha256=digest(condition.get('response')), response_chars=len(condition.get('response') or ''))
         clean['calls'] = [{**{k: r.get(k) for k in ('purpose', 'max_tokens', 'sampling', 'seconds', 'prompt_tokens',
                           'completion_tokens', 'truncated', 'error_code')},
@@ -47,9 +47,14 @@ def redact(record):
     return result
 
 
-def direct(provider, case):
+def direct(provider, case, source=None):
     turns = tuple(Turn(m['role'], m['content']) for m in case.get('history', [])) + (Turn('user', case['message']),)
-    request = ModelRequest(str(uuid4()), case['message'], turns, 192, dict(SAMPLING), 120)
+    if source:
+        turns = tuple(Turn(m['role'], m['content']) for m in source['messages'] if m['role'] != 'system')
+    request = ModelRequest(str(uuid4()), case['message'], turns, source['max_tokens'] if source else 192,
+                           source['sampling'] if source else dict(SAMPLING), 120)
+    if source and provider._payload(request)['messages'] != source['messages']:
+        raise ValueError('El replay ya no conserva la entrada exacta.')
     text, status, error = '', None, None
     try:
         for delta in provider.stream(request):
@@ -117,6 +122,7 @@ def main():
         raise RuntimeError('Cargar y verificar primero el único GGUF en loopback:8082.')
     os.environ['JARVIS_SEARCH_BACKEND'] = 'searxng'
     report = {'code_sha': subprocess.check_output(['git', '-c', f'safe.directory={ROOT.as_posix()}', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'worktree_dirty': bool(subprocess.check_output(['git', '-c', f'safe.directory={ROOT.as_posix()}', 'diff', '--name-only'], cwd=ROOT, text=True).strip()),
               'profile': provider.profile.summary(), 'when': datetime.now(timezone.utc).isoformat(),
               'kind': 'REAL GGUF / CONTROLLED TOOLS / NOT DOCKER OR I7', 'sampling': SAMPLING,
               'content_tokens': 192, 'deadline_seconds': 120, 'cases': [], 'completed': False,
@@ -137,6 +143,15 @@ def main():
             record['conditions'].append(result)
             save()
             print(json.dumps({'case': case['id'], 'mode': mode, 'status': result['status'], 'seconds': result['seconds']}), flush=True)
+        chat = next((r for r in reversed(record['conditions'][-1]['model_requests']) if r['purpose'] == 'chat'), None)
+        if chat:
+            started, before = time.monotonic(), len(provider.requests)
+            result = direct(provider, case, chat)
+            result.update(mode='automatic-payload-replay', same_input_as_automatic=True,
+                          seconds=round(time.monotonic()-started, 4), model_requests=provider.requests[before:])
+            record['conditions'].append(result)
+            save()
+            print(json.dumps({'case': case['id'], 'mode': 'automatic-payload-replay', 'status': result['status'], 'seconds': result['seconds']}), flush=True)
     report['completed'] = True
     save()
 

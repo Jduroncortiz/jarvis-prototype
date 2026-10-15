@@ -1,6 +1,7 @@
 """Sequential, bounded resolution with structured decisions, never hidden thoughts."""
 from datetime import date, datetime, timedelta, timezone
 import json
+import hashlib
 import time
 
 from jarvis.models.base import ModelRequest, Turn
@@ -24,6 +25,30 @@ class DecisionError(ValueError):
     def __init__(self, reason, **details):
         self.reason, self.details = reason, details
         super().__init__(reason)
+
+
+def diagnostic_proposal(value):
+    """Structured private diagnostic, never raw output, reasoning or credentials."""
+    if not isinstance(value, dict):
+        return {'type': type(value).__name__}
+    enums = {'goal': set(GOALS), 'tool': {*CATALOG, 'answer', 'clarify', 'none', 'conversation', None},
+             'relation': {'continue', 'replace', 'ambiguous'}, 'delivery': {'data', 'compose'},
+             'request_kind': {'respond', 'retrieve', 'clarify'}}
+    result = {}
+    for key, allowed in enums.items():
+        if key in value:
+            item = value[key]
+            result[key] = item if isinstance(item, (str, type(None))) and item in allowed else {'invalid_type': type(item).__name__}
+    arguments = value.get('arguments')
+    keys = {'location', 'day_offset', 'date', 'weekday', 'query', 'url', 'engine', 'message', 'question'}
+    if isinstance(arguments, dict):
+        result['arguments'] = {k: ({'sha256': hashlib.sha256(v.encode()).hexdigest(), 'chars': len(v)} if isinstance(v, str)
+                                  else v if v is None or type(v) in (bool, int, float) else {'type': type(v).__name__})
+                               for k, v in arguments.items() if k in keys}
+        result['unknown_argument_count'] = len(set(arguments)-keys)
+    else:
+        result['arguments'] = {'type': type(arguments).__name__}
+    return result
 
 
 class Budget:
@@ -109,6 +134,8 @@ class PortableDecider:
         if kind in ('plan', 'context', 'revise'):
             instruction = (
                 'Return routing JSON only, never the final answer (response:null). '
+                'FIRST choose request_kind: respond when writing, reasoning or existing knowledge can meet the request; '
+                'retrieve ONLY when essential external facts are missing; clarify ONLY essential ambiguity. '
                 'CURRENT user request is authoritative. user_turns are literal user instructions with provenance; '
                 'keep constraints/negations unless corrected. Assistant text is not a user instruction. '
                 'answer/{} for conversation, writing, thanks or advice with available facts. '
@@ -261,14 +288,14 @@ class Resolver:
                'data_delivery_allowed': self.data_allowed,
                'user_turns': self.user_turns,
                'recent_reply': (context or {}).get('recent_reply'), 'inline_allowed': (context or {}).get('inline_allowed', True),
-               'catalog': {k: {field: v[field] for field in ('arguments', 'limits')}
-                           for k, v in self.catalog.items() if v.get('available', True)},
+            'catalog': [k for k, v in self.catalog.items() if v.get('available', True)],
                'goal': self.goal, 'reason': reason, 'previous': [e for e in self.trace if e['kind'] == 'plan'][-3:],
                'available_urls': sorted(self.urls)[:8],
-               'today_utc': datetime.now(timezone.utc).date().isoformat()}
+               }
         proposed = self.decider.call(kind, doc)
+        self.record('proposal', phase=kind, candidate=diagnostic_proposal(proposed))
         if (not isinstance(proposed, dict) or not {'goal', 'tool', 'arguments'} <= set(proposed)
-                or set(proposed) - {'goal', 'tool', 'arguments', 'response', 'delivery'}
+                or set(proposed) - {'request_kind', 'goal', 'tool', 'arguments', 'response', 'delivery'}
                 or not isinstance(proposed['goal'], str) or proposed['goal'] not in GOALS):
             raise DecisionError('schema_invalid')
         if self.goal == 'weather' and proposed['goal'] not in ('weather', 'conversation'):
@@ -280,6 +307,10 @@ class Resolver:
         return {'tool': proposed['tool'], 'arguments': proposed['arguments']}
 
     def accept_draft(self, proposed):
+        if 'request_kind' in proposed:
+            expected = 'respond' if proposed.get('tool') == 'answer' else 'clarify' if proposed.get('tool') == 'clarify' else 'retrieve'
+            if proposed['request_kind'] != expected:
+                raise DecisionError('request_kind_invalid')
         if 'delivery' in proposed:
             if proposed.get('tool') not in ('weather', 'answer') or proposed['delivery'] not in ('data', 'compose'):
                 raise DecisionError('schema_invalid')
@@ -300,8 +331,9 @@ class Resolver:
                                                 'data_delivery_allowed': self.data_allowed,
                                                 'recent_reply': recent_reply, 'inline_allowed': inline_allowed,
                                                 'catalog': self.catalog})
+        self.record('proposal', phase='context', candidate=diagnostic_proposal(proposed))
         if (not isinstance(proposed, dict) or not {'relation', 'goal', 'tool', 'arguments'} <= set(proposed)
-                or set(proposed) - {'relation', 'need', 'goal', 'tool', 'arguments', 'response', 'delivery'}):
+                or set(proposed) - {'request_kind', 'relation', 'need', 'goal', 'tool', 'arguments', 'response', 'delivery'}):
             raise DecisionError('schema_invalid')
         if proposed['relation'] not in ('continue', 'replace', 'ambiguous'):
             raise DecisionError('relation_invalid')
@@ -655,7 +687,7 @@ class Resolver:
             self.record('failure', **detail)
             if isinstance(error, ModelTimeout):
                 raise
-            recoverable = {'json_invalid', 'schema_invalid', 'tool_incompatible', 'relation_invalid',
+            recoverable = {'json_invalid', 'schema_invalid', 'tool_incompatible', 'relation_invalid', 'request_kind_invalid',
                            'arguments_invalid', 'arguments_unresolved', 'truncation',
                            'json_duplicate_key', 'document_size_or_type', 'document_complexity'}
             if (isinstance(error, DecisionError) and error.reason in recoverable and initial is None
