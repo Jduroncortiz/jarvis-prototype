@@ -271,7 +271,8 @@ class CurrentTurnApiTest(unittest.TestCase):
         self.enable()
         cid = self.conversation(self.alice)
         messages = ['Inventa un cuento para mi familia.',
-                    'Para una niña de siete años, sin animales y con final alegre.', 'Hazlo más breve.']
+                    'Para una niña de siete años, sin animales y con final alegre.', 'Hazlo más breve.',
+                    'Corrección: conserva sin animales, pero cambia el final alegre por uno abierto.']
         for index, message in enumerate(messages):
             p = Decisions([{'goal': 'conversation', 'tool': 'answer', 'arguments': {},
                             **({'relation': 'continue'} if index else {})}])
