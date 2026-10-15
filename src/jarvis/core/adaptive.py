@@ -137,7 +137,7 @@ class PortableDecider:
                 document['private_task']['pending'] = {'question': pending.get('question'), 'choices': [
                     {k: c[k] for k in ('name', 'label', 'country', 'region') if k in c}
                     for c in pending.get('choices', [])[:5]]}
-            if old.get('evidence'):
+            if reusable(old):
                 data = old['evidence'].get('data', {})
                 document['private_task']['available_evidence'] = {k: data.get(k) for k in ('kind', 'location', 'date')}
         payload = json.dumps({'protocol': 'jarvis-resolution-v1', 'task': kind, **document}, ensure_ascii=False)
@@ -397,6 +397,7 @@ class Resolver:
                 self.goal, action = self.task['hypothesis'], initial
                 self.relation = 'continue'
                 self.direct = True
+                self.provenance = {k: 'resolved' if k == 'location' else 'inherited' for k in action['arguments']}
                 self.record('task_update', relation='continue', hypothesis=self.goal, source='validated_option')
             elif context.get('task') and context['task'].get('hypothesis') == 'weather' and (
                     (initial and initial.get('tool') == 'weather') or

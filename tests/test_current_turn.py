@@ -84,6 +84,9 @@ class CurrentTurnTest(unittest.TestCase):
         prior['evidence'] = forecast(prior['resolved_arguments'])
         with patch('jarvis.core.turn_intent.time.time', return_value=time.time()+601):
             self.assertIsNone(reusable(prior))
+            r, provider, _ = self.run_cycle('¿Qué ropa me recomiendas?', prior, decision())
+            self.assertNotIn('available_evidence', provider.requests[0].message)
+            self.assertNotIn('forecast_evidence', r.composition)
         with patch('jarvis.core.turn_intent.time.time', return_value=time.time()-10):
             self.assertIsNone(reusable(prior))
         wrong = copy.deepcopy(prior['evidence'])
