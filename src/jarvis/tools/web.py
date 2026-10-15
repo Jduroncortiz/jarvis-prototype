@@ -95,6 +95,8 @@ def resolve_public(host, deadline, cancel=None):
 
 class NetworkDeadline:
     """Own sockets before blocking I/O; abort without locking buffered readers."""
+    INACTIVITY_SECONDS = 3
+
     def __init__(self, deadline):
         self.deadline = deadline
         self.lock = threading.Lock()
@@ -135,7 +137,7 @@ class NetworkDeadline:
 
     def remaining(self):
         with self.lock:
-            return min(3, self._check_locked())
+            return min(self.INACTIVITY_SECONDS, self._check_locked())
 
     def track(self, sock):
         with self.lock:
@@ -191,8 +193,17 @@ class DeadlineReader(io.RawIOBase):
         return True
 
     def readinto(self, buffer):
-        self.sock.settimeout(self.guard.remaining())
-        count = self.source.readinto(buffer)
+        wait = self.guard.remaining()
+        self.sock.settimeout(wait)
+        try:
+            count = self.source.readinto(buffer)
+        except TimeoutError as error:
+            # A deadline-capped socket wait can expire before the watchdog is
+            # scheduled or the OS clock reports expiry. This is not idle3 s.
+            if wait < self.guard.INACTIVITY_SECONDS:
+                self.guard._expire()
+                raise WebError('web_timeout') from error
+            raise
         self.guard.remaining()
         return count
 

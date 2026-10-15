@@ -11,7 +11,7 @@ import threading
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from jarvis.tools import web
 from jarvis.tools.service import Handler
@@ -195,6 +195,40 @@ class WebDeadlineTest(unittest.TestCase):
              patch.object(guard.stopping, 'wait', return_value=True) as wait:
             guard._wait_deadline()
         wait.assert_called_once_with(.25)
+
+    def test_deadline_capped_socket_timeout_wins_watchdog_race(self):
+        guard = web.NetworkDeadline(10)
+        source = Mock()
+        source.readinto.side_effect = TimeoutError('controlled socket expiry')
+        sock = Mock()
+        reader = web.DeadlineReader(source, sock, guard)
+        try:
+            # The socket's deadline-capped wait expires before the watchdog or
+            # monotonic clock reports expiry (OS timer precision/scheduling).
+            with patch.object(web.time, 'monotonic', return_value=9.75):
+                with self.assertRaisesRegex(web.WebError, '^web_timeout$'):
+                    reader.readinto(bytearray(8))
+            sock.settimeout.assert_called_once_with(.25)
+            self.assertTrue(guard.expired.is_set())
+        finally:
+            reader.close()
+            guard.close()
+
+    def test_inactivity_timeout_does_not_expire_total_deadline(self):
+        guard = web.NetworkDeadline(10)
+        source = Mock()
+        source.readinto.side_effect = TimeoutError('controlled inactivity')
+        sock = Mock()
+        reader = web.DeadlineReader(source, sock, guard)
+        try:
+            with patch.object(web.time, 'monotonic', return_value=1):
+                with self.assertRaisesRegex(TimeoutError, 'controlled inactivity'):
+                    reader.readinto(bytearray(8))
+            sock.settimeout.assert_called_once_with(3)
+            self.assertFalse(guard.expired.is_set())
+        finally:
+            reader.close()
+            guard.close()
 
     def test_https_slow_headers_and_buffered_body_are_interruptible(self):
         original_context = ssl.create_default_context
