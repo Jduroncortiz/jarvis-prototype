@@ -13,7 +13,7 @@ EVIDENCE_TTL = 600
 
 def forecast_requirement(message, previous=None):
     """Literal data obligations, not authority inferred from a model's tool choice."""
-    message = unicodedata.normalize('NFC', message).strip()
+    message = unicodedata.normalize('NFC', message).strip().lstrip('¿¡')
     continuing = (previous or {}).get('hypothesis') == 'weather'
     edit = constraint_edit(message) if continuing else None
     if continuing and not edit:

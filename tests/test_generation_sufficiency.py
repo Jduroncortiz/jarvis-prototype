@@ -102,6 +102,13 @@ class SufficiencyTest(unittest.TestCase):
         self.assertEqual(r.task['resolved_arguments']['day_offset'], 0)
         self.assertEqual(r.task['original_request'], self.prior()['need'])
 
+    def test_correction_frame_unicode_and_opening_punctuation_keep_same_arguments(self):
+        for message in ('¿Quería decir hoy en Leuven, BE?', 'Corrección: hoy en Leuven, BE.',
+                        '  Queri\u0301a decir hoy en Leuven, BE. '):
+            with self.subTest(message=message):
+                self.assertEqual(forecast_requirement(message, self.prior())['arguments'],
+                                 {'location': 'Leuven, BE', 'day_offset': 0})
+
     def test_missing_authorization_blocks_data_not_replaced_by_generation(self):
         permit = Mock(side_effect=lambda a: (_ for _ in ()).throw(ModelUnavailable('disabled')) if a['tool'] == 'weather' else None)
         r, _, execute, events = self.cycle('Quería decir hoy en Leuven, BE.', self.prior(), decision(goal='weather', delivery='compose'), permit)
