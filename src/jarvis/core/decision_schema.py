@@ -23,12 +23,18 @@ def decision_schema(kind, inline=True, reply_chars=900, allow_data=True):
     variants = []
     for tool, (properties, required) in args.items():
         goals = list(GOALS) if tool in ('answer', 'clarify') else [g for g, tools in GOALS.items() if tool in tools]
-        fields = {'goal': {'enum': goals}, 'tool': {'const': tool},
+        # Choose the action before its domain; avoid a domain default steering all tools.
+        fields = {'tool': {'const': tool}, 'goal': {'enum': goals},
                   'arguments': {'type': 'object', 'properties': properties,
                                 'required': required, 'additionalProperties': False}}
         if kind == 'context':
-            fields['relation'] = {'enum': ['continue', 'replace', 'ambiguous']}
+            fields['relation'] = {'enum': ['continue', 'replace', 'ambiguous'] if tool == 'clarify' else ['continue', 'replace']}
         if tool == 'weather':
+            common = {k: v for k, v in properties.items() if k not in ('date', 'weekday')}
+            fields['arguments'] = {'oneOf': [
+                {'type': 'object', 'properties': {**common, **({k: properties[k]} if k else {})},
+                 'required': [*required, *([k] if k else [])], 'additionalProperties': False}
+                for k in (None, 'date', 'weekday')]}
             fields['delivery'] = {'enum': ['data', 'compose']} if allow_data else {'const': 'compose'}
         if tool == 'answer':
             fields['delivery'] = {'const': 'compose'}

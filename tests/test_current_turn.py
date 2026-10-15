@@ -43,6 +43,17 @@ class CurrentTurnTest(unittest.TestCase):
         list(resolver.run(message, {'task': prior} if prior else {}, **kwargs))
         return resolver, provider, execute
 
+    def test_schema_forbids_ambiguous_execution_and_conflicting_dates(self):
+        for variant in decision_schema('context')['oneOf']:
+            fields = variant['properties']
+            self.assertEqual(next(iter(fields)), 'tool')
+            if fields['tool']['const'] != 'clarify':
+                self.assertNotIn('ambiguous', fields['relation']['enum'])
+            if fields['tool']['const'] == 'weather':
+                for arguments in fields['arguments']['oneOf']:
+                    self.assertFalse({'date', 'weekday'} <= set(arguments['properties']))
+                    self.assertFalse(arguments['additionalProperties'])
+
     def test_explicit_city_date_override_formally_valid_wrong_model_arguments(self):
         prior = task('Mañana en Bruselas', 'weather', {'location': 'Bruselas, BE', 'day_offset': 1})
         message = 'Necesito actualizar la previsión para pasado mañana en Leuven, Belgium'
