@@ -391,6 +391,7 @@ class Sessions:
                 yield {'type': 'done', 'finish_reason': reason}
                 return
             limits = self.store.resolution()
+            conversational = False
             response_budget = Budget(deadline, limits, lambda: self._check(active, deadline)) if limits['enabled'] else None
             if (limits['enabled'] or chosen) and not continuing and not local and not unavailable:
                 subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
@@ -417,7 +418,11 @@ class Sessions:
                                'provider':'adaptive', 'total_seconds':navigation['total_seconds'],
                                'resolution':navigation['resolution'], 'code':navigation['resolution']['reason']}
                         return
-            if weather:
+                    # The adaptive resolver already chose the no-tool branch.
+                    # Do not run the legacy planner again, or require web
+                    # evidence before letting the same model answer normally.
+                    conversational = navigation.get('state') == 'no_query' and navigation['resolution']['reason'] == 'conversation'
+            if weather and not conversational:
                 if not chosen:
                     repository.task_context(identifier, task(message, 'weather', weather['arguments'],
                                             sum(m['role'] == 'user' for m in conversation['messages'])))
@@ -471,7 +476,7 @@ class Sessions:
             rows = [row for row in repository.get(identifier)["messages"] if row["content"]]
             subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
                             if r['evidence'].get('search_subject')), None)
-            plan = None if continuing else search_plan(message, options["web_mode"], web_requested, subject)
+            plan = None if continuing or conversational else search_plan(message, options["web_mode"], web_requested, subject)
             if plan and plan['tool'] == 'clarification':
                 text = plan['reply']
                 repository.response(assistant, text, 'complete', 'stop', None)

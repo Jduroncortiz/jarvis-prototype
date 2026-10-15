@@ -15,7 +15,7 @@ def main():
         with search_app.test_client() as client:
             response = client.post('/search', data={'q': query, 'format': 'json', 'language': 'es',
                                                    'categories': 'general', 'engines': engines,
-                                                   'safesearch': '1', 'pageno': '1'})
+                                                   'safesearch': '0', 'pageno': '1'})
             if response.status_code != 200 or not response.is_json:
                 raise ValueError()
             raw = response.get_data()

@@ -396,7 +396,7 @@ def lookup(query, url=None, seconds=20, cancel=None, backend=None):
     fetcher = Fetcher(time.monotonic() + seconds, cancel=cancel)
     found, read, failures = [], [], []
     if url is None:
-        response = fetcher.fetch("https://html.duckduckgo.com/html/?" + urlencode({"q": query}))
+        response = fetcher.fetch("https://html.duckduckgo.com/html/?" + urlencode({"q": query, "kp": "-2"}))
         parser = SearchResults()
         parser.feed(response["text"])
         if not parser.results:

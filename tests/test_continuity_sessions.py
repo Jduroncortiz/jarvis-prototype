@@ -1,6 +1,6 @@
 import unittest
 from uuid import uuid4
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import test_adaptive_sessions as adaptive
 from test_adaptive_core import Decisions
@@ -66,8 +66,12 @@ class ContinuityApiTest(unittest.TestCase):
         self.server.sessions.provider = Decisions([{'goal': 'weather', 'tool': 'weather', 'arguments': args}])
         self.server.sessions.tools = Mock(execute=Mock(side_effect=[{'read': [], 'errors': ['captcha']}, forecast(args)]))
         cid = self.conversation(self.alice)
-        status, events, _ = self.call('/api/conversations/'+cid+'/stream',
-                                     {'message': 'Cuál es el clima de hoy en Lovaina?', 'web_requested': True}, self.alice)
+        # Inject the mistaken classification explicitly: granting web
+        # permission no longer forces a search for every message.
+        with patch('jarvis.core.sessions.search_plan', return_value={
+                'tool': 'search', 'query': 'clima Lovaina', 'url': None}):
+            status, events, _ = self.call('/api/conversations/'+cid+'/stream',
+                                         {'message': 'Cuál es el clima de hoy en Lovaina?', 'web_requested': True}, self.alice)
         self.assertEqual(status, 200)
         self.assertIn('Lovaina', next(e['text'] for e in events if e['type'] == 'delta'))
         self.assertEqual(self.server.sessions.tools.execute.call_count, 2)

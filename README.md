@@ -1,5 +1,8 @@
 # Jarvis Prototype
 
+Corrección independiente de #40: [conversación sin puertas de herramientas
+y preferencia de búsqueda sin SafeSearch impuesto](docs/content-neutrality.md).
+
 Corrección de #39: [identidades geográficas, aclaraciones sin inferencia,
 español/UTF-8 y estados de voz separados](docs/geographic-clarifications.md).
 Incluye evidencia física del usuario, reproducción local con el 4B,
