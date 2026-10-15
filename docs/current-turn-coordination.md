@@ -205,7 +205,21 @@ falla voz; reiniciar y comprobar cuentas, historial, preferencias y overlays.
 
 Separar latencia de herramienta, inferencias por fase, TTFT runtime, primer
 contenido de stream, tiempo total y TTS/inicio audible. La etiqueta inicial de
-respuesta no es el primer token del GGUF. En otra shell con `dc` configurado:
+respuesta no es el primer token del GGUF.
+El tiempo del script de corpus es del coordinador en proceso, no `/api/chat`
+completo. Para una sonda HTTP autenticada del streaming real, desde el equipo
+confiado, usar la cuenta propia y el origen actual (no desactivar TLS):
+
+```bash
+python3 scripts/probe_conversation.py --base https://jarvis.home --user NOMBRE
+# La contraseña se pide interactivamente. Crea una conversación sintética.
+```
+
+Esa sonda envía una pregunta fija RAM/SSD, no sustituye las dos conversaciones
+del corpus ni mide TTFT puro. Si el despliegue aún usa HTTP, conservar su origen
+actual y tener presente el transporte sin cifrar. No imprimir cookies/contraseñas.
+La medición completa de `/api/chat`, y no sólo del streaming, sigue pendiente.
+En otra shell con `dc` configurado, para muestras de recursos:
 
 ```bash
 for n in $(seq 1 60); do
