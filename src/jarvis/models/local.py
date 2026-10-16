@@ -32,8 +32,8 @@ SYSTEM_MESSAGE = (
 class LocalProvider:
     def __init__(self, timeout: float = 120, host: str = "llama-runtime", port: int = 8081,
                  profile_id: str = DEFAULT_PROFILE):
-        if timeout <= 0 or timeout > 120:
-            raise ValueError("El timeout local debe estar entre 0 y 120 segundos.")
+        if timeout <= 0 or timeout > 300:
+            raise ValueError("El timeout local debe estar entre 0 y 300 segundos.")
         # Only an operator/test can select a loopback endpoint; no arbitrary URLs.
         if host not in ("llama-runtime", "127.0.0.1"):
             raise ValueError("El proveedor exige un endpoint local autorizado.")
@@ -87,6 +87,7 @@ class LocalProvider:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
             connection.request(method, path, body, {
                 "Content-Type": "application/json", "X-Request-ID": request_id,
+                'X-Request-Timeout-Ms': str(max(1, min(300000, int((deadline-time.monotonic())*1000)))),
                 **({"X-Jarvis-Key": self.control_key} if self.control_key else {}),
             })
             with connection.getresponse() as response:
@@ -207,7 +208,8 @@ class LocalProvider:
                 raise ModelContextExceeded("Contexto excedido.")
             with self._connection(deadline) as connection:
                 connection.request("POST", "/v1/chat/completions", json.dumps(payload).encode(),
-                                   {"Content-Type": "application/json", "X-Request-ID": request.request_id})
+                                   {"Content-Type": "application/json", "X-Request-ID": request.request_id,
+                                    'X-Request-Timeout-Ms': str(max(1, min(300000, int((deadline-time.monotonic())*1000))))})
                 with connection.getresponse() as response:
                     if response.status == 429:
                         raise ModelBusy("Runtime ocupado.")

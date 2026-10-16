@@ -8,6 +8,7 @@ import threading
 
 
 DEFAULTS = {"length_mode": "auto", "manual_tokens": 512, "timeout": 120,
+            "deadline_mode": "standard", "extended_timeout": 300,
             "temperature": 0.0, "top_p": 1.0, "top_k": 40, "min_p": 0.05,
             "seed": 42, "web_mode": "disabled"}
 
@@ -16,12 +17,12 @@ def validate_options(options, partial=False):
     if not isinstance(options, dict) or set(options) - set(DEFAULTS):
         raise ValueError("Opciones desconocidas.")
     data = {**DEFAULTS, **options}
-    if data["length_mode"] not in ("auto", "manual") or data["web_mode"] not in ("disabled", "automatic", "requested"):
+    if data["length_mode"] not in ("auto", "manual") or data["web_mode"] not in ("disabled", "automatic", "requested") or data['deadline_mode'] not in ('standard', 'extended'):
         raise ValueError("Modo inválido.")
     for key, low, high in (("manual_tokens", 1, 1536), ("top_k", 1, 100), ("seed", 0, 2**31-1)):
         if type(data[key]) is not int or not low <= data[key] <= high:
             raise ValueError(f"{key} fuera de límites.")
-    for key, low, high in (("timeout", 1, 120), ("temperature", 0, 2), ("top_p", 0.01, 1), ("min_p", 0, 1)):
+    for key, low, high in (("timeout", 1, 120), ("extended_timeout", 1, 300), ("temperature", 0, 2), ("top_p", 0.01, 1), ("min_p", 0, 1)):
         if type(data[key]) not in (int, float) or not math.isfinite(data[key]) or not low <= data[key] <= high:
             raise ValueError(f"{key} fuera de límites.")
     return options if partial else data

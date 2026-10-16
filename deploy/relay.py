@@ -4,7 +4,7 @@ import os
 import ssl
 
 
-async def relay(reader, writer, host, port, deadline=135):
+async def relay(reader, writer, host, port, deadline=330):
     upstream = None
     tasks = []
     try:

@@ -1,6 +1,7 @@
 # Jarvis Prototype
 
 Lectura sin anotaciones del coordinador: [entrega A y restauración](docs/response-reading.md).
+Longitud y continuaciones dentro de un plazo absoluto: [entrega B](docs/response-budgets.md).
 
 Conversación sin cuotas de herramientas heredadas y recuperación explícita de
 parciales: [corrección, límites y validación física](docs/conversation-completion-delivery.md).

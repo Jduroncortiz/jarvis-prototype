@@ -21,6 +21,7 @@ from jarvis.core.generation_context import generation_rows
 from jarvis.core.turn_intent import forecast_requirement
 from jarvis.core.clarifications import Progress, TaskLimit
 from jarvis.core.conversation_flow import authored_route, resumable
+from jarvis.core.response_generation import output_target, content_stream, aggregate_usage
 
 
 class Sessions:
@@ -81,7 +82,7 @@ class Sessions:
         complete = False
         started = time.monotonic()
         try:
-            deadline = time.monotonic() + options["timeout"]
+            deadline = time.monotonic() + options.get('request_timeout', options['timeout'])
             self._check(active, deadline)
             plan = weather_plan(message) if isinstance(message, str) else None
             if plan:
@@ -293,8 +294,7 @@ class Sessions:
         repository = repository or self.repository
         context = self.provider.capabilities.context_tokens
         reserve = getattr(getattr(self.provider, "profile", None), "reserve_tokens", 0)
-        desired = min(options["manual_tokens"] if options["length_mode"] == "manual" else 768, options.get("output_limit", 1536),
-                      self.provider.capabilities.max_output_tokens)
+        desired = output_target(rows[-1]['content'], options, self.provider.capabilities)
         turns = tuple(Turn(row["role"], row["content"]) for row in rows)
         transport_full = sum(len(t.content.encode("utf-8")) for t in turns) > 48000 or len(turns) > 64
         tokens = 0 if transport_full else self.provider.count_tokens(turns, request_id, deadline)
@@ -386,6 +386,7 @@ class Sessions:
         assistant, text, reason, usage = None, "", "error", None
         stream = None
         navigation = None
+        generation_attempts = []
         with self.lock:
             self.active = active
         try:
@@ -400,7 +401,7 @@ class Sessions:
                 raise ValueError("Mensaje supera el límite de 4 KiB; dividirlo en turnos.")
             options = self.auth.effective(owner, conversation["options"]) if self.auth else {**self.store.options(), **conversation["options"]}
             request_started = time.monotonic()
-            deadline = request_deadline = request_started + options["timeout"]
+            deadline = request_deadline = request_started + options.get('request_timeout', options['timeout'])
             self._check(active, deadline)
             if continuing and hasattr(self.provider, 'ready') and not self.provider.ready():
                 raise ModelUnavailable('El modelo aún se está recuperando; el parcial se conserva. Reintenta cuando esté disponible.')
@@ -642,19 +643,31 @@ class Sessions:
                 navigation['presentation'] = {'label': WEATHER_LABEL if composition and composition.get('forecast_evidence') else MODEL_LABEL}
                 repository.evidence(identifier, request_id, navigation)
                 yield {'type': 'navigation', **public_evidence(navigation)}
-            stream = self.provider.stream(request)
-            for delta in stream:
-                self._check(active, deadline)
-                if delta.text:
-                    updated = unicodedata.normalize('NFC', text + delta.text)
-                    if len(updated.encode("utf-8")) > 16384:
-                        raise ModelError("Respuesta supera 16 KiB; texto parcial conservado.")
-                    text = updated
+            def take_continuation():
+                if response_budget:
+                    if response_budget.counts['inferences'] >= response_budget.limits['inferences']:
+                        return False
+                    try:
+                        response_budget.take('inferences')
+                    except TaskLimit:
+                        return False
+                return True
+            stream = content_stream(self.provider, request, automatic=options['length_mode'] == 'auto',
+                deadline=deadline, check=lambda: self._check(active, deadline),
+                reserve=getattr(getattr(self.provider, 'profile', None), 'reserve_tokens', 0),
+                attempts=generation_attempts, take_continuation=take_continuation)
+            for item in stream:
+                navigation['generation'] = {'attempts': generation_attempts, 'usage': aggregate_usage(generation_attempts)}
+                if item['type'] == 'delta':
+                    text = unicodedata.normalize('NFC', text + item['text'])
                     repository.response(assistant, text, "pending")
-                    yield {"type": "delta", "text": delta.text}
-                if delta.finish_reason:
-                    reason = delta.finish_reason
-                    usage = {"prompt_tokens": delta.prompt_tokens, "completion_tokens": delta.completion_tokens}
+                    yield item
+                elif item['type'] == 'generation':
+                    repository.evidence(identifier, request_id, navigation)
+                    yield item
+                elif item['type'] == 'generation_done':
+                    reason, usage = item['finish_reason'], item['usage']
+                    navigation['generation']['continuation_stop'] = item['continuation_stop']
             if reason not in ("stop", "length"):
                 raise ModelError("El proveedor no envió una finalización válida.")
             repository.response(assistant, text, "complete", reason, usage)
@@ -673,6 +686,10 @@ class Sessions:
         except (ModelError, ValueError, InterruptedError) as error:
             if assistant is None:
                 raise
+            if generation_attempts:
+                usage = aggregate_usage(generation_attempts)
+                navigation['generation'] = {'attempts': generation_attempts, 'usage': usage}
+                repository.evidence(identifier, request_id, navigation)
             reason = "cancelled" if active["cancel"].is_set() else "timeout" if isinstance(error, ModelTimeout) else "error"
             if isinstance(error, TaskLimit):
                 active['uses_model'] = False

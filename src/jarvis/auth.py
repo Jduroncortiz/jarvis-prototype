@@ -19,7 +19,7 @@ from jarvis.state import validate_options
 VERSION = 1
 SESSION_SECONDS = 8 * 60 * 60
 IDLE_SECONDS = 30 * 60
-LIMITS = {"timeout": 120, "output_tokens": 1536, "conversations_per_user": 100}
+LIMITS = {"timeout": 120, "extended_timeout": 300, "output_tokens": 1536, "conversations_per_user": 100}
 HASHER = PasswordHasher(time_cost=2, memory_cost=32768, parallelism=1, type=Type.ID)
 # A process-wide bound, including admin password changes. Never queue login workers.
 HASH_SLOT = threading.Lock()
@@ -177,7 +177,7 @@ class AuthStore:
 
     def limits(self):
         with self.store.connect() as db:
-            return json.loads(db.execute("SELECT value FROM global_limits WHERE id=1").fetchone()[0])
+            return {**LIMITS, **json.loads(db.execute("SELECT value FROM global_limits WHERE id=1").fetchone()[0])}
 
     def update_limits(self, values):
         if not isinstance(values, dict) or set(values) - set(LIMITS):
@@ -195,6 +195,8 @@ class AuthStore:
         data = validate_options({**self.store.options(), **self.preferences(owner), **(conversation or {})})
         data["timeout"] = min(data["timeout"], limits["timeout"])
         data["manual_tokens"] = min(data["manual_tokens"], limits["output_tokens"])
+        data['extended_timeout'] = min(data['extended_timeout'], limits['extended_timeout'])
+        data['request_timeout'] = data['extended_timeout'] if data['deadline_mode'] == 'extended' else data['timeout']
         return {**data, "output_limit": limits["output_tokens"]}
 
     def users(self):

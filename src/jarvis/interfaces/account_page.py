@@ -7,6 +7,8 @@ OPTION_FIELDS = '''<div class="fields">
 <label>Longitud<select name="length_mode"><option value="auto">Automática</option><option value="manual">Manual</option></select></label>
 <label>Salida manual (tokens)<input name="manual_tokens" type="number" min="1" max="1536" required></label>
 <label>Plazo total (segundos)<input name="timeout" type="number" min="1" max="120" required></label>
+<label>Modo de plazo<select name="deadline_mode"><option value="standard">Estándar</option><option value="extended">Extendido</option></select></label>
+<label>Plazo extendido (segundos)<input name="extended_timeout" type="number" min="1" max="300" required></label>
 <label>Temperatura<input name="temperature" type="number" min="0" max="2" step="0.05" required></label>
 <label>Top P<input name="top_p" type="number" min="0.01" max="1" step="0.01" required></label>
 <label>Top K<input name="top_k" type="number" min="1" max="100" required></label>
@@ -18,7 +20,7 @@ addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const authChannel='BroadcastChannel' in window?new BroadcastChannel('jarvis-auth'):null;if(authChannel)authChannel.onmessage=()=>location.reload();
 const sessionReady=fetch('/api/session',{credentials:'same-origin'}).then(async r=>{let p=await r.json();if(!r.ok){location.replace('/login');throw Error('Sesión requerida')}jarvisActor=p;jarvisCSRF=p.csrf;let identity=document.querySelector('#identity');if(identity)identity.textContent=p.username+' / '+(p.role==='admin'?'Administrador':'Usuario');for(let el of document.querySelectorAll('[data-admin]'))el.hidden=p.role!=='admin';let logout=document.querySelector('#logout');if(logout)logout.onclick=async()=>{try{await api('/api/logout',{});authChannel?.postMessage('changed');sessionStorage.removeItem('jarvis-conversation');sessionStorage.removeItem('jarvis-model-operation');location.replace('/login')}catch(e){document.querySelector('#notice').dataset.kind='error';document.querySelector('#notice').textContent=e.message}};return p});
 async function api(path,body){await sessionReady;let r=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',...(body===undefined?{}:{'X-CSRF-Token':jarvisCSRF})},body:body===undefined?undefined:JSON.stringify(body)});let p=await r.json();if(r.status===401){location.replace('/login')}if(!r.ok)throw Error(p.error||'No disponible');return p}
-function optionValues(form){let data=Object.fromEntries(new FormData(form));for(let k of ['manual_tokens','timeout','temperature','top_p','top_k','min_p','seed'])if(k in data)data[k]=Number(data[k]);return data}
+function optionValues(form){let data=Object.fromEntries(new FormData(form));for(let k of ['manual_tokens','timeout','extended_timeout','temperature','top_p','top_k','min_p','seed'])if(k in data)data[k]=Number(data[k]);return data}
 function showError(e){let el=document.querySelector('#notice');if(el){el.dataset.kind='error';el.textContent=e.message+' Revisa los datos antes de reintentar.'}}
 sessionReady.catch(showError);'''
 
