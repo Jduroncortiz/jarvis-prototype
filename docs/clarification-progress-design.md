@@ -7,15 +7,15 @@ muestreo, cuentas, historial, voz, secretos u overlays.
 ## Hechos y evidencia
 
 - El usuario confirma ese SHA desplegado en el i7, cinco archivos críticos
-  coincidentes entre host/web/runtime y seis comprobaciones HTTP200 de
+  coincidentes entre host/web/runtime y seis comprobaciones HTTP 200 de
   disponibilidad. No son aceptación semántica ni medidas de esta corrección.
-- Según el usuario, respuestas106/108/110: mismo hash,240 caracteres, una
-  inferencia de contexto de60–67 s cada vez, cero pasos/consultas, pregunta
+- Según el usuario, respuestas 106/108/110: mismo hash, 240 caracteres, una
+  inferencia de contexto de 60–67 s cada vez, cero pasos/consultas, pregunta
   incompleta pese a `truncated:false`. No se publica su transcripción privada.
 - En la base, `clarify` retorna antes de `identity/self.seen`; `seen` se crea
   en cada Resolver. `task()` genera un UUID nuevo; `remember()` no conserva
   el anterior. JSON persistente guarda la pregunta, pero no intentos/cuotas
-  de aclaración acumulados. La validación exige sólo longitud1..240.
+  de aclaración acumulados. La validación exige sólo longitud 1..240.
 - Hipótesis: ese mecanismo permite la repetición física y el límite de cadena
   puede cortar una pregunta sin `finish_reason=length`. Sin la salida privada
   del modelo no se atribuye a una fase concreta de recorte ni a codificación.
@@ -34,11 +34,12 @@ muestreo, cuentas, historial, voz, secretos u overlays.
   se paran antes de otra inferencia. Otra pregunta sobre un dato distinto puede
   continuar bajo cuota. Contratos antiguos sin field usan una clave conservadora
   no tipada: no se presume que una paráfrasis sea una pregunta nueva.
-- Límites acumulados conservadores: tres aclaraciones, doce inferencias y240 s
+- Límites acumulados conservadores: tres aclaraciones, doce inferencias y 240 s
   de trabajo activo por tarea; se mantienen además los límites/deadline menores
   de cada petición. El tiempo de espera del usuario no consume trabajo activo.
   Doce inferencias permiten cuatro turnos de hasta tres inferencias, sin exigir
-  un reinicio de tarea para cada restricción conversacional legítima. Una
+  un reinicio de tarea para cada restricción conversacional legítima por esa cuota;
+  el tiempo activo puede agotarse antes. Una
   repetición demostrada se detiene antes, independientemente de esa cuota.
   Recarga, error o cancelación no reinician las cuotas. No es un timeout mayor.
 - No se añade una inferencia para comparar preguntas. La identidad estructurada

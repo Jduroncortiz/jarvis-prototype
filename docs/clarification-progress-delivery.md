@@ -49,8 +49,8 @@ GGUF. Se conserva el desbloqueo conversacional de #41/#42 sin filtros nuevos.
   0b7e85f: tres IDs distintos, misma pregunta, una inferencia cada vez; pregunta
   incompleta de 240 caracteres admitida. Arnés nuevo ejecutado antes de editar
   producción; no pretende existir en aquel commit ni reproduce la latencia del i7.
-- **Resultados del código nuevo:** se publican aquí tras terminar las suites y
-  los ensayos locales. No hay acceso remoto del agente al i7.
+- **Resultados del código nuevo:** las comprobaciones siguientes son locales.
+  No hay acceso remoto del agente al i7 ni aceptación física nueva.
 
 Limitaciones explícitas: la identidad semántica del dato es una propuesta del
 planificador, no un juez universal. Si cambia tanto el identificador como el
@@ -59,6 +59,120 @@ acotándolo. Las tareas antiguas sin `field` se manejan conservadoramente, sin
 inventar equivalencia ni gastos históricos. Un usuario puede necesitar iniciar
 otra tarea al agotar el presupuesto. No se prometen respuestas universales ni
 se declaran resueltos los fallos semánticos históricos de #42.
+
+## Comprobaciones automatizadas
+
+[Resumen estructurado](clarification-progress-evidence/checks.json).
+
+Código de producción final: `36b3512e05813b4c3047eaaf7d5702aa017aa56e`.
+El commit `18d62747080f64f9640fedbae52039684cb8458e` cambia sólo el arnés de
+evidencia, no el código de producción. La publicación posterior añade documentación.
+
+- Ubuntu 24.04 WSL/Python 3.12: **329 ejecutadas, 322 correctas, 7 omitidas**,
+  187,631 s. Omisiones: CLI Compose ausente en WSL; no equivalen a pruebas Docker.
+- Windows/Python 3.13: **329 ejecutadas, 328 correctas, 1 error**, 242,390 s.
+  `test_owner_saved_response_csrf_origin_and_no_text_mutation` recibió
+  `ConnectionAbortedError: WinError 10053` durante el rechazo de Origin.
+  Después pasó 4/4 repeticiones aisladas (6,840 s). No se declara suite verde.
+  Intentos anteriores registraron el mismo tipo de aborto en pruebas de
+  servicios/migración: esos dos casos pasaron 8/8 repeticiones (11,164 s).
+  La causa del aborto Windows no queda establecida; no se altera la validación
+  de origen ni se leen cuerpos no autorizados para evitarlo.
+- 51 regresiones focalizadas correctas (52,266 s); tras el último ajuste de
+  presupuesto, las 17 nuevas regresiones correctas (24,808 s). La suite Linux
+  final incluye todas. Se conservan límites de red y la aserción de 0,8 s del
+  lector lento; no se aumenta ninguna tolerancia para obtener verde.
+- Ambos conjuntos Compose: `config --quiet` correcto. Daemon Docker ausente:
+  build, arranque, healthchecks y chat de las imágenes **pendientes**.
+- Playwright/Edge: 1280×900 y 390×844, aclaración → parada → reintento sin
+  inferencia, recarga, nueva tarea con historial intacto, sin errores JS ni
+  desbordamiento. Regresión de chat/voz también correcta en ambos tamaños.
+  Proveedor y audio sintéticos; no es Piper ni GGUF en el navegador.
+  [Escritorio](clarification-progress-evidence/desktop.png) y
+  [móvil](clarification-progress-evidence/mobile.png).
+- `git diff --check` correcto. No cambia ningún overlay, dependencia, peso,
+  plantilla, muestreo de producción, autenticación ni control de red.
+
+La reproducción del mismo arnés anterior sobre el núcleo `3c5d9b0` conserva
+[tres IDs iguales y llamadas 1/1/0](clarification-progress-evidence/controlled-after.json),
+frente a tres IDs distintos y 1/1/1 de la base. La segunda propuesta repetida
+se detiene; la tercera no llega al modelo. El mismo input incompleto de
+240 caracteres ahora falla con `clarification_incomplete`. En ese JSON `chars`
+es la longitud de la respuesta visible del coordinador, no de la pregunta
+rechazada. Es reproducción controlada, no reducción medida de los 60–67 s físicos.
+
+## GGUF reales locales
+
+Ambos ensayos usan el arnés `18d6274`, i9-12900H (no i7), Windows → Ubuntu WSL,
+llama.cpp `8bb3cf0d216a5ae48360179f2931daf284be4d01`, binario SHA-256
+`b38861840476e1985f32faee45790e6ad393f9f761d78aca57d97ce1009ede64`.
+Artefactos ya presentes verificados por tamaño/SHA antes de cargar; una sola
+carga, CPU/cuatro hilos, contexto 2048, un slot, sin GPU ni caché RAM. Los hashes
+y revisiones GGUF son los de `config/model-profiles.json`, sin modificaciones.
+Temperatura0, semilla42, top_p1, top_k40, min_p0; contenido manual192 tokens,
+protocolo separado hasta192 y plazo total120 s. 4B: reasoning desactivado,
+formato deepseek, `enable_thinking:false`. No se ejecutan suites durante la
+inferencia medida. Son muestras únicas, no benchmark ni p95.
+
+Corpus/rúbrica fijados en el arnés antes de evaluar: receta con selección
+estructurada de comensales sembrada → «dos» → dieta → cambio a poema; cuento
+para siete años sin animales → abreviar → agradecer. Seis turnos por perfil,
+SQLite recargado entre turnos. No son exportaciones privadas. Los informes
+conservan entrada efectiva sintética, salida, propuestas, tokens, truncamientos,
+plazos, llamadas y tiempo por fase. Un timeout sin usage final tiene tokens
+desconocidos, **no cero ni 192 deducidos**.
+
+**4B:** cuatro timeouts a 120,167/120,2089/120,2074/120,2128 s. En los cuatro
+casos se elige `answer` y se llega a generación, sin herramientas, consultas ni
+repetición de la aclaración de comensales. Los dos terceros turnos se detienen
+por presupuesto acumulado con cero llamadas, en 0,1983/0,2216 s: ni el cambio
+a poema ni el agradecimiento reciben contenido generado. Eso no satisface su
+intención; la salida es una limitación explícita, no una solución forzada.
+Protocolos: contexto845/80 tokens, 87,9835 s; contexto854/81, 96,0504 s;
+plan605/71, 69,2762 s; contexto692/79, 76,7720 s (entrada/salida reales).
+La generación consume el tiempo restante y conserva parciales. Ningún
+`length` observado en esos cuatro casos: no se reclasifican como truncamientos
+por192 tokens. Hipótesis equivocadas `read`/`clock` siguen apareciendo aunque
+la decisión terminal `answer` no ejecuta esas herramientas. El primer cuento
+incluye peces pese a «sin animales»: incumplimiento semántico, no codificación.
+Calidad, continuidad y rendimiento **no aceptados** por estos resultados.
+
+**1,5B:** seis decisiones terminales `answer`, doce inferencias (dos por turno),
+sin herramientas ni consultas. No vuelve a preguntar comensales. Tres salidas
+`length192`, sin timeout; no se presentan como completas. El poema y el
+agradecimiento responden al turno actual, pero el planificador clasifica el
+cambio de receta a poema como `continue`: no reinicia la identidad de tarea.
+Es un fallo de continuidad pendiente, no se oculta porque el poema sea pertinente.
+El cuento repite un párrafo y omite la tilde de «tocó»; el abreviado deja una
+resolución narrativa pobre. No se atribuye a UTF-8 ni se repara la salida.
+
+| Perfil/turno | Tiempo completo del arnés | Protocolo entrada/salida | Contenido entrada/salida | Finalización |
+| --- | --- | --- | --- | --- |
+| 1,5B receta1 | 62,2302 s | 881/70 | 231/192 | length |
+| 1,5B receta2 | 76,2535 s | 897/69 | 455/192 | length |
+| 1,5B poema | 76,0578 s | 927/68 | 682/128 | stop, cambio de tarea mal clasificado |
+| 1,5B cuento | 55,0329 s | 651/59 | 221/192 | length |
+| 1,5B abreviar | 60,3409 s | 733/50 | 439/151 | stop, calidad pendiente |
+| 1,5B agradecer | 51,7156 s | 746/67 | 613/23 | stop, agradece sin herramientas |
+
+El arnés mide el coordinador en proceso, incluyendo persistencia; **no** es
+latencia HTTP completa de `/api/chat`. Los informes separan además tiempo de
+protocolo y generación, y TTFT del runtime cuando llega texto. Ni `stop`, ni
+JSON válido, ni ausencia de bucles aceptan calidad. En el 4B no se evalúan poema
+y agradecimiento generados porque no se generaron; la parada no es una negativa.
+
+Informes íntegros sintéticos: [1,5B](clarification-progress-evidence/real-15b.json)
+y [4B](clarification-progress-evidence/real-4b.json), misma revisión `18d6274`.
+Humor y las repeticiones equivalentes forzadas están cubiertos por regresiones
+controladas; este corpus GGUF no es la reproducción privada del incidente físico.
+Muestras puntuales `/proc/PID/status` durante cada ensayo: RSS 3052840 KiB
+(4B) y 1307816 KiB (1,5B). No son consumo total del despliegue, percentiles ni
+medidas del i7. Ambos procesos de prueba se detuvieron al terminar.
+
+**Aceptaciones separadas:** control de progreso con proveedores controlados
+verificado; ambos GGUF ensayados con los fallos anteriores; bloqueo conversacional
+físico, calidad/continuidad/suficiencia/rendimiento y despliegue Docker/i7 siguen
+pendientes de sus propias comprobaciones. El PR permanece en borrador.
 
 ## Reproducir localmente
 
@@ -102,6 +216,8 @@ No son muestras Piper reales ni aceptación física.
 Primero finalizar/cancelar la operación actual y detener cualquier unidad que
 recree Compose automáticamente. Conservar origen, CA, puertos y overlays reales.
 No bootstrap, no `down -v`, no borrar estado/modelos ni cambiar secretos.
+Si el despliegue usa otro env-file, proyecto o servicios, parar y adaptar la
+función `dc` al inventario real; no imponer los defaults de una instalación nueva.
 
 ```bash
 set -euo pipefail
