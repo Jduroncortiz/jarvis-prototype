@@ -39,9 +39,11 @@ def validate(action, goal, allowed_urls=()):
     if not isinstance(tool, str) or not isinstance(args, dict):
         raise ValueError('invalid_plan_types')
     if tool == 'clarify':
-        if not isinstance(args, dict) or set(args) != {'question'} or not isinstance(args['question'], str) or not 1 <= len(args['question']) <= 240:
+        from jarvis.core.clarifications import question, field_key
+        if not isinstance(args, dict) or not {'question'} <= set(args) <= {'question', 'field'}:
             raise ValueError('invalid_clarification')
-        return action
+        return {'tool': tool, 'arguments': {**args, 'question': question(args['question']),
+                                           'field': field_key(args.get('field', 'unspecified'))}}
     # Goal describes the user's need, not whether another tool call is necessary.
     if tool == 'answer' and args == {}:
         return action

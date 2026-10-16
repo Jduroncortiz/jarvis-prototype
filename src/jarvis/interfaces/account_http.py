@@ -261,6 +261,11 @@ class AccountRequestHandler(JarvisRequestHandler):
                     self._send_json(repository.update_options(parts[2], body))
                 elif action == "reset-options":
                     self._send_json(repository.reset_options(parts[2]))
+                elif action == 'reset-task':
+                    if body:
+                        raise ValueError('Nueva tarea no acepta argumentos.')
+                    self.server.sessions.reset_task(parts[2], owner)
+                    self._send_json({'reset': True})
                 elif action == "stream":
                     if type(body.get("continue", False)) is not bool or type(body.get("web_requested", False)) is not bool:
                         raise ValueError("continue y web_requested deben ser booleanos.")

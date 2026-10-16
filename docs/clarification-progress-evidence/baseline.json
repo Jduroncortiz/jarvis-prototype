@@ -1,0 +1,57 @@
+{
+  "core_sha": "0b7e85f3d8534c6cee3752b17e993c2a22bbed69",
+  "kind": "CONTROLLED PROVIDER / BENIGN SYNTHETIC / NOT REAL GGUF OR I7",
+  "turns": [
+    {
+      "turn": 1,
+      "before_id": "5b41587d-86c1-449b-8035-2e027f791777",
+      "after_id": "418de9cb-d984-40f5-b1c6-b4e92617a3f9",
+      "state": "clarification",
+      "reason": "clarification",
+      "reply_sha256": "b47c4ea884097d0f60c5d6f043b7088d3cb67443315b4db37ce33bcf0f85b50f",
+      "reply_chars": 41,
+      "calls": 1,
+      "counts": {
+        "steps": 0,
+        "queries": 0,
+        "inferences": 1
+      }
+    },
+    {
+      "turn": 2,
+      "before_id": "418de9cb-d984-40f5-b1c6-b4e92617a3f9",
+      "after_id": "5759fae3-c7cd-486c-9482-935f6e3ff984",
+      "state": "clarification",
+      "reason": "clarification",
+      "reply_sha256": "b47c4ea884097d0f60c5d6f043b7088d3cb67443315b4db37ce33bcf0f85b50f",
+      "reply_chars": 41,
+      "calls": 1,
+      "counts": {
+        "steps": 0,
+        "queries": 0,
+        "inferences": 1
+      }
+    },
+    {
+      "turn": 3,
+      "before_id": "5759fae3-c7cd-486c-9482-935f6e3ff984",
+      "after_id": "e16043ad-bbf7-4ae9-b9a9-61fe69433df7",
+      "state": "clarification",
+      "reason": "clarification",
+      "reply_sha256": "b47c4ea884097d0f60c5d6f043b7088d3cb67443315b4db37ce33bcf0f85b50f",
+      "reply_chars": 41,
+      "calls": 1,
+      "counts": {
+        "steps": 0,
+        "queries": 0,
+        "inferences": 1
+      }
+    }
+  ],
+  "incomplete": {
+    "chars": 240,
+    "state": "clarification",
+    "question_ends_with_mark": false,
+    "reason": "clarification"
+  }
+}

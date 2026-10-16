@@ -77,7 +77,7 @@ class AdaptiveTest(unittest.TestCase):
         self.assertTrue(r.conflict)
 
     def test_ambiguous_weather_clarifies_without_model_or_second_tool(self):
-        r, p, execute = self.resolver([], [{'state':'clarification','reply':'Santiago: indica pais','choices':[],'found':[],'read':[]}])
+        r, p, execute = self.resolver([], [{'state':'clarification','reply':'¿En qué país está Santiago?','choices':[],'found':[],'read':[]}])
         events = list(r.run('Prevision Santiago', initial={'tool':'weather','arguments':{'location':'Santiago','day_offset':1}}))
         self.assertEqual(events[-1]['state'], 'clarification')
         self.assertEqual(execute.call_count, 1)

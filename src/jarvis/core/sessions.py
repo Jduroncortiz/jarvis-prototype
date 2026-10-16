@@ -19,6 +19,7 @@ from jarvis.core.task import current, task, select
 from jarvis.core.user_context import user_turns
 from jarvis.core.generation_context import generation_rows
 from jarvis.core.turn_intent import forecast_requirement
+from jarvis.core.clarifications import Progress, TaskLimit, ACTIVE_SECONDS
 
 
 class Sessions:
@@ -161,7 +162,7 @@ class Sessions:
                 saved = {**saved, 'need': requests[index], 'original_request': requests[index]}
         weather_continuation = saved and saved['hypothesis'] == 'weather' and options['web_mode'] != 'disabled'
         required = forecast_requirement(message, saved)
-        if (not limits['enabled'] and not active.get('selected_action')) or (not initial and not permitted and not weather_continuation and not required):
+        if (not limits['enabled'] and not active.get('selected_action')) or (not initial and not permitted and not weather_continuation and not required and not saved):
             return None
         import re
         from jarvis.tools.general import canonical
@@ -209,6 +210,7 @@ class Sessions:
                         'read':bool(permitted and self.tools and navigation['services']['read_enabled']),
                         'wikipedia':bool(permitted and self.tools and navigation['services']['search_enabled'] and navigation['services']['read_enabled'])}
         resolver.catalog = {k:{**v,'available':availability[k]} for k,v in CATALOG.items()}
+        resolver.persist_task = lambda value: self.owned(active.get('owner')).task_context(active['conversation'], value)
         active['resolver'] = resolver
         context = {'turn': turn, 'message_id': active.get('user_message_id')}
         # An explicit, complete forecast starts its own task without inference.
@@ -265,6 +267,16 @@ class Sessions:
             raise ModelBusy("Terminar o cancelar la operación antes de eliminar.")
         try:
             repository.delete(identifier)
+        finally:
+            self.slot.release()
+
+    def reset_task(self, identifier, owner=None):
+        repository = self.owned(owner)
+        repository.get(identifier)
+        if not self.slot.acquire(blocking=False):
+            raise ModelBusy('Termina o cancela la operación antes de iniciar otra tarea.')
+        try:
+            repository.task_context(identifier, None)
         finally:
             self.slot.release()
 
@@ -360,7 +372,9 @@ class Sessions:
             if guard:
                 guard()
             yield {'type': 'delta', 'text': reply['content']}
-            yield {'type': 'done', 'finish_reason': reply['finish_reason'] or reply['status'], 'replayed': True}
+            evidence = next((r['evidence'] for r in saved['web_runs'] if r['request_id'] == existing['request_id']), {})
+            yield {'type': 'done', 'finish_reason': reply['finish_reason'] or reply['status'], 'replayed': True,
+                   'task_status': evidence.get('resolution', {}).get('task_status')}
             return
         if not self.slot.acquire(blocking=False):
             raise ModelBusy("Jarvis ya tiene una operación activa.")
@@ -408,16 +422,34 @@ class Sessions:
             yield {"type": "navigation", **navigation}
             self._check(active, deadline)
             if chosen and chosen.get('ambiguous'):
-                navigation = {**navigation, 'state': 'clarification', **saved_task['pending']}
+                progress = Progress(saved_task)
+                progress.receive(saved_task['pending'], message, user_message)
+                progress.value['status'] = 'no_progress'
+                saved_task['progress'] = progress.document()
+                repository.task_context(identifier, saved_task)
+                navigation = {**navigation, 'state': 'no_progress', 'choices': saved_task['pending']['choices'],
+                              'resolution': {'task_status':'no_progress', 'origin':'coordinator',
+                                             'reason':'ambiguous_selection', 'counts':{'inferences':0,'queries':0,'steps':0}}}
                 repository.evidence(identifier, request_id, navigation)
-                text, reason = saved_task['pending']['question'], 'stop'
+                text, reason = 'Tu respuesta coincide con varias opciones. He detenido este intento sin repetir la pregunta; puedes seleccionar una opción concreta o iniciar otra tarea.', 'stop'
                 repository.response(assistant, text, 'complete', reason)
                 yield {'type': 'navigation', **public_evidence(navigation)}
                 yield {'type': 'delta', 'text': text}
-                yield {'type': 'done', 'finish_reason': reason}
+                yield {'type': 'done', 'finish_reason': reason, 'task_status':'no_progress'}
                 return
             limits = self.store.resolution()
             response_budget = Budget(deadline, limits, lambda: self._check(active, deadline)) if limits['enabled'] else None
+            if continuing and saved_task and saved_task.get('progress'):
+                progress = Progress(saved_task)
+                def save_continuation():
+                    saved_task['progress'] = progress.document()
+                    repository.task_context(identifier, saved_task)
+                progress.commit = save_continuation
+                active['continuation_progress'] = progress
+                response_budget = response_budget or Budget(deadline, limits, lambda: self._check(active, deadline))
+                response_budget.scope = progress
+                deadline = min(deadline, time.monotonic()+max(0, ACTIVE_SECONDS-progress.base_seconds))
+                response_budget.deadline = deadline
             composition = None
             if (limits['enabled'] or chosen) and not continuing and not local and not unavailable:
                 subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
@@ -427,7 +459,9 @@ class Sessions:
                 if cycle:
                     resolver, events = cycle
                     response_budget = resolver.budget
+                    deadline = min(deadline, response_budget.deadline)
                     for state in events:
+                        deadline = min(deadline, response_budget.deadline)
                         navigation = {**navigation, **state}
                         if initial and initial.get('query'):
                             navigation['search_subject'] = initial['query']
@@ -442,6 +476,7 @@ class Sessions:
                         repository.response(assistant, text, 'error' if reason == 'error' else 'complete', reason, None)
                         yield {'type':'delta', 'text':text}
                         yield {'type':'done', 'finish_reason':reason, 'usage':None, 'truncated':False,
+                               'task_status':navigation['resolution'].get('task_status'),
                                'provider':'adaptive', 'total_seconds':navigation['total_seconds'],
                                'resolution':navigation['resolution'], 'code':navigation['resolution']['reason']}
                         return
@@ -558,7 +593,7 @@ class Sessions:
                 resolver.record('generation_context', **selection)
                 navigation['resolution']['trace'] = list(resolver.trace)
             active["uses_model"] = True
-            if not active.get('resolver'):
+            if not active.get('resolver') and not active.get('continuation_progress'):
                 repository.task_context(identifier, None)
             if response_budget:
                 response_budget.take('inferences')
@@ -595,22 +630,40 @@ class Sessions:
             if response_budget:
                 navigation['resolution'] = {'trace': navigation.get('resolution', {}).get('trace', []) + [{'kind':'finish','reason':'conversation'}],
                                             'counts':dict(response_budget.counts), 'inference_usage':response_budget.usage,
-                                            'response_usage':usage, 'reason':'conversation'}
+                                            'response_usage':usage, 'reason':'conversation',
+                                            'task_status':'resolved' if reason == 'stop' else 'incomplete', 'origin':'provider_output'}
             repository.evidence(identifier, request_id, navigation)
             yield {"type": "done", "finish_reason": reason, "usage": usage, "truncated": reason == "length",
+                   'task_status':'resolved' if reason == 'stop' else 'incomplete',
                    'tool_seconds': navigation.get('tool_seconds'),
                    'total_seconds': round(options['timeout'] - (deadline - time.monotonic()), 4)}
         except (ModelError, ValueError, InterruptedError) as error:
             if assistant is None:
                 raise
             reason = "cancelled" if active["cancel"].is_set() else "timeout" if isinstance(error, ModelTimeout) else "error"
+            if isinstance(error, TaskLimit):
+                active['uses_model'] = False
+                text = 'He detenido este intento: se agotó el presupuesto de la tarea. Puedes iniciar una nueva tarea.'
+                resolver = active.get('resolver')
+                if resolver:
+                    resolver.no_progress('task_budget')
+                    navigation = {**navigation, **resolver.snapshot('no_progress', 'task_budget')}
+                else:
+                    navigation = {**(navigation or {}), 'state': 'no_progress',
+                                  'resolution': {'task_status': 'no_progress', 'origin': 'coordinator', 'reason': 'task_budget'}}
+                if active.get('continuation_progress'):
+                    active['continuation_progress'].value['status'] = 'no_progress'
+                repository.evidence(identifier, request_id, navigation)
+                yield {'type': 'navigation', **public_evidence(navigation)}
+                yield {'type': 'delta', 'text': text}
             if navigation and navigation["state"] == "querying":
                 navigation = {**navigation, "state": "failed", "error": "Consulta interrumpida; sin evidencia de lectura."}
                 repository.evidence(identifier, request_id, navigation)
                 yield {"type": "navigation", **navigation}
             if assistant is not None:
                 repository.response(assistant, text, reason, reason, usage)
-            yield {"type": "done", "finish_reason": reason, "error": str(error), "code": getattr(error, "code", reason)}
+            yield {"type": "done", "finish_reason": reason, "error": str(error), "code": getattr(error, "code", reason),
+                   'task_status':'no_progress' if isinstance(error, TaskLimit) else 'cancelled' if reason == 'cancelled' else 'error'}
         except GeneratorExit:
             reason = "cancelled"
             raise
@@ -622,6 +675,20 @@ class Sessions:
                 if assistant is not None:
                     repository.response(assistant, text, reason, reason, usage)
             resolver = active.get('resolver')
+            if resolver:
+                if resolver.progress:
+                    resolver.progress.complete()
+                resolver.task_status = (resolver.task_status if resolver.task_status == 'no_progress' else 'cancelled' if reason == 'cancelled' else 'error' if reason not in ('stop', 'length')
+                    else resolver.task_status or ('resolved' if reason == 'stop' else 'incomplete'))
+                if resolver.progress:
+                    resolver.progress.value['status'] = resolver.task_status
+                resolver.persist()
+            if active.get('continuation_progress'):
+                progress = active['continuation_progress']
+                progress.complete()
+                progress.value['status'] = (progress.value.get('status') if progress.value.get('status') == 'no_progress' else
+                    'cancelled' if reason == 'cancelled' else 'error' if reason not in ('stop', 'length') else 'resolved' if reason == 'stop' else 'incomplete')
+                progress.commit()
             if resolver and navigation and reason not in ('stop', 'length'):
                 validation_reason = navigation.get('resolution', {}).get('reason')
                 resolver.record('finish', reason=reason)

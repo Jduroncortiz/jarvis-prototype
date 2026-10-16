@@ -8,7 +8,7 @@ def decision_schema(kind, inline=False, reply_chars=900, allow_data=True):
     text = lambda maximum: {'type': 'string', 'minLength': 1, 'maxLength': maximum}
     args = {
         'answer': ({}, []),
-        'clarify': ({'question': text(240)}, ['question']),
+        'clarify': ({'field': text(64), 'question': text(240)}, ['field', 'question']),
         'clock': ({'message': text(240)}, ['message']),
         'weather': ({'location': {'type': ['string', 'null'], 'minLength': 2, 'maxLength': 120},
                      'day_offset': {'type': 'integer', 'minimum': 0, 'maximum': 7},

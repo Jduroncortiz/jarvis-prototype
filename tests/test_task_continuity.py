@@ -69,7 +69,7 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(resolver.task['hypothesis'], 'conversation')
         execute.assert_not_called()
         resolver = self.resolver([{'relation': 'ambiguous', 'need': 'referencia ambigua', 'goal': 'weather',
-                                  'tool': 'clarify', 'arguments': {'question': 'A que lugar te refieres?'}}], execute)
+                                  'tool': 'clarify', 'arguments': {'question': '¿A qué lugar te refieres?'}}], execute)
         list(resolver.run('Y alli?', {'task': prior}))
         self.assertIsNotNone(resolver.task['pending'])
         date = datetime.now(timezone.utc).date().isoformat()

@@ -1,5 +1,9 @@
 # Jarvis Prototype
 
+Corrección separada de #42: [progreso de aclaraciones, pruebas y actualización
+con restauración](docs/clarification-progress-delivery.md). Detener un bucle no
+equivale a resolver la petición ni a una negativa del modelo.
+
 Continuación de contexto y suficiencia de #42: [roles, datos del día correcto,
 comparaciones GGUF y aceptación física separada](docs/coordinator-context-validation.md).
 El bloqueo conversacional y la calidad/rendimiento tienen estados de aceptación
