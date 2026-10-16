@@ -63,6 +63,8 @@ class Conversations:
             submissions = {r['request_id']: r['submission_id'] for r in db.execute('SELECT request_id,submission_id FROM turn_submissions WHERE conversation_id=?', (identifier,))}
             for message in result['messages']:
                 message['submission_id'] = submissions.get(message['request_id'])
+                from jarvis.core.conversation_flow import resumable
+                message['continuable'] = resumable(message)
             result["summaries"] = [{**dict(row), "covered": json.loads(row["covered"])} for row in
                                    db.execute("SELECT * FROM summaries WHERE conversation_id=? ORDER BY id", (identifier,))]
             result["web_runs"] = [{"request_id": row["request_id"], "evidence": json.loads(row["evidence"])} for row in

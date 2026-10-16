@@ -20,6 +20,7 @@ from jarvis.core.user_context import user_turns
 from jarvis.core.generation_context import generation_rows
 from jarvis.core.turn_intent import forecast_requirement
 from jarvis.core.clarifications import Progress, TaskLimit
+from jarvis.core.conversation_flow import authored_route, resumable
 
 
 class Sessions:
@@ -374,6 +375,7 @@ class Sessions:
             yield {'type': 'delta', 'text': reply['content']}
             evidence = next((r['evidence'] for r in saved['web_runs'] if r['request_id'] == existing['request_id']), {})
             yield {'type': 'done', 'finish_reason': reply['finish_reason'] or reply['status'], 'replayed': True,
+                   'continuable':resumable(reply),
                    'task_status': evidence.get('resolution', {}).get('task_status')}
             return
         if not self.slot.acquire(blocking=False):
@@ -389,8 +391,8 @@ class Sessions:
         try:
             conversation = repository.get(identifier)
             if continuing:
-                if not conversation["messages"] or conversation["messages"][-1]["finish_reason"] != "length":
-                    raise ValueError("Solo se puede continuar una respuesta truncada.")
+                if not conversation["messages"] or not resumable(conversation['messages'][-1]):
+                    raise ValueError("Solo se puede continuar una respuesta parcial por límite o plazo agotado.")
                 message = "Continúa la respuesta anterior desde donde quedó, sin repetir lo ya escrito."
             if not isinstance(message, str) or not message.strip():
                 raise ValueError("El mensaje debe ser texto no vacío.")
@@ -399,6 +401,9 @@ class Sessions:
             options = self.auth.effective(owner, conversation["options"]) if self.auth else {**self.store.options(), **conversation["options"]}
             request_started = time.monotonic()
             deadline = request_deadline = request_started + options["timeout"]
+            self._check(active, deadline)
+            if continuing and hasattr(self.provider, 'ready') and not self.provider.ready():
+                raise ModelUnavailable('El modelo aún se está recuperando; el parcial se conserva. Reintenta cuando esté disponible.')
             self._check(active, deadline)
             saved_task = current(conversation.get('task_context'), sum(m['role'] == 'user' for m in conversation['messages']))
             chosen = select(saved_task, message, clarification)
@@ -440,6 +445,27 @@ class Sessions:
                 return
             limits = self.store.resolution()
             response_budget = Budget(deadline, limits, lambda: self._check(active, deadline)) if limits['enabled'] else None
+            subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
+                            if r['evidence'].get('search_subject')), None)
+            initial = active.get('selected_action') or weather or search_plan(message, options['web_mode'], web_requested, subject)
+            native_reason = (authored_route(message, conversation, initial, chosen)
+                             if not continuing and not local and not unavailable else None)
+            if continuing and authored_route(message, conversation):
+                native_reason = 'resume_authored_response'
+            if native_reason:
+                # A new writing request is not an adaptive retry. Keep the owned
+                # native-role history, not a stale tool task's cumulative quota.
+                last_route = (conversation['web_runs'][-1]['evidence'].get('route', {})
+                              if conversation['web_runs'] else {})
+                native_start = (user_message if native_reason == 'new_conversation_request' else
+                    last_route.get('start_message_id') or (saved_task or {}).get('start_message_id'))
+                repository.task_context(identifier, None)
+                saved_task = None
+                navigation['route'] = {'kind': 'conversation', 'reason': native_reason,
+                                       'start_message_id': native_start}
+                navigation['resolution'] = {'trace': [{'kind':'conversation_route', 'reason':native_reason}],
+                    'counts': {'steps':0,'queries':0,'inferences':0}, 'origin':'coordinator'}
+                repository.evidence(identifier, request_id, navigation)
             if continuing and saved_task and saved_task.get('progress'):
                 progress = Progress(saved_task)
                 def save_continuation():
@@ -451,10 +477,7 @@ class Sessions:
                 response_budget.scope = progress
                 deadline = response_budget.deadline
             composition = None
-            if (limits['enabled'] or chosen) and not continuing and not local and not unavailable:
-                subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
-                                if r['evidence'].get('search_subject')), None)
-                initial = active.get('selected_action') or weather or search_plan(message, options['web_mode'], web_requested, subject)
+            if (limits['enabled'] or chosen) and not continuing and not local and not unavailable and not native_reason:
                 cycle = self.resolver(message, options, deadline, active, initial, conversation, web_requested)
                 if cycle:
                     resolver, events = cycle
@@ -536,6 +559,8 @@ class Sessions:
                        "provider": "local-tool"}
                 return
             rows = [row for row in repository.get(identifier)["messages"] if row["content"]]
+            if native_reason and type(native_start) is int:
+                rows = [row for row in rows if row['id'] >= native_start]
             subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
                             if r['evidence'].get('search_subject')), None)
             plan = None if continuing or composition else search_plan(message, options["web_mode"], web_requested, subject)
@@ -642,6 +667,7 @@ class Sessions:
             repository.evidence(identifier, request_id, navigation)
             yield {"type": "done", "finish_reason": reason, "usage": usage, "truncated": reason == "length",
                    'task_status':'resolved' if reason == 'stop' else 'incomplete',
+                   'continuable':reason == 'length' and bool(text.strip()),
                    'tool_seconds': navigation.get('tool_seconds'),
                    'total_seconds': round(time.monotonic()-request_started, 4)}
         except (ModelError, ValueError, InterruptedError) as error:
@@ -670,8 +696,16 @@ class Sessions:
                 yield {"type": "navigation", **navigation}
             if assistant is not None:
                 repository.response(assistant, text, 'complete' if isinstance(error, TaskLimit) else reason, reason, usage)
+            partial = reason == 'timeout' and resumable({'role':'assistant','finish_reason':reason,'content':text})
+            if partial:
+                navigation = {**(navigation or {}), 'state':'partial_response',
+                    'resolution': {**(navigation or {}).get('resolution', {}), 'task_status':'incomplete',
+                                   'origin':'provider_output', 'reason':'timeout'}}
+                repository.evidence(identifier, request_id, navigation)
+                yield {'type':'navigation', **public_evidence(navigation)}
             yield {"type": "done", "finish_reason": reason, "error": None if isinstance(error, TaskLimit) else str(error), "code": getattr(error, "code", reason),
-                   'task_status':'no_progress' if isinstance(error, TaskLimit) else 'cancelled' if reason == 'cancelled' else 'error'}
+                   'continuable':bool(partial),
+                   'task_status':'no_progress' if isinstance(error, TaskLimit) else 'incomplete' if partial else 'cancelled' if reason == 'cancelled' else 'error'}
         except GeneratorExit:
             reason = "cancelled"
             raise
@@ -686,7 +720,7 @@ class Sessions:
             if resolver:
                 if resolver.progress:
                     resolver.progress.complete()
-                resolver.task_status = (resolver.task_status if resolver.task_status == 'no_progress' else 'cancelled' if reason == 'cancelled' else 'error' if reason not in ('stop', 'length')
+                resolver.task_status = (resolver.task_status if resolver.task_status == 'no_progress' else 'cancelled' if reason == 'cancelled' else 'incomplete' if reason == 'timeout' and resumable({'role':'assistant','finish_reason':reason,'content':text}) else 'error' if reason not in ('stop', 'length')
                     else resolver.task_status or ('resolved' if reason == 'stop' else 'incomplete'))
                 if resolver.progress:
                     resolver.progress.value['status'] = resolver.task_status
@@ -700,7 +734,9 @@ class Sessions:
             if resolver and navigation and reason not in ('stop', 'length'):
                 validation_reason = navigation.get('resolution', {}).get('reason')
                 resolver.record('finish', reason=reason)
-                navigation = {**navigation, **resolver.snapshot('failed', validation_reason if reason == 'error' and validation_reason else reason)}
+                navigation = {**navigation, **resolver.snapshot('partial_response' if resolver.task_status == 'incomplete' else 'failed', validation_reason if reason == 'error' and validation_reason else reason)}
+                if resolver.task_status == 'incomplete':
+                    navigation['resolution']['origin'] = 'provider_output'
                 repository.evidence(identifier, request_id, navigation)
             if navigation and navigation["state"] == "querying":
                 navigation = {**navigation, "state": "failed", "error": "Consulta interrumpida; sin evidencia de lectura."}

@@ -1,5 +1,8 @@
 # Jarvis Prototype
 
+Conversación sin cuotas de herramientas heredadas y recuperación explícita de
+parciales: [corrección, límites y validación física](docs/conversation-completion-delivery.md).
+
 Corrección de #43: [plazo original de petición, cambio de tarea e investigación
 separada del aborto HTTP Windows](docs/task-deadline-correction.md).
 

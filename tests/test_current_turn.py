@@ -279,22 +279,23 @@ class CurrentTurnApiTest(unittest.TestCase):
             chat(p, 'Texto asistente sin ninguna de las restricciones del usuario.')
             self.server.sessions = Sessions(self.server.store, p, Mock(), self.server.auth)
             self.assertEqual(self.run_turn(cid, message)[-1]['finish_reason'], 'stop')
-        context = p.requests[0].message
         generation = '\n'.join(t.content for t in p.requests[-1].turns)
         for message in messages:
-            self.assertIn(message, context)
             self.assertIn(message, generation)
-        self.assertIn('message_id', context)
-        self.assertNotIn('Texto asistente', context)
+        self.assertEqual([r.purpose for r in p.requests], ['chat'])
+        self.assertEqual([t.content for t in p.requests[-1].turns if t.role == 'user'], messages)
         self.assertEqual(self.call('/api/conversations/'+cid, actor=self.bob)[0], 404)
-        # A new task must not inherit constraints from the prior subject.
+        # Native history retains old messages as history, never as a JSON task
+        # instruction replacing the latest request. Semantic adherence is GGUF QA.
         p = self.server.sessions.provider = Decisions([decision(relation='replace')])
         chat(p)
         self.run_turn(cid, 'Ahora explica cómo funciona un reloj mecánico.')
         p = self.server.sessions.provider = Decisions([decision()])
         chat(p)
         self.run_turn(cid, 'Con más detalle, por favor.')
-        self.assertNotIn('sin animales', p.requests[0].message)
+        self.assertEqual([r.purpose for r in p.requests], ['chat'])
+        self.assertEqual(p.requests[-1].turns[-1].content, 'Con más detalle, por favor.')
+        self.assertFalse(any('original_request' in t.content for t in p.requests[-1].turns))
         self.assertNotIn('sin animales', '\n'.join(t.content for t in p.requests[-1].turns))
 
     def test_disabled_inline_cannot_publish_unrequested_model_draft(self):
@@ -368,7 +369,10 @@ class CurrentTurnApiTest(unittest.TestCase):
                 events = self.run_turn(cid, case['message'])
                 self.assertEqual(events[-1]['finish_reason'], 'stop', (sequence['id'], number))
                 saved = self.call('/api/conversations/'+cid, actor=self.alice)[1]
-                self.assertNotEqual(saved['task_context']['need'], 'resolved need')
+                if saved['task_context'] is not None:
+                    self.assertNotEqual(saved['task_context']['need'], 'resolved need')
+                else:
+                    self.assertEqual(saved['web_runs'][-1]['evidence']['route']['kind'], 'conversation')
                 if sequence['id'] == 'weather-advice':
                     if number in (2, 7, 8):
                         self.assertNotIn('Bruselas', str(saved['web_runs'][-1]['evidence']['data']))
