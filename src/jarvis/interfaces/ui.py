@@ -1,6 +1,8 @@
 """Shared offline shell, styles and small presentation-only helpers."""
 NAV = '''<a class="skip" href="#main">Ir al contenido</a><header class="app-header"><a class="brand" href="/">Jarvis<span>Local CPU</span></a><nav aria-label="Principal"><a href="/">Conversaciones</a><a href="/account">Mi cuenta</a><a href="/settings">Modelo global</a><a href="/admin" data-admin hidden>Cuentas</a></nav><div class="session"><span id="identity"></span><button id="logout">Salir</button></div></header>'''
 
+NAV = NAV.replace('<a href="/account">', '<a href="/conversation">Voz</a><a href="/account">')
+
 UI_CSS = '''
 :root{color-scheme:light;--ink:#202729;--muted:#526067;--line:#cad3d6;--paper:#fff;--accent:#146a57;--link:#175eb0}
 *{box-sizing:border-box;letter-spacing:0}html{overflow-anchor:none}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f4f6f7;color:var(--ink)}

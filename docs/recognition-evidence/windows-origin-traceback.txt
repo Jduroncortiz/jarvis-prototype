@@ -1,0 +1,23 @@
+Windows/Python3.13, controlled temporary accounts and synthetic audio only.
+Expected: HTTP403 on the untrusted Origin; no transcription/LLM invocation.
+Actual: ConnectionAbortedError during HTTPConnection.getresponse().
+Origin/CSRF assertions and clients were NOT weakened.
+
+ERROR: test_owner_origin_csrf_revocation_and_no_automatic_chat_or_retention (test_recognition.RecognitionApiTest.test_owner_origin_csrf_revocation_and_no_automatic_chat_or_retention)
+Traceback (most recent call last):
+  File "C:\GitHub\jarvis-prototype\tests\test_recognition.py", line 44, in test_owner_origin_csrf_revocation_and_no_automatic_chat_or_retention
+    self.assertEqual(self.call('/api/recognition',body,{**self.alice,'Origin':'http://evil.example'})[0],403)
+  File "C:\GitHub\jarvis-prototype\tests\test_multiuser.py", line 54, in call
+    response = conn.getresponse()
+  File "C:\Python313\Lib\http\client.py", line 1430, in getresponse
+    response.begin()
+  File "C:\Python313\Lib\http\client.py", line 331, in begin
+    version, status, reason = self._read_status()
+  File "C:\Python313\Lib\http\client.py", line 292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+  File "C:\Python313\Lib\socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+Ran29 tests in11.579s. FAILED(errors=1). Exit1.
+Earlier full suite: Ran371 in183.107s, OK. This does not erase this later failure.

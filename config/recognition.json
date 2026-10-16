@@ -1,0 +1,27 @@
+{
+  "engine": "whisper.cpp",
+  "version": "1.7.6",
+  "commit": "a8d002cfd879315632a579e73f0148d06959de36",
+  "engine_license": "MIT",
+  "model_license": "MIT",
+  "repository": "ggerganov/whisper.cpp",
+  "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+  "default_model": "base",
+  "models": {
+    "base": {"name": "ggml-base.bin", "size": 147951465, "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"},
+    "small": {"name": "ggml-small.bin", "size": 487601967, "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"}
+  },
+  "cmake": {
+    "CMAKE_BUILD_TYPE": "Release",
+    "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+    "BUILD_SHARED_LIBS": "OFF",
+    "GGML_NATIVE": "OFF", "GGML_SSE42": "OFF", "GGML_AVX": "OFF",
+    "GGML_AVX2": "OFF", "GGML_FMA": "OFF", "GGML_F16C": "OFF", "GGML_BMI2": "OFF",
+    "GGML_AVX512": "OFF", "GGML_AVX512_VBMI": "OFF", "GGML_AVX512_VNNI": "OFF", "GGML_AVX512_BF16": "OFF",
+    "GGML_AVX_VNNI": "OFF", "GGML_AMX_TILE": "OFF", "GGML_AMX_INT8": "OFF", "GGML_AMX_BF16": "OFF",
+    "GGML_CPU_ALL_VARIANTS": "OFF", "GGML_BACKEND_DL": "OFF", "GGML_BLAS": "OFF",
+    "GGML_CUDA": "OFF", "GGML_VULKAN": "OFF", "GGML_METAL": "OFF", "GGML_OPENMP": "OFF",
+    "GGML_CCACHE": "OFF", "WHISPER_CURL": "OFF", "WHISPER_FFMPEG": "OFF",
+    "WHISPER_BUILD_TESTS": "OFF", "WHISPER_BUILD_SERVER": "OFF"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "language": "es",
+  "rubric": {"semantic": "Nombres, cifras y negaciones intactos; cualquier sustitución se registra como fallo, aunque WER sea bajo.", "review": "La persona revisa antes de enviar. Una prueba sintética no acepta precisión del micrófono."},
+  "cases": [
+    {"id":"manana","text":"Mañana hará frío."},
+    {"id":"ano","text":"El año próximo viajaré a España."},
+    {"id":"minima","text":"La mínima será de siete grados y medio."},
+    {"id":"negation","text":"No se ha confirmado lluvia."},
+    {"id":"names","text":"Quiero la previsión para Lovaina, Bélgica, no para Bruselas."},
+    {"id":"numbers","text":"Una receta para dos personas, no para ocho, sin frutos secos."},
+    {"id":"date","text":"El dieciséis de octubre de dos mil veintiséis a las nueve y media."},
+    {"id":"uncertainty","text":"No puedo confirmar ese dato. La temperatura es de siete coma cinco grados Celsius."}
+  ]
+}

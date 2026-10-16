@@ -1,0 +1,205 @@
+{
+  "machine": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "corpus": {
+    "version": 1,
+    "language": "es",
+    "rubric": {
+      "semantic": "Nombres, cifras y negaciones intactos; cualquier sustitución se registra como fallo, aunque WER sea bajo.",
+      "review": "La persona revisa antes de enviar. Una prueba sintética no acepta precisión del micrófono."
+    },
+    "cases": [
+      {
+        "id": "manana",
+        "text": "Mañana hará frío."
+      },
+      {
+        "id": "ano",
+        "text": "El año próximo viajaré a España."
+      },
+      {
+        "id": "minima",
+        "text": "La mínima será de siete grados y medio."
+      },
+      {
+        "id": "negation",
+        "text": "No se ha confirmado lluvia."
+      },
+      {
+        "id": "names",
+        "text": "Quiero la previsión para Lovaina, Bélgica, no para Bruselas."
+      },
+      {
+        "id": "numbers",
+        "text": "Una receta para dos personas, no para ocho, sin frutos secos."
+      },
+      {
+        "id": "date",
+        "text": "El dieciséis de octubre de dos mil veintiséis a las nueve y media."
+      },
+      {
+        "id": "uncertainty",
+        "text": "No puedo confirmar ese dato. La temperatura es de siete coma cinco grados Celsius."
+      }
+    ]
+  },
+  "source": "Piper synthetic",
+  "preparation": [
+    {
+      "case": "manana",
+      "tts_seconds": 3.0536124759999836,
+      "audio_seconds": 1.2190476190476192
+    },
+    {
+      "case": "ano",
+      "tts_seconds": 2.5285526149999953,
+      "audio_seconds": 2.124625850340136
+    },
+    {
+      "case": "minima",
+      "tts_seconds": 2.3269710840000073,
+      "audio_seconds": 2.3568253968253967
+    },
+    {
+      "case": "negation",
+      "tts_seconds": 2.377380990000006,
+      "audio_seconds": 1.5325170068027212
+    },
+    {
+      "case": "names",
+      "tts_seconds": 2.424052976999974,
+      "audio_seconds": 3.274013605442177
+    },
+    {
+      "case": "numbers",
+      "tts_seconds": 2.663009248999998,
+      "audio_seconds": 3.4829931972789114
+    },
+    {
+      "case": "date",
+      "tts_seconds": 2.6726834199999985,
+      "audio_seconds": 3.4133333333333336
+    },
+    {
+      "case": "uncertainty",
+      "tts_seconds": 2.8012470010000072,
+      "audio_seconds": 4.783310657596372
+    }
+  ],
+  "results": [
+    {
+      "case": "manana",
+      "model": "base",
+      "audio_sha256": "2621128ac0839229e9fc49c3ad37ad0516f6b59ad5713d338d998f210327effe",
+      "reference": "Mañana hará frío.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "ano",
+      "model": "base",
+      "audio_sha256": "fe499fc83fd942ba8dbea2f95830b4a6220a63591844f7cab217574edba447b5",
+      "reference": "El año próximo viajaré a España.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "minima",
+      "model": "base",
+      "audio_sha256": "741c150787b9417cadc96012656a994e73179346c135e160a98d13092d68486c",
+      "reference": "La mínima será de siete grados y medio.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "negation",
+      "model": "base",
+      "audio_sha256": "dfdf80127eeb9f032f9dc02d3161e68de5409c82d0d5fd3647fcd3d9406ff252",
+      "reference": "No se ha confirmado lluvia.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "names",
+      "model": "base",
+      "audio_sha256": "08369264b411b406d96458017fecd7a5b63d1cbb3adb357f70262cea785956d0",
+      "reference": "Quiero la previsión para Lovaina, Bélgica, no para Bruselas.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "numbers",
+      "model": "base",
+      "audio_sha256": "a617e3e95ed910cfda6be49df6a01c0ba5f79cabb4a58c82fe64b6bb536096e1",
+      "reference": "Una receta para dos personas, no para ocho, sin frutos secos.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "date",
+      "model": "base",
+      "audio_sha256": "5801d7737ff377c1b596ab9b6d82e18ee24583fb378afcea19332fa2ed18e979",
+      "reference": "El dieciséis de octubre de dos mil veintiséis a las nueve y media.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "uncertainty",
+      "model": "base",
+      "audio_sha256": "581d0cea4359f84d838e3bf51f1f1093e51134770c0b5f7066516493f591164d",
+      "reference": "No puedo confirmar ese dato. La temperatura es de siete coma cinco grados Celsius.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "manana",
+      "model": "small",
+      "audio_sha256": "2621128ac0839229e9fc49c3ad37ad0516f6b59ad5713d338d998f210327effe",
+      "reference": "Mañana hará frío.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "ano",
+      "model": "small",
+      "audio_sha256": "fe499fc83fd942ba8dbea2f95830b4a6220a63591844f7cab217574edba447b5",
+      "reference": "El año próximo viajaré a España.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "minima",
+      "model": "small",
+      "audio_sha256": "741c150787b9417cadc96012656a994e73179346c135e160a98d13092d68486c",
+      "reference": "La mínima será de siete grados y medio.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "negation",
+      "model": "small",
+      "audio_sha256": "dfdf80127eeb9f032f9dc02d3161e68de5409c82d0d5fd3647fcd3d9406ff252",
+      "reference": "No se ha confirmado lluvia.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "names",
+      "model": "small",
+      "audio_sha256": "08369264b411b406d96458017fecd7a5b63d1cbb3adb357f70262cea785956d0",
+      "reference": "Quiero la previsión para Lovaina, Bélgica, no para Bruselas.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "numbers",
+      "model": "small",
+      "audio_sha256": "a617e3e95ed910cfda6be49df6a01c0ba5f79cabb4a58c82fe64b6bb536096e1",
+      "reference": "Una receta para dos personas, no para ocho, sin frutos secos.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "date",
+      "model": "small",
+      "audio_sha256": "5801d7737ff377c1b596ab9b6d82e18ee24583fb378afcea19332fa2ed18e979",
+      "reference": "El dieciséis de octubre de dos mil veintiséis a las nueve y media.",
+      "error": "recognition_unavailable"
+    },
+    {
+      "case": "uncertainty",
+      "model": "small",
+      "audio_sha256": "581d0cea4359f84d838e3bf51f1f1093e51134770c0b5f7066516493f591164d",
+      "reference": "No puedo confirmar ese dato. La temperatura es de siete coma cinco grados Celsius.",
+      "error": "recognition_unavailable"
+    }
+  ],
+  "physical_i7": "pending",
+  "human_accuracy": "not_accepted"
+}
