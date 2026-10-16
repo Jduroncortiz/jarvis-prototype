@@ -1,0 +1,16 @@
+{
+  "source_sha": "c3aaf2beaaa731b464dcf0a0bf9e4eab278c274a",
+  "kind": "LOCAL AUTOMATED CHECKS, NOT DOCKER EXECUTION OR I7 ACCEPTANCE",
+  "windows": {"tests": 312, "passed": 312, "skipped": 0, "seconds": 138.415},
+  "linux_wsl_ubuntu_24_04": {"tests": 312, "passed": 305, "skipped": 7, "seconds": 155.648,
+    "skip_reason": "Compose CLI unavailable inside the isolated WSL test environment; Compose checks ran on Windows."},
+  "browser": {"engine": "Edge via Playwright", "viewports": [[1280, 900], [390, 844]],
+    "result": "passed", "provider": "synthetic", "audio": "synthetic, not Piper"},
+  "compose_config": {"fake_tools_search_voice": "passed", "local_app_lan_https_voice": "passed"},
+  "reader_deadline": {"budget_seconds": 0.45, "tolerance_seconds": 0.35, "maximum_seconds": 0.8,
+    "regression_in_both_full_suites": "passed", "assertion_relaxed": false},
+  "docker_build_start_health_chat": "pending: Docker daemon unavailable on agent",
+  "external_live_weather_search": "not run in this continuation; controlled fixtures are not live evidence",
+  "i7_conversational_block_acceptance": "pending independent physical reproduction",
+  "i7_quality_continuity_sufficiency_performance": "pending separate evaluation; local semantic failures retained"
+}
