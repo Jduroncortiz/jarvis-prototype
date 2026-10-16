@@ -65,16 +65,16 @@ class JarvisRequestHandler(BaseHTTPRequestHandler):
         self.close_connection = True
         self._send_json({"error": "Sesión requerida."}, 401)
 
-    def _read_json(self):
+    def _read_json(self, max_bytes=MAX_BODY_BYTES):
         lengths = self.headers.get_all("Content-Length", [])
         if self.headers.get("Transfer-Encoding") is not None:
             raise RequestBodyError("Transfer-Encoding no admitido.", HTTPStatus.BAD_REQUEST)
         if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit():
             raise RequestBodyError("Content-Length inválido.", HTTPStatus.BAD_REQUEST)
         digits = lengths[0].lstrip("0") or "0"
-        limit = str(MAX_BODY_BYTES)
+        limit = str(max_bytes)
         if len(digits) > len(limit) or (len(digits) == len(limit) and digits > limit):
-            raise RequestBodyError("El cuerpo supera 64 KiB.", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            raise RequestBodyError("El cuerpo supera el límite de este endpoint.", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         length = int(digits)
         self.connection.settimeout(BODY_READ_TIMEOUT_SECONDS)
         try:
@@ -159,8 +159,10 @@ def make_server(settings: Settings):
     if server.auth.ready:
         server.sessions = Sessions(server.store, provider, ToolsClient(settings.tools_token_file) if settings.tools_token_file else None, server.auth)
         from jarvis.voice.service import VoiceService
+        from jarvis.recognition.service import RecognitionService
         server.voice = VoiceService(server.sessions)
-        server.auth.on_revoke = lambda owner: (server.sessions.revoke(owner), server.voice.cancel(owner))
+        server.recognition = RecognitionService(server.sessions)
+        server.auth.on_revoke = lambda owner: (server.sessions.revoke(owner), server.voice.cancel(owner), server.recognition.cancel(owner))
     if hasattr(provider, "control_key"):
         server.access = AccessPolicy(settings.admin_token_file, settings.public_origin)
         provider.control_key = server.access.token

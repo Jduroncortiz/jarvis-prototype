@@ -102,6 +102,16 @@ with tempfile.TemporaryDirectory() as directory:
     server=make_server(Settings('127.0.0.1',8093,'fake-test','test','ERROR',state_dir=directory,public_origin='http://127.0.0.1:8093'))
     server.coordinator._provider=server.sessions.provider=Provider()
     server.sessions.tools=Tools()
+    if os.getenv('JARVIS_TEST_RECOGNITION') == '1':
+        from jarvis.recognition.base import Transcript, RecognitionError
+        class RecognitionFixture:
+            def transcribe(self, audio, deadline, check, cancelled):
+                for _ in range(10):
+                    check()
+                    if cancelled.wait(.02):
+                        raise RecognitionError('recognition_cancelled',409)
+                return Transcript('Mañana hará frío en Lovaina. No ocho, sino dos.',.2,len(audio)/32000)
+        server.recognition.provider=RecognitionFixture()
     if os.getenv('JARVIS_TEST_VOICE') == '1':
         import io
         import wave

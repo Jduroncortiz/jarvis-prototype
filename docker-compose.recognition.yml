@@ -1,0 +1,18 @@
+# Append AFTER voice and the existing overlays; no published port or egress.
+services:
+  jarvis-web:
+    build:
+      context: .
+      dockerfile: deploy/Recognition.Dockerfile
+    image: jarvis-prototype:local-recognition
+    environment:
+      JARVIS_RECOGNITION_DIR: /recognition
+    volumes:
+      - type: bind
+        source: ${JARVIS_RECOGNITION_DIR:-/srv/data/jarvis/recognition}
+        target: /recognition
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 1536m
+    pids_limit: 64

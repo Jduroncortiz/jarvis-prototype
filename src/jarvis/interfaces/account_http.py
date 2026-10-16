@@ -16,6 +16,9 @@ from jarvis.interfaces.ui import NAV, UI_CSS, UI_JS
 from jarvis.models.errors import ModelError, ModelBusy
 from jarvis.voice.base import VoiceError
 from jarvis.interfaces.voice_ui import VOICE_JS
+from jarvis.recognition.base import RecognitionError
+from jarvis.recognition.whisper import MAX_UPLOAD_BYTES
+from jarvis.interfaces.conversation_page import CONVERSATION_HTML, CONVERSATION_JS, CAPTURE_JS, CAPTURE_WORKLET
 
 
 class AccountRequestHandler(JarvisRequestHandler):
@@ -74,7 +77,7 @@ class AccountRequestHandler(JarvisRequestHandler):
             status = error.status
         elif isinstance(error, ConversationNotFound):
             status = 404
-        elif isinstance(error, (RequestBodyError, ModelError, VoiceError)):
+        elif isinstance(error, (RequestBodyError, ModelError, VoiceError, RecognitionError)):
             status = error.status
         else:
             status = 400
@@ -82,6 +85,7 @@ class AccountRequestHandler(JarvisRequestHandler):
 
     def do_GET(self):
         pages = {"/": CHAT_HTML, "/index.html": CHAT_HTML, "/login": LOGIN_HTML,
+                 '/conversation': CONVERSATION_HTML,
                  "/settings": SETTINGS_HTML, "/account": ACCOUNT_HTML, "/admin": ADMIN_HTML}
         if self.path in pages:
             # Under the HTTPS configuration, redirect before rendering any password
@@ -94,6 +98,9 @@ class AccountRequestHandler(JarvisRequestHandler):
             return
         if self.path == '/voice.js':
             self._send_text(VOICE_JS, 'text/javascript; charset=utf-8')
+            return
+        if self.path in ('/conversation.js','/capture.js','/capture-worklet.js'):
+            self._send_text({'/conversation.js':CONVERSATION_JS,'/capture.js':CAPTURE_JS,'/capture-worklet.js':CAPTURE_WORKLET}[self.path], 'text/javascript; charset=utf-8')
             return
         if self.path in ("/ui.css", "/ui.js"):
             self._send_text(UI_CSS if self.path == "/ui.css" else UI_JS,
@@ -111,6 +118,8 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self._send_json({"preferences": auth.preferences(owner), "effective_options": auth.effective(owner), "limits": auth.limits()})
             elif self.path == '/api/voice/settings':
                 self._send_json(self.server.voice.settings(owner))
+            elif self.path == '/api/recognition/settings':
+                self._send_json(self.server.recognition.settings(owner))
             elif self.path == "/api/admin/users":
                 self._send_json({"users": auth.users()})
             elif self.path == "/api/settings":
@@ -131,7 +140,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                                  "operation": self.server.sessions.operation(conversation["id"], owner)})
             else:
                 self._send_json({"error": "No encontrado."}, 404)
-        except (AuthError, ValueError, ModelError, VoiceError) as error:
+        except (AuthError, ValueError, ModelError, VoiceError, RecognitionError) as error:
             self._failure(error)
 
     def do_POST(self):
@@ -149,13 +158,14 @@ class AccountRequestHandler(JarvisRequestHandler):
             admin = self.path.startswith("/api/admin/") or self.path in ("/api/settings", "/api/models/activate", "/api/limits")
             actor = self._session(mutation=True, admin=admin)
             token, owner = self.token, actor["id"]
-            body = self._read_json()
+            body = self._read_json(MAX_UPLOAD_BYTES) if self.path == '/api/recognition' else self._read_json()
             # Reading a slow body must not authorize a now-revoked session.
             actor = self._session(mutation=True, admin=admin)
             if self.path == "/api/logout":
                 auth.logout(token)
                 self.server.sessions.revoke(owner)
                 self.server.voice.cancel(owner)
+                self.server.recognition.cancel(owner)
                 self._cookie()
                 self._send_json({"logged_out": True})
             elif self.path == "/api/password":
@@ -167,6 +177,13 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self._send_json({"preferences": auth.update_preferences(owner, body, self.path.endswith("/reset"))})
             elif self.path == '/api/voice/settings':
                 self._send_json(self.server.voice.settings(owner, body))
+            elif self.path == '/api/recognition':
+                result = self.server.recognition.transcribe(owner,body,lambda: self._guard(token))
+                self._send_json({'text':result.text,'transcription_seconds':result.seconds,
+                                 'audio_seconds':result.audio_seconds,'metrics':result.metrics})
+            elif self.path == '/api/recognition/cancel':
+                from jarvis.recognition.service import identifier
+                self._send_json({'cancelled':self.server.recognition.cancel(owner,identifier(body.get('request_id')))})
             elif self.path == '/api/voice/cancel':
                 from uuid import UUID
                 identifier = body.get('request_id')
@@ -255,6 +272,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                 action = parts[3]
                 if action == "delete":
                     self.server.voice.cancel(owner)
+                    self.server.recognition.cancel(owner)
                     self.server.sessions.delete(parts[2], owner)
                     self._send_json({"deleted": True})
                 elif action == "options":
@@ -280,5 +298,5 @@ class AccountRequestHandler(JarvisRequestHandler):
                     raise ConversationNotFound("Conversación no encontrada.")
             else:
                 self._send_json({"error": "No encontrado."}, 404)
-        except (AuthError, ValueError, ModelError, VoiceError, InterruptedError) as error:
+        except (AuthError, ValueError, ModelError, VoiceError, RecognitionError, InterruptedError) as error:
             self._failure(error)

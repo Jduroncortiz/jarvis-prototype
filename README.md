@@ -2,6 +2,8 @@
 
 Lectura sin anotaciones del coordinador: [entrega A y restauración](docs/response-reading.md).
 Longitud y continuaciones dentro de un plazo absoluto: [entrega B](docs/response-budgets.md).
+Compositor de voz optativo, reconocimiento exclusivamente local y transición
+HTTPS: [entrega C, validación y restauración](docs/voice-conversation.md).
 
 Conversación sin cuotas de herramientas heredadas y recuperación explícita de
 parciales: [corrección, límites y validación física](docs/conversation-completion-delivery.md).

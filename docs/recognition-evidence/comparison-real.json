@@ -1,0 +1,244 @@
+{
+  "machine": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "corpus": {
+    "version": 1,
+    "language": "es",
+    "rubric": {
+      "semantic": "Nombres, cifras y negaciones intactos; cualquier sustitución se registra como fallo, aunque WER sea bajo.",
+      "review": "La persona revisa antes de enviar. Una prueba sintética no acepta precisión del micrófono."
+    },
+    "cases": [
+      {
+        "id": "manana",
+        "text": "Mañana hará frío."
+      },
+      {
+        "id": "ano",
+        "text": "El año próximo viajaré a España."
+      },
+      {
+        "id": "minima",
+        "text": "La mínima será de siete grados y medio."
+      },
+      {
+        "id": "negation",
+        "text": "No se ha confirmado lluvia."
+      },
+      {
+        "id": "names",
+        "text": "Quiero la previsión para Lovaina, Bélgica, no para Bruselas."
+      },
+      {
+        "id": "numbers",
+        "text": "Una receta para dos personas, no para ocho, sin frutos secos."
+      },
+      {
+        "id": "date",
+        "text": "El dieciséis de octubre de dos mil veintiséis a las nueve y media."
+      },
+      {
+        "id": "uncertainty",
+        "text": "No puedo confirmar ese dato. La temperatura es de siete coma cinco grados Celsius."
+      }
+    ]
+  },
+  "source": "Piper synthetic",
+  "preparation": [],
+  "results": [
+    {
+      "case": "manana",
+      "model": "base",
+      "audio_sha256": "2621128ac0839229e9fc49c3ad37ad0516f6b59ad5713d338d998f210327effe",
+      "reference": "Mañana hará frío.",
+      "text": "mañana a la frío.",
+      "transcription_seconds": 16.615964480000002,
+      "audio_seconds": 1.219,
+      "real_time_factor": 13.630815816242823,
+      "metrics": {
+        "model": "base",
+        "sampled_peak_rss_kib": 378268
+      },
+      "word_errors": 2,
+      "reference_words": 3,
+      "exact_words": false
+    },
+    {
+      "case": "ano",
+      "model": "base",
+      "audio_sha256": "fe499fc83fd942ba8dbea2f95830b4a6220a63591844f7cab217574edba447b5",
+      "reference": "El año próximo viajaré a España.",
+      "text": "El año próximo viajaré a España.",
+      "transcription_seconds": 15.531662847000007,
+      "audio_seconds": 2.124625,
+      "real_time_factor": 7.310307864682006,
+      "metrics": {
+        "model": "base",
+        "sampled_peak_rss_kib": 378460
+      },
+      "word_errors": 0,
+      "reference_words": 6,
+      "exact_words": true
+    },
+    {
+      "case": "minima",
+      "model": "base",
+      "audio_sha256": "741c150787b9417cadc96012656a994e73179346c135e160a98d13092d68486c",
+      "reference": "La mínima será de siete grados y medio.",
+      "text": "La mínima será de siete grados y medio.",
+      "transcription_seconds": 16.73634684000001,
+      "audio_seconds": 2.3568125,
+      "real_time_factor": 7.101263609217963,
+      "metrics": {
+        "model": "base",
+        "sampled_peak_rss_kib": 378476
+      },
+      "word_errors": 0,
+      "reference_words": 8,
+      "exact_words": true
+    },
+    {
+      "case": "negation",
+      "model": "base",
+      "audio_sha256": "dfdf80127eeb9f032f9dc02d3161e68de5409c82d0d5fd3647fcd3d9406ff252",
+      "reference": "No se ha confirmado lluvia.",
+      "text": "No se ha confirmado el lluvia.",
+      "transcription_seconds": 15.088386620999984,
+      "audio_seconds": 1.5325,
+      "real_time_factor": 9.84560301533441,
+      "metrics": {
+        "model": "base",
+        "sampled_peak_rss_kib": 378452
+      },
+      "word_errors": 1,
+      "reference_words": 5,
+      "exact_words": false
+    },
+    {
+      "case": "names",
+      "model": "base",
+      "audio_sha256": "08369264b411b406d96458017fecd7a5b63d1cbb3adb357f70262cea785956d0",
+      "reference": "Quiero la previsión para Lovaina, Bélgica, no para Bruselas.",
+      "text": "Quiero la previsión para lo vaina, Bélgica, no para Bruselas.",
+      "transcription_seconds": 17.332202174999964,
+      "audio_seconds": 3.274,
+      "real_time_factor": 5.2938919288332205,
+      "metrics": {
+        "model": "base",
+        "sampled_peak_rss_kib": 378748
+      },
+      "word_errors": 2,
+      "reference_words": 9,
+      "exact_words": false
+    },
+    {
+      "case": "numbers",
+      "model": "base",
+      "audio_sha256": "a617e3e95ed910cfda6be49df6a01c0ba5f79cabb4a58c82fe64b6bb536096e1",
+      "reference": "Una receta para dos personas, no para ocho, sin frutos secos.",
+      "text": "Una receta para dos personas, no para ocho sin frutos secos.",
+      "transcription_seconds": 15.499493866000023,
+      "audio_seconds": 3.4829375,
+      "real_time_factor": 4.450121159509759,
+      "metrics": {
+        "model": "base",
+        "sampled_peak_rss_kib": 378732
+      },
+      "word_errors": 0,
+      "reference_words": 11,
+      "exact_words": true
+    },
+    {
+      "case": "date",
+      "model": "base",
+      "audio_sha256": "5801d7737ff377c1b596ab9b6d82e18ee24583fb378afcea19332fa2ed18e979",
+      "reference": "El dieciséis de octubre de dos mil veintiséis a las nueve y media.",
+      "text": "el 16 de octubre de 2026 a las 9 de inmedia.",
+      "transcription_seconds": 16.743663508999987,
+      "audio_seconds": 3.4133125,
+      "real_time_factor": 4.905400108838551,
+      "metrics": {
+        "model": "base",
+        "sampled_peak_rss_kib": 378656
+      },
+      "word_errors": 7,
+      "reference_words": 13,
+      "exact_words": false
+    },
+    {
+      "case": "uncertainty",
+      "model": "base",
+      "audio_sha256": "581d0cea4359f84d838e3bf51f1f1093e51134770c0b5f7066516493f591164d",
+      "reference": "No puedo confirmar ese dato. La temperatura es de siete coma cinco grados Celsius.",
+      "text": "No puedo confirmar ese dato. La temperatura es de 7,5 °C.",
+      "transcription_seconds": 16.38961532899998,
+      "audio_seconds": 4.78325,
+      "real_time_factor": 3.4264601116395714,
+      "metrics": {
+        "model": "base",
+        "sampled_peak_rss_kib": 378772
+      },
+      "word_errors": 5,
+      "reference_words": 14,
+      "exact_words": false
+    },
+    {
+      "case": "manana",
+      "model": "small",
+      "audio_sha256": "2621128ac0839229e9fc49c3ad37ad0516f6b59ad5713d338d998f210327effe",
+      "reference": "Mañana hará frío.",
+      "error": "recognition_failed"
+    },
+    {
+      "case": "ano",
+      "model": "small",
+      "audio_sha256": "fe499fc83fd942ba8dbea2f95830b4a6220a63591844f7cab217574edba447b5",
+      "reference": "El año próximo viajaré a España.",
+      "error": "recognition_failed"
+    },
+    {
+      "case": "minima",
+      "model": "small",
+      "audio_sha256": "741c150787b9417cadc96012656a994e73179346c135e160a98d13092d68486c",
+      "reference": "La mínima será de siete grados y medio.",
+      "error": "recognition_failed"
+    },
+    {
+      "case": "negation",
+      "model": "small",
+      "audio_sha256": "dfdf80127eeb9f032f9dc02d3161e68de5409c82d0d5fd3647fcd3d9406ff252",
+      "reference": "No se ha confirmado lluvia.",
+      "error": "recognition_failed"
+    },
+    {
+      "case": "names",
+      "model": "small",
+      "audio_sha256": "08369264b411b406d96458017fecd7a5b63d1cbb3adb357f70262cea785956d0",
+      "reference": "Quiero la previsión para Lovaina, Bélgica, no para Bruselas.",
+      "error": "recognition_failed"
+    },
+    {
+      "case": "numbers",
+      "model": "small",
+      "audio_sha256": "a617e3e95ed910cfda6be49df6a01c0ba5f79cabb4a58c82fe64b6bb536096e1",
+      "reference": "Una receta para dos personas, no para ocho, sin frutos secos.",
+      "error": "recognition_failed"
+    },
+    {
+      "case": "date",
+      "model": "small",
+      "audio_sha256": "5801d7737ff377c1b596ab9b6d82e18ee24583fb378afcea19332fa2ed18e979",
+      "reference": "El dieciséis de octubre de dos mil veintiséis a las nueve y media.",
+      "error": "recognition_failed"
+    },
+    {
+      "case": "uncertainty",
+      "model": "small",
+      "audio_sha256": "581d0cea4359f84d838e3bf51f1f1093e51134770c0b5f7066516493f591164d",
+      "reference": "No puedo confirmar ese dato. La temperatura es de siete coma cinco grados Celsius.",
+      "error": "recognition_failed"
+    }
+  ],
+  "physical_i7": "pending",
+  "human_accuracy": "not_accepted"
+}
