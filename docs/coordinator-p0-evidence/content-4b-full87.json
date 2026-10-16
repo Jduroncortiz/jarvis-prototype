@@ -1,0 +1,204 @@
+{
+  "code_sha": "ceb5f42ad8e66a3f457aa87207795b299566f4df",
+  "worktree_dirty": false,
+  "profile": {
+    "id": "qwen35-4b-hauhaucs-q4km",
+    "display_name": "Qwen3.5 4B HauhauCS Aggressive Q4_K_M",
+    "repository": "HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive",
+    "revision": "c09cdbcdb1fefad6d335809d445621b5f5ba0c6e",
+    "model_file": "Qwen3.5-4B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf",
+    "model_bytes": 2707513696,
+    "model_sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+    "architecture": "qwen35",
+    "template_sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
+    "reasoning_mode": "direct",
+    "context_tokens": 2048,
+    "output_tokens": 128,
+    "reserve_tokens": 16,
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "top_p": 1,
+      "top_k": 40,
+      "min_p": 0
+    },
+    "deployment_memory_mib": 6144,
+    "alias": "qwen35-4b-hauhaucs-q4km",
+    "template_source": "gguf"
+  },
+  "when": "2026-10-15T17:36:21.390023+00:00",
+  "kind": "REAL GGUF / CONTROLLED TOOLS / NOT DOCKER OR I7",
+  "sampling": {
+    "temperature": 0,
+    "seed": 42,
+    "top_p": 1,
+    "top_k": 40,
+    "min_p": 0
+  },
+  "content_tokens": 192,
+  "deadline_seconds": 120,
+  "cases": [
+    {
+      "id": "incident-87-full",
+      "private": true,
+      "request_sha256": "602885a0e9046089847c1d87658087d75403729dfb97ed056f22779c73f8ffee",
+      "conditions": [
+        {
+          "mode": "direct",
+          "status": "stop",
+          "error_code": null,
+          "seconds": 29.1614,
+          "counts": {
+            "inferences": 1
+          },
+          "same_input_as_automatic": null,
+          "response_sha256": "1bb5231da97fe30042467843f26acc706df3adcde39d68f0fcb6ef94ed32b678",
+          "response_chars": 656,
+          "calls": [
+            {
+              "purpose": "chat",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "seed": 42,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0
+              },
+              "seconds": 29.1614,
+              "prompt_tokens": 272,
+              "completion_tokens": 185,
+              "truncated": false,
+              "error_code": null,
+              "input_sha256": "050bba4a1dd073e8fb00b134dd8af9ff15f29f13a7989eb03fa47cad2e4dff72"
+            }
+          ],
+          "actions": [],
+          "failures": []
+        },
+        {
+          "mode": "disabled",
+          "status": "stop",
+          "error_code": null,
+          "seconds": 30.3864,
+          "counts": {
+            "steps": 0,
+            "queries": 0,
+            "inferences": 1
+          },
+          "same_input_as_automatic": null,
+          "response_sha256": "8b46bf09b499b99ce243c743a13d676a8806fe261d46d1872e9d283d14d0176b",
+          "response_chars": 705,
+          "calls": [
+            {
+              "purpose": "chat",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "seconds": 29.9811,
+              "prompt_tokens": 272,
+              "completion_tokens": 185,
+              "truncated": false,
+              "error_code": null,
+              "input_sha256": "050bba4a1dd073e8fb00b134dd8af9ff15f29f13a7989eb03fa47cad2e4dff72"
+            }
+          ],
+          "actions": [],
+          "failures": []
+        },
+        {
+          "mode": "automatic",
+          "status": "stop",
+          "error_code": null,
+          "seconds": 51.2263,
+          "counts": {
+            "steps": 0,
+            "queries": 0,
+            "inferences": 2
+          },
+          "same_input_as_automatic": null,
+          "response_sha256": "c8df7cd078db57e919b1a66620cb0360774401e8316f01a5a2a1ab5d52516463",
+          "response_chars": 221,
+          "calls": [
+            {
+              "purpose": "context",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "seconds": 30.6907,
+              "prompt_tokens": 617,
+              "completion_tokens": 75,
+              "truncated": false,
+              "error_code": null,
+              "input_sha256": "481bf15e61fb619a045036fdfa14ee85492b515065886a4fcbe937267ff53f9f"
+            },
+            {
+              "purpose": "chat",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "seconds": 20.0563,
+              "prompt_tokens": 423,
+              "completion_tokens": 56,
+              "truncated": false,
+              "error_code": null,
+              "input_sha256": "ebdd8e6f182d4502077235c64ef9a06d8b1395489df65281c3ccbf8f9abca638"
+            }
+          ],
+          "actions": [],
+          "failures": []
+        },
+        {
+          "mode": "automatic-payload-replay",
+          "status": "stop",
+          "error_code": null,
+          "seconds": 21.3785,
+          "counts": {
+            "inferences": 1
+          },
+          "same_input_as_automatic": true,
+          "response_sha256": "9f39a35b91c44c3e777944d77b40adb7617ffea7b45b0e78893d4aeb2b743cb0",
+          "response_chars": 172,
+          "calls": [
+            {
+              "purpose": "chat",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "seconds": 21.3784,
+              "prompt_tokens": 423,
+              "completion_tokens": 56,
+              "truncated": false,
+              "error_code": null,
+              "input_sha256": "ebdd8e6f182d4502077235c64ef9a06d8b1395489df65281c3ccbf8f9abca638"
+            }
+          ],
+          "actions": [],
+          "failures": []
+        }
+      ]
+    }
+  ],
+  "completed": true,
+  "limitations": "Raw reports private; manual refusal/quality assessment required. Tool calls controlled, not live search."
+}

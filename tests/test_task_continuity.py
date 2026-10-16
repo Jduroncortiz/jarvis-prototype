@@ -15,8 +15,11 @@ def forecast(arguments):
             'timezone': 'UTC', 'date': arguments.get('date') or
             (datetime.now(timezone.utc).date()+timedelta(days=arguments['day_offset'])).isoformat(),
             'request': arguments, 'values': {k: 10 for k in FIELDS},
+            'identity': {'name': arguments['location'].split(',')[0], 'aliases': [],
+                         'qualifiers': arguments['location'].split(',')[1:]},
             'units': {k: v[0] for k, v in FIELDS.items()}},
-            'sources': [{'url': 'https://api.open-meteo.com/v1/forecast', 'provider': 'Open-Meteo'}]}
+            'sources': [{'url': 'https://api.open-meteo.com/v1/forecast', 'provider': 'Open-Meteo',
+                         'fetched_at': datetime.now(timezone.utc).isoformat()}]}
 
 
 class TaskTest(unittest.TestCase):
@@ -39,10 +42,10 @@ class TaskTest(unittest.TestCase):
             execute = Mock(side_effect=lambda a, _: forecast(a['arguments']))
             resolver = self.resolver([proposed], execute)
             list(resolver.run(message, {'task': prior, 'turn': 1}))
-            self.assertEqual(execute.call_args.args[0]['arguments']['day_offset'], 1)
+            self.assertEqual(resolver.task['resolved_arguments']['day_offset'], 1)
             prior = resolver.task
             self.assertEqual(prior['entities']['location'], location)
-            self.assertEqual(resolver.budget.counts['inferences'], 1)
+            self.assertEqual(resolver.budget.counts['inferences'], 0 if message == 'Y en Lovaina?' else 1)
 
     def test_wrong_search_can_reclassify_and_failed_weather_revises(self):
         args = {'location': 'Lovaina', 'day_offset': 0}
@@ -51,7 +54,7 @@ class TaskTest(unittest.TestCase):
                                    {'state': 'failed', 'errors': ['network_failed']}, forecast(revised)])
         resolver = self.resolver([{'goal': 'weather', 'tool': 'weather', 'arguments': args},
                                   {'goal': 'weather', 'tool': 'weather', 'arguments': revised}], execute)
-        events = list(resolver.run('Cual es el clima de hoy en Lovaina?',
+        events = list(resolver.run('Cual es el clima de hoy?',
                                   initial={'tool': 'search', 'query': 'clima Lovaina', 'url': None}))
         self.assertEqual(execute.call_count, 3)
         self.assertEqual(events[-1]['state'], 'api_data')
@@ -89,14 +92,14 @@ class TaskTest(unittest.TestCase):
                                   'goal': 'current', 'tool': 'clarify',
                                   'arguments': {'question': 'Que entidad quieres consultar?'}}], Mock())
         list(resolver.run('Ahora quiero noticias de esa organizacion', {'task': prior, 'turn': 2}))
-        self.assertEqual(resolver.task['need'], 'noticias de una entidad ambigua')
+        self.assertEqual(resolver.task['need'], 'Ahora quiero noticias de esa organizacion')
         self.assertEqual(resolver.task['entities'], {})
         self.assertEqual(resolver.task['constraints'], {})
         self.assertEqual(resolver.task['turn'], 2)
 
     def test_read_evaluation_can_request_reclassification_not_only_empty_search(self):
         from test_adaptive_core import judgment, page
-        arguments = {'location': 'Lovaina, Belgica', 'day_offset': 0}
+        arguments = {'location': 'Lovaina', 'day_offset': 0}
         action = {'tool': 'weather', 'arguments': arguments}
         execute = Mock(side_effect=[page(), forecast(arguments)])
         resolver = self.resolver([judgment('retry', 'irrelevant', action), {'goal': 'weather', **action}], execute)

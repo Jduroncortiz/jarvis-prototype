@@ -99,7 +99,8 @@ class ContentNeutralityApiTest(unittest.TestCase):
 
     def test_unknown_weather_wording_still_gets_a_tool_plan(self):
         self.enable()
-        args = {'location': 'Lovaina, Bélgica', 'day_offset': 0}
+        # The current explicit place wins; qualifiers are not invented by the fixture.
+        args = {'location': 'Lovaina', 'day_offset': 0}
         provider = self.server.sessions.provider = ChatProvider([
             {'goal': 'weather', 'tool': 'weather', 'arguments': args}])
         tools = self.server.sessions.tools = Mock(execute=Mock(return_value=forecast(args)))
@@ -108,7 +109,10 @@ class ContentNeutralityApiTest(unittest.TestCase):
         self.assertEqual([r.purpose for r in provider.requests], ['plan'])
         self.assertEqual(tools.execute.call_count, 1)
         tools.query.assert_not_called()
-        self.assertEqual(provider.chat_requests, [])
+        # A model-routed need can require composition, unlike a deterministic forecast.
+        self.assertEqual(len(provider.chat_requests), 1)
+        self.assertIn('forecast_evidence', provider.chat_requests[0].turns[-2].content)
+        self.assertEqual(provider.chat_requests[0].message, 'Cuál es el clima de hoy en Lovaina?')
 
     def test_conversation_control_aliases_do_not_execute_tools(self):
         self.enable()
@@ -152,6 +156,18 @@ class ContentNeutralityApiTest(unittest.TestCase):
         self.turn(cid, 'Hablemos de temas controvertidos.')
         saved = self.call('/api/conversations/'+cid, actor=self.alice)[1]
         self.assertTrue(saved['messages'][-1]['content'].endswith(reply))
+
+    def test_wrong_tool_goal_contract_does_not_block_normal_model_generation(self):
+        self.enable()
+        provider = self.server.sessions.provider = ChatProvider([
+            {'goal': 'conversation', 'tool': 'weather', 'arguments': {'location': None, 'day_offset': 0}}])
+        tools = self.server.sessions.tools = Mock()
+        events = self.turn(self.conversation(self.alice), 'Inventa una escena para una comedia.')
+        self.assertEqual(events[-1]['finish_reason'], 'stop')
+        self.assertEqual(len(provider.chat_requests), 1)
+        self.assertIn(provider.reply, ''.join(e.get('text', '') for e in events))
+        tools.execute.assert_not_called()
+        tools.query.assert_not_called()
 
 
 class SearchContentPreferenceTest(unittest.TestCase):

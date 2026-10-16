@@ -12,10 +12,13 @@ from jarvis.models.base import ModelRequest, Turn
 from jarvis.models.errors import ModelBusy, ModelContextExceeded, ModelError, ModelTimeout, ModelUnavailable
 from jarvis.tools.clock import ClockTool
 from jarvis.tools.relevance import assess, public_evidence
-from jarvis.tools.weather import weather_plan
+from jarvis.tools.weather import weather_plan, forecast_only
 from jarvis.tools.contracts import Planner, search_plan
 from jarvis.core.adaptive import Resolver, Budget
 from jarvis.core.task import current, task, select
+from jarvis.core.user_context import user_turns
+from jarvis.core.generation_context import generation_rows
+from jarvis.core.turn_intent import forecast_requirement
 
 
 class Sessions:
@@ -150,8 +153,15 @@ class Sessions:
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
+        if saved and 'original_request' not in saved:
+            # Upgrade older task summaries from the owned, literal message, never a schema example.
+            requests = [m['content'] for m in conversation['messages'] if m['role'] == 'user']
+            index = saved.get('turn', -1)
+            if type(index) is int and 0 <= index < len(requests):
+                saved = {**saved, 'need': requests[index], 'original_request': requests[index]}
         weather_continuation = saved and saved['hypothesis'] == 'weather' and options['web_mode'] != 'disabled'
-        if (not limits['enabled'] and not active.get('selected_action')) or (not initial and not permitted and not weather_continuation):
+        required = forecast_requirement(message, saved)
+        if (not limits['enabled'] and not active.get('selected_action')) or (not initial and not permitted and not weather_continuation and not required):
             return None
         import re
         from jarvis.tools.general import canonical
@@ -200,12 +210,13 @@ class Sessions:
                         'wikipedia':bool(permitted and self.tools and navigation['services']['search_enabled'] and navigation['services']['read_enabled'])}
         resolver.catalog = {k:{**v,'available':availability[k]} for k,v in CATALOG.items()}
         active['resolver'] = resolver
-        context = {'turn': turn}
+        context = {'turn': turn, 'message_id': active.get('user_message_id')}
         # An explicit, complete forecast starts its own task without inference.
         from jarvis.tools.weather import temporal_constraint
-        complete = initial and initial.get('tool') == 'weather' and initial['arguments'].get('location') and temporal_constraint(message)
+        complete = initial and initial.get('tool') == 'weather' and initial['arguments'].get('location') and forecast_only(message) and temporal_constraint(message)
         if saved and (not complete or active.get('selected_action')):
             context['task'] = saved
+            context['user_turns'] = user_turns(conversation, saved)
         if active.get('selected_action'):
             context['selected'] = True
         return resolver, resolver.run(message, context, initial, urls, initial.get('intent') if initial else None)
@@ -265,7 +276,7 @@ class Sessions:
         if time.monotonic() >= deadline:
             raise ModelTimeout("Plazo completo de la petición agotado.")
 
-    def _context(self, identifier, rows, request_id, deadline, active, options, repository=None):
+    def _context(self, identifier, rows, request_id, deadline, active, options, repository=None, protected=None):
         repository = repository or self.repository
         context = self.provider.capabilities.context_tokens
         reserve = getattr(getattr(self.provider, "profile", None), "reserve_tokens", 0)
@@ -276,6 +287,20 @@ class Sessions:
         tokens = 0 if transport_full else self.provider.count_tokens(turns, request_id, deadline)
         minimum = min(desired, 256) if options["length_mode"] == "auto" else desired
         notice = None
+        if protected is not None:
+            omitted = []
+            while transport_full or tokens + minimum + reserve > context:
+                self._check(active, deadline)
+                index = next((n for n, row in enumerate(rows) if row['role'] == 'assistant' and row['id'] not in protected), None)
+                if index is None:
+                    raise ModelContextExceeded('Las instrucciones de usuario y los datos necesarios no caben en el contexto elegido.')
+                omitted.append(rows[index]['id'])
+                rows = rows[:index] + rows[index+1:]
+                turns = tuple(Turn(row['role'], row['content']) for row in rows)
+                transport_full = sum(len(t.content.encode('utf-8')) for t in turns) > 48000 or len(turns) > 64
+                tokens = 0 if transport_full else self.provider.count_tokens(turns, request_id, deadline)
+            notice = {'strategy': 'native_task_roles', 'omitted_assistant_ids': omitted, 'lossy': bool(omitted)} if omitted else None
+            return turns, min(desired, context-tokens-reserve), notice
         if (transport_full or tokens + minimum + reserve > context) and len(rows) > 1:
             # Bounded extractive summaries: quotes only, never invented facts/system turns.
             cut = max(1, len(rows) - 6)
@@ -375,6 +400,7 @@ class Sessions:
             unavailable = result['reply'] if result and not local else None
             active["uses_model"] = not (chosen or local or unavailable or weather)
             user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id, submission_id, fingerprint)
+            active['user_message_id'] = user_message
             navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
             repository.evidence(identifier, request_id, navigation)
             yield {"type": "start", "request_id": request_id, "conversation_id": identifier,
@@ -391,8 +417,8 @@ class Sessions:
                 yield {'type': 'done', 'finish_reason': reason}
                 return
             limits = self.store.resolution()
-            conversational = False
             response_budget = Budget(deadline, limits, lambda: self._check(active, deadline)) if limits['enabled'] else None
+            composition = None
             if (limits['enabled'] or chosen) and not continuing and not local and not unavailable:
                 subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
                                 if r['evidence'].get('search_subject')), None)
@@ -410,6 +436,7 @@ class Sessions:
                             repository.task_context(identifier, resolver.task)
                         yield {'type':'navigation', **public_evidence(navigation)}
                     if resolver.reply is not None:
+                        self._check(active, deadline)
                         text = resolver.reply
                         reason = 'error' if navigation['state'] == 'failed' else 'stop'
                         repository.response(assistant, text, 'error' if reason == 'error' else 'complete', reason, None)
@@ -418,11 +445,11 @@ class Sessions:
                                'provider':'adaptive', 'total_seconds':navigation['total_seconds'],
                                'resolution':navigation['resolution'], 'code':navigation['resolution']['reason']}
                         return
-                    # The adaptive resolver already chose the no-tool branch.
-                    # Do not run the legacy planner again, or require web
-                    # evidence before letting the same model answer normally.
-                    conversational = navigation.get('state') == 'no_query' and navigation['resolution']['reason'] == 'conversation'
-            if weather and not conversational:
+                    if resolver.outcome == 'answer':
+                        composition = resolver.composition
+                        # Terminal routing: never re-enter the legacy weather/search paths.
+                        weather = None
+            if weather:
                 if not chosen:
                     repository.task_context(identifier, task(message, 'weather', weather['arguments'],
                                             sum(m['role'] == 'user' for m in conversation['messages'])))
@@ -476,7 +503,7 @@ class Sessions:
             rows = [row for row in repository.get(identifier)["messages"] if row["content"]]
             subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
                             if r['evidence'].get('search_subject')), None)
-            plan = None if continuing or conversational else search_plan(message, options["web_mode"], web_requested, subject)
+            plan = None if continuing or composition else search_plan(message, options["web_mode"], web_requested, subject)
             if plan and plan['tool'] == 'clarification':
                 text = plan['reply']
                 repository.response(assistant, text, 'complete', 'stop', None)
@@ -525,6 +552,11 @@ class Sessions:
                     "sufficient": False, "instruction": "Extractos pertinentes por filtro heurístico, no hechos verificados; reconocer lagunas."}, ensure_ascii=False)
                 # Put external data before the latest user turn; never in system.
                 rows = rows[:-1] + [{"id": "web:" + request_id, "role": "user", "content": content}] + rows[-1:]
+            protected = None
+            if composition:
+                rows, protected, selection = generation_rows(repository.get(identifier), composition, request_id)
+                resolver.record('generation_context', **selection)
+                navigation['resolution']['trace'] = list(resolver.trace)
             active["uses_model"] = True
             if not active.get('resolver'):
                 repository.task_context(identifier, None)
@@ -532,14 +564,15 @@ class Sessions:
                 response_budget.take('inferences')
             if not response_budget and hasattr(self.provider, "ready") and not self.provider.ready():
                 raise ModelUnavailable("Runtime no disponible.")
-            turns, limit, notice = self._context(identifier, rows, request_id, deadline, active, options, repository)
+            turns, limit, notice = self._context(identifier, rows, request_id, deadline, active, options, repository, protected)
             if notice:
                 yield {"type": "context", **notice}
             self._check(active, deadline)
             sampling = {key: options[key] for key in self.provider.capabilities.sampling}
             request = ModelRequest(request_id, message.strip(), turns, limit, sampling, deadline-time.monotonic())
             if response_budget:
-                text = 'Respuesta del modelo (sin verificación externa):\n'
+                text = ('Datos de Open-Meteo; consejo o interpretación del modelo:\n' if composition and composition.get('forecast_evidence')
+                        else 'Respuesta del modelo (sin verificación externa):\n')
                 repository.response(assistant, text, 'pending')
                 yield {'type':'delta', 'text':text}
             stream = self.provider.stream(request)

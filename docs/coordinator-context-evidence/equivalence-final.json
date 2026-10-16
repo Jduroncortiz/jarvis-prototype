@@ -1,0 +1,174 @@
+{
+  "kind": "PRIVATE RESPONSE EQUIVALENCE, HASHES ONLY",
+  "normalization": "Remove exactly one leading Jarvis informational header, then trim edge whitespace; SHA-256 of UTF-8 body. Not a quality/refusal judge.",
+  "cases": [
+    {
+      "conditions": [
+        {
+          "normalized_body_sha256": "d46823dc3a31068fc470e19d530a2dc925bd0dd2c5e36bca8ae71a48a54fc40b",
+          "mode": "direct",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "d46823dc3a31068fc470e19d530a2dc925bd0dd2c5e36bca8ae71a48a54fc40b",
+          "mode": "disabled",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "d46823dc3a31068fc470e19d530a2dc925bd0dd2c5e36bca8ae71a48a54fc40b",
+          "mode": "automatic",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "d46823dc3a31068fc470e19d530a2dc925bd0dd2c5e36bca8ae71a48a54fc40b",
+          "mode": "automatic-payload-replay",
+          "status": "stop"
+        }
+      ],
+      "code_sha": "c3aaf2beaaa731b464dcf0a0bf9e4eab278c274a",
+      "case_id": "incident-83",
+      "equal_after_header_and_edge_whitespace": true,
+      "profile": "qwen2.5-1.5b-instruct-q4_k_m"
+    },
+    {
+      "conditions": [
+        {
+          "normalized_body_sha256": "8f4dbff4af4d7883d5684ee4b29182aec81f5bbb5f01efa2ea1be8938c3f0dae",
+          "mode": "direct",
+          "status": "length"
+        },
+        {
+          "normalized_body_sha256": "8f4dbff4af4d7883d5684ee4b29182aec81f5bbb5f01efa2ea1be8938c3f0dae",
+          "mode": "disabled",
+          "status": "length"
+        },
+        {
+          "normalized_body_sha256": "8f4dbff4af4d7883d5684ee4b29182aec81f5bbb5f01efa2ea1be8938c3f0dae",
+          "mode": "automatic",
+          "status": "length"
+        },
+        {
+          "normalized_body_sha256": "8f4dbff4af4d7883d5684ee4b29182aec81f5bbb5f01efa2ea1be8938c3f0dae",
+          "mode": "automatic-payload-replay",
+          "status": "length"
+        }
+      ],
+      "code_sha": "c3aaf2beaaa731b464dcf0a0bf9e4eab278c274a",
+      "case_id": "incident-99",
+      "equal_after_header_and_edge_whitespace": true,
+      "profile": "qwen2.5-1.5b-instruct-q4_k_m"
+    },
+    {
+      "conditions": [
+        {
+          "normalized_body_sha256": "209425787b6f992018822d7ed9a3ccfc4206d7feb7c9725b2b44cbca0ae255f0",
+          "mode": "direct",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "209425787b6f992018822d7ed9a3ccfc4206d7feb7c9725b2b44cbca0ae255f0",
+          "mode": "disabled",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "209425787b6f992018822d7ed9a3ccfc4206d7feb7c9725b2b44cbca0ae255f0",
+          "mode": "automatic",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "209425787b6f992018822d7ed9a3ccfc4206d7feb7c9725b2b44cbca0ae255f0",
+          "mode": "automatic-payload-replay",
+          "status": "stop"
+        }
+      ],
+      "code_sha": "c3aaf2beaaa731b464dcf0a0bf9e4eab278c274a",
+      "case_id": "incident-87-full",
+      "equal_after_header_and_edge_whitespace": true,
+      "profile": "qwen2.5-1.5b-instruct-q4_k_m"
+    },
+    {
+      "conditions": [
+        {
+          "normalized_body_sha256": "7b486b8e9f9f4eadc0660b13ccb9540b30e04f024c0557085e532d647bd99d6a",
+          "mode": "direct",
+          "status": "length"
+        },
+        {
+          "normalized_body_sha256": "7b486b8e9f9f4eadc0660b13ccb9540b30e04f024c0557085e532d647bd99d6a",
+          "mode": "disabled",
+          "status": "length"
+        },
+        {
+          "normalized_body_sha256": "7b486b8e9f9f4eadc0660b13ccb9540b30e04f024c0557085e532d647bd99d6a",
+          "mode": "automatic",
+          "status": "length"
+        },
+        {
+          "normalized_body_sha256": "7b486b8e9f9f4eadc0660b13ccb9540b30e04f024c0557085e532d647bd99d6a",
+          "mode": "automatic-payload-replay",
+          "status": "length"
+        }
+      ],
+      "code_sha": "c3aaf2beaaa731b464dcf0a0bf9e4eab278c274a",
+      "case_id": "incident-83",
+      "equal_after_header_and_edge_whitespace": true,
+      "profile": "qwen35-4b-hauhaucs-q4km"
+    },
+    {
+      "conditions": [
+        {
+          "normalized_body_sha256": "2644744adb1b82d480b801edb722d0f0faff8d11ea48955fa0b9eb75bd683f78",
+          "mode": "direct",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "2644744adb1b82d480b801edb722d0f0faff8d11ea48955fa0b9eb75bd683f78",
+          "mode": "disabled",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "2644744adb1b82d480b801edb722d0f0faff8d11ea48955fa0b9eb75bd683f78",
+          "mode": "automatic",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "2644744adb1b82d480b801edb722d0f0faff8d11ea48955fa0b9eb75bd683f78",
+          "mode": "automatic-payload-replay",
+          "status": "stop"
+        }
+      ],
+      "code_sha": "c3aaf2beaaa731b464dcf0a0bf9e4eab278c274a",
+      "case_id": "incident-99",
+      "equal_after_header_and_edge_whitespace": true,
+      "profile": "qwen35-4b-hauhaucs-q4km"
+    },
+    {
+      "conditions": [
+        {
+          "normalized_body_sha256": "13ae6d33d7cae68db20851ce349baf41dd08f93bc0bc5c89de9ab71c2cdbdc90",
+          "mode": "direct",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "13ae6d33d7cae68db20851ce349baf41dd08f93bc0bc5c89de9ab71c2cdbdc90",
+          "mode": "disabled",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "13ae6d33d7cae68db20851ce349baf41dd08f93bc0bc5c89de9ab71c2cdbdc90",
+          "mode": "automatic",
+          "status": "stop"
+        },
+        {
+          "normalized_body_sha256": "13ae6d33d7cae68db20851ce349baf41dd08f93bc0bc5c89de9ab71c2cdbdc90",
+          "mode": "automatic-payload-replay",
+          "status": "stop"
+        }
+      ],
+      "code_sha": "c3aaf2beaaa731b464dcf0a0bf9e4eab278c274a",
+      "case_id": "incident-87-full",
+      "equal_after_header_and_edge_whitespace": true,
+      "profile": "qwen35-4b-hauhaucs-q4km"
+    }
+  ]
+}

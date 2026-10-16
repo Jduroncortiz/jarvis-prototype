@@ -1,6 +1,7 @@
 """Bounded public HTTP reader with DNS pinning and no proxy/environment trust."""
 from html.parser import HTMLParser
-from http.client import HTTPConnection, HTTPException
+from http.client import HTTPConnection, HTTPException, HTTPResponse
+import io
 import ipaddress
 import json
 import os
@@ -94,6 +95,8 @@ def resolve_public(host, deadline, cancel=None):
 
 class NetworkDeadline:
     """Own sockets before blocking I/O; abort without locking buffered readers."""
+    INACTIVITY_SECONDS = 3
+
     def __init__(self, deadline):
         self.deadline = deadline
         self.lock = threading.Lock()
@@ -101,6 +104,12 @@ class NetworkDeadline:
         self.expired = threading.Event()
         self.closed = False
         self.timer = None
+        self.stopping = threading.Event()
+
+    def _wait_deadline(self):
+        # Compute inside the scheduled worker, never a stale relative delay.
+        if not self.stopping.wait(max(0, self.deadline - time.monotonic())):
+            self._expire()
 
     def _close_sockets(self, interrupting=False):
         for sock in self.sockets:
@@ -128,7 +137,7 @@ class NetworkDeadline:
 
     def remaining(self):
         with self.lock:
-            return min(3, self._check_locked())
+            return min(self.INACTIVITY_SECONDS, self._check_locked())
 
     def track(self, sock):
         with self.lock:
@@ -155,7 +164,7 @@ class NetworkDeadline:
         with self.lock:
             remaining = self._check_locked()
         # The watchdog uses the full budget, not the capped socket inactivity wait.
-        self.timer = threading.Timer(remaining, self._expire)
+        self.timer = threading.Timer(0, self._wait_deadline)
         self.timer.name = "jarvis-web-deadline"
         self.timer.daemon = True
         try:
@@ -165,6 +174,7 @@ class NetworkDeadline:
         return self
 
     def close(self):
+        self.stopping.set()
         if self.timer is not None:
             self.timer.cancel()
             if self.timer.ident is not None:
@@ -174,11 +184,50 @@ class NetworkDeadline:
             self._close_sockets()
 
 
+class DeadlineReader(io.RawIOBase):
+    """Bound each raw receive, including buffered header/chunk-line parsing."""
+    def __init__(self, source, sock, guard):
+        self.source, self.sock, self.guard = source, sock, guard
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        wait = self.guard.remaining()
+        self.sock.settimeout(wait)
+        try:
+            count = self.source.readinto(buffer)
+        except TimeoutError as error:
+            # A deadline-capped socket wait can expire before the watchdog is
+            # scheduled or the OS clock reports expiry. This is not idle3 s.
+            if wait < self.guard.INACTIVITY_SECONDS:
+                self.guard._expire()
+                raise WebError('web_timeout') from error
+            raise
+        self.guard.remaining()
+        return count
+
+    def close(self):
+        try:
+            self.source.close()
+        finally:
+            super().close()
+
+
+class DeadlineSocket:
+    def __init__(self, sock, guard):
+        self.sock, self.guard = sock, guard
+
+    def makefile(self, mode):
+        return io.BufferedReader(DeadlineReader(self.sock.makefile(mode, buffering=0), self.sock, self.guard))
+
+
 class PinnedConnection(HTTPConnection):
     def __init__(self, host, address, port, timeout, tls):
         super().__init__(host, port, timeout=timeout)
         self.address, self.tls = address, tls
         self.deadline_guard = None
+        self.response_class = lambda sock, **kwargs: HTTPResponse(DeadlineSocket(sock, self.deadline_guard), **kwargs)
 
     def connect(self):
         guard = self.deadline_guard

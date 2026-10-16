@@ -11,7 +11,7 @@ import threading
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from jarvis.tools import web
 from jarvis.tools.service import Handler
@@ -178,6 +178,57 @@ class WebDeadlineTest(unittest.TestCase):
     def test_slow_chunk_metadata_cannot_hold_read1_past_deadline(self):
         with transport() as fixture:
             self.assert_aborted(fixture, "/slow-chunk")
+
+    def test_buffered_chunk_parser_enforces_deadline_with_delayed_watchdog(self):
+        original = web.NetworkDeadline._wait_deadline
+        def delayed(guard):
+            guard.stopping.wait(.6)
+            original(guard)
+        with transport() as fixture, patch.object(web.NetworkDeadline, '_wait_deadline', delayed):
+            self.assert_aborted(fixture, '/slow-chunk')
+            self.assertEqual(web.Fetcher().fetch('http://example.test/fast')['text'], 'ok')
+            self.assert_released(fixture)
+
+    def test_watchdog_wait_uses_absolute_time_when_worker_is_scheduled(self):
+        guard = web.NetworkDeadline(10)
+        with patch.object(web.time, 'monotonic', return_value=9.75), \
+             patch.object(guard.stopping, 'wait', return_value=True) as wait:
+            guard._wait_deadline()
+        wait.assert_called_once_with(.25)
+
+    def test_deadline_capped_socket_timeout_wins_watchdog_race(self):
+        guard = web.NetworkDeadline(10)
+        source = Mock()
+        source.readinto.side_effect = TimeoutError('controlled socket expiry')
+        sock = Mock()
+        reader = web.DeadlineReader(source, sock, guard)
+        try:
+            # The socket's deadline-capped wait expires before the watchdog or
+            # monotonic clock reports expiry (OS timer precision/scheduling).
+            with patch.object(web.time, 'monotonic', return_value=9.75):
+                with self.assertRaisesRegex(web.WebError, '^web_timeout$'):
+                    reader.readinto(bytearray(8))
+            sock.settimeout.assert_called_once_with(.25)
+            self.assertTrue(guard.expired.is_set())
+        finally:
+            reader.close()
+            guard.close()
+
+    def test_inactivity_timeout_does_not_expire_total_deadline(self):
+        guard = web.NetworkDeadline(10)
+        source = Mock()
+        source.readinto.side_effect = TimeoutError('controlled inactivity')
+        sock = Mock()
+        reader = web.DeadlineReader(source, sock, guard)
+        try:
+            with patch.object(web.time, 'monotonic', return_value=1):
+                with self.assertRaisesRegex(TimeoutError, 'controlled inactivity'):
+                    reader.readinto(bytearray(8))
+            sock.settimeout.assert_called_once_with(3)
+            self.assertFalse(guard.expired.is_set())
+        finally:
+            reader.close()
+            guard.close()
 
     def test_https_slow_headers_and_buffered_body_are_interruptible(self):
         original_context = ssl.create_default_context

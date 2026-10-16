@@ -1,0 +1,7 @@
+{
+  "backend": "duckduckgo-html",
+  "query": "Open-Meteo forecast documentation",
+  "safesearch_parameter": "kp=-2",
+  "error": "http_202",
+  "seconds": 0.4951
+}

@@ -29,6 +29,7 @@ class PlannerTest(unittest.TestCase):
         self.assertEqual(search_plan('Que es Intel Core?', 'automatic')['tool'], 'wikipedia')
         self.assertEqual(search_plan('Resume https://example.org/report', 'automatic')['tool'], 'read')
         self.assertEqual(search_plan('Y sus consecuencias?', 'requested', True)['tool'], 'clarification')
+        self.assertEqual(search_plan('Busca sus consecuencias', 'requested', True)['tool'], 'clarification')
         follow = search_plan('Y sus consecuencias?', 'automatic', previous='Comision Europea decision 2026')
         self.assertIn('Comision Europea decision 2026', follow['query'])
         self.assertNotIn('HISTORIAL PRIVADO', follow['query'])

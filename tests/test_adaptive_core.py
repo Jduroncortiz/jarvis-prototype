@@ -146,6 +146,7 @@ class AdaptiveTest(unittest.TestCase):
         from jarvis.tools.weather import FIELDS
         action={'tool':'weather','arguments':{'location':'Lovaina, Belgica','day_offset':1}}
         result={'data':{'kind':'forecast','location':'Leuven, Belgium','timezone':'UTC',
+                        'identity': {'name':'Lovaina', 'aliases':['Leuven'], 'country':'Belgica', 'country_code':'BE'},
                         'date':(datetime.now(timezone.utc).date()+timedelta(days=1)).isoformat(),
                         'request':dict(action['arguments']), 'values':{k:10 for k in FIELDS},
                         'units':{k:unit for k,(unit,_,_) in FIELDS.items()}}, 'sources':[{'provider':'Open-Meteo'}]}
@@ -165,7 +166,10 @@ class AdaptiveTest(unittest.TestCase):
                          {'goal':'weather','tool':'weather','arguments':{'location':'Lovaina','day_offset':1,'date':7}}):
             r,_,execute=self.resolver([proposed],[])
             events=list(r.run('Me interesa una respuesta actual'))
-            self.assertEqual(events[-1]['state'],'failed')
+            self.assertEqual(events[-1]['state'],'no_query')
+            self.assertTrue(any(e['kind'] == 'failure' for e in r.trace))
+            self.assertEqual(r.outcome, 'answer')
+            self.assertIsNone(r.reply)  # Never publish the malformed decision as text.
             execute.assert_not_called()
         with self.assertRaises(ValueError):strict_json('['*2000+'0'+']'*2000)
 

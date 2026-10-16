@@ -1,0 +1,62 @@
+{
+  "tool": "weather",
+  "state": "api_data",
+  "reply": "Previsión para Lovaina, Bélgica, 2026-10-16: llovizna ligera. Mínima 12.8 °C; máxima 19.4 °C. Probabilidad máxima de precipitación 92 %; viento máximo 22.3 km/h. Fuente: Open-Meteo.",
+  "found": [],
+  "read": [],
+  "data": {
+    "kind": "forecast",
+    "location": "Lovaina, Bélgica",
+    "date": "2026-10-16",
+    "timezone": "Europe/Brussels",
+    "identity": {
+      "id": 2792482,
+      "name": "Lovaina",
+      "country": "Bélgica",
+      "country_code": "BE",
+      "aliases": [
+        "Lovaina",
+        "Leuven"
+      ],
+      "qualifiers": [
+        "Bélgica",
+        "BE",
+        "Flandes",
+        "Belgium",
+        "Flanders"
+      ]
+    },
+    "request": {
+      "location": "Leuven, Belgium",
+      "day_offset": 1
+    },
+    "values": {
+      "temperature_2m_min": 12.8,
+      "temperature_2m_max": 19.4,
+      "precipitation_probability_max": 92,
+      "wind_speed_10m_max": 22.3
+    },
+    "units": {
+      "temperature_2m_min": "°C",
+      "temperature_2m_max": "°C",
+      "precipitation_probability_max": "%",
+      "wind_speed_10m_max": "km/h"
+    },
+    "description": "llovizna ligera"
+  },
+  "weather_location": "Lovaina, BE",
+  "error": null,
+  "errors": [],
+  "sources": [
+    {
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=50.87959&longitude=4.70093&timezone=Europe%2FBrussels&start_date=2026-10-16&end_date=2026-10-16&daily=temperature_2m_min%2Ctemperature_2m_max%2Cprecipitation_probability_max%2Cwind_speed_10m_max%2Cweather_code&temperature_unit=celsius&wind_speed_unit=kmh",
+      "title": "Open-Meteo: Lovaina, Bélgica",
+      "status": "api_data",
+      "provider": "Open-Meteo",
+      "date": "2026-10-16",
+      "fetched_at": "2026-10-15T16:44:56.395662+00:00",
+      "cached": false
+    }
+  ],
+  "probe_seconds": 1.2081
+}

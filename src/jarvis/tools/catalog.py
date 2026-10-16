@@ -42,7 +42,8 @@ def validate(action, goal, allowed_urls=()):
         if not isinstance(args, dict) or set(args) != {'question'} or not isinstance(args['question'], str) or not 1 <= len(args['question']) <= 240:
             raise ValueError('invalid_clarification')
         return action
-    if tool == 'answer' and goal == 'conversation' and args == {}:
+    # Goal describes the user's need, not whether another tool call is necessary.
+    if tool == 'answer' and args == {}:
         return action
     if tool not in GOALS[goal]:
         raise ValueError('tool_intent_mismatch')
