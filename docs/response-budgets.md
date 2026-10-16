@@ -81,7 +81,8 @@ correctas y diff correcto. La primera suite Windows ejecutó 364 pruebas con dos
 fallos: una expectativa antigua de cabeceras (actualizada al contrato A) y una
 carrera socket/watchdog que liberaba el ID antes de cancelar. Se corrigió la
 ruta de timeout sin relajar la aserción de reinicio; 26 pruebas del grupo pasan.
-La repetición completa Linux se publica en los resultados del PR. No se acepta
+La repetición completa Ubuntu WSL/Python3.12 ejecutó 364 pruebas en 160,692 s:
+357 correctas y siete omitidas por CLI Compose ausente. No se acepta
 la suite original como verde ni se oculta el incidente HTTP Windows de #43.
 Daemon Docker ausente: imágenes, reinicio y GGUF reales de esta revisión
 pendientes. Las pruebas sintéticas no aceptan calidad ni rendimiento del 4B.
