@@ -6,6 +6,7 @@ preserved unless the user explicitly starts a different authored request.
 import re
 
 from jarvis.tools.clock import normalize
+from jarvis.presentation import presented
 
 
 HEADERS = ('Respuesta del modelo (sin verificación externa):\n',
@@ -13,11 +14,7 @@ HEADERS = ('Respuesta del modelo (sin verificación externa):\n',
 
 
 def response_text(value):
-    text = value or ''
-    for header in HEADERS:
-        if text.startswith(header):
-            text = text[len(header):]
-    return text.strip()
+    return presented(value)[0].strip()
 
 
 def resumable(row):

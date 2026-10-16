@@ -638,10 +638,10 @@ class Sessions:
                 navigation.setdefault('resolution', {}).setdefault('trace', []).append(entry)
                 repository.evidence(identifier, request_id, navigation)
             if response_budget:
-                text = ('Datos de Open-Meteo; consejo o interpretación del modelo:\n' if composition and composition.get('forecast_evidence')
-                        else 'Respuesta del modelo (sin verificación externa):\n')
-                repository.response(assistant, text, 'pending')
-                yield {'type':'delta', 'text':text}
+                from jarvis.presentation import WEATHER_LABEL, MODEL_LABEL
+                navigation['presentation'] = {'label': WEATHER_LABEL if composition and composition.get('forecast_evidence') else MODEL_LABEL}
+                repository.evidence(identifier, request_id, navigation)
+                yield {'type': 'navigation', **public_evidence(navigation)}
             stream = self.provider.stream(request)
             for delta in stream:
                 self._check(active, deadline)
