@@ -397,7 +397,8 @@ class Sessions:
             if len(message.encode("utf-8")) > 4096:
                 raise ValueError("Mensaje supera el límite de 4 KiB; dividirlo en turnos.")
             options = self.auth.effective(owner, conversation["options"]) if self.auth else {**self.store.options(), **conversation["options"]}
-            deadline = time.monotonic() + options["timeout"]
+            request_started = time.monotonic()
+            deadline = request_deadline = request_started + options["timeout"]
             self._check(active, deadline)
             saved_task = current(conversation.get('task_context'), sum(m['role'] == 'user' for m in conversation['messages']))
             chosen = select(saved_task, message, clarification)
@@ -470,7 +471,7 @@ class Sessions:
                             repository.task_context(identifier, resolver.task)
                         yield {'type':'navigation', **public_evidence(navigation)}
                     if resolver.reply is not None:
-                        self._check(active, deadline)
+                        self._check(active, request_deadline if resolver.task_status == 'no_progress' else deadline)
                         text = resolver.reply
                         reason = 'error' if navigation['state'] == 'failed' else 'stop'
                         repository.response(assistant, text, 'error' if reason == 'error' else 'complete', reason, None)
@@ -510,12 +511,12 @@ class Sessions:
                 text = result.get('reply') or result.get('error') or 'Previsión no disponible; no se han obtenido datos.'
                 reason = 'error' if result.get('error') else 'stop'
                 repository.response(assistant, text, 'complete' if reason == 'stop' else 'error', reason, None)
-                navigation['total_seconds'] = round(options['timeout'] - (deadline - time.monotonic()), 4)
+                navigation['total_seconds'] = round(time.monotonic()-request_started, 4)
                 repository.evidence(identifier, request_id, navigation)
                 yield {'type': 'delta', 'text': text}
                 yield {'type': 'done', 'finish_reason': reason, 'usage': None, 'truncated': False,
                        'provider': 'local-tool', 'tool_seconds': result.get('tool_seconds'),
-                       'total_seconds': round(options['timeout'] - (deadline - time.monotonic()), 4),
+                       'total_seconds': round(time.monotonic()-request_started, 4),
                        'code': 'capability_unavailable' if result.get('state') == 'unsupported' else reason}
                 return
             if local or unavailable:
@@ -626,7 +627,7 @@ class Sessions:
             if reason not in ("stop", "length"):
                 raise ModelError("El proveedor no envió una finalización válida.")
             repository.response(assistant, text, "complete", reason, usage)
-            navigation['total_seconds'] = round(options['timeout'] - (deadline - time.monotonic()), 4)
+            navigation['total_seconds'] = round(time.monotonic()-request_started, 4)
             if response_budget:
                 navigation['resolution'] = {'trace': navigation.get('resolution', {}).get('trace', []) + [{'kind':'finish','reason':'conversation'}],
                                             'counts':dict(response_budget.counts), 'inference_usage':response_budget.usage,
@@ -636,13 +637,14 @@ class Sessions:
             yield {"type": "done", "finish_reason": reason, "usage": usage, "truncated": reason == "length",
                    'task_status':'resolved' if reason == 'stop' else 'incomplete',
                    'tool_seconds': navigation.get('tool_seconds'),
-                   'total_seconds': round(options['timeout'] - (deadline - time.monotonic()), 4)}
+                   'total_seconds': round(time.monotonic()-request_started, 4)}
         except (ModelError, ValueError, InterruptedError) as error:
             if assistant is None:
                 raise
             reason = "cancelled" if active["cancel"].is_set() else "timeout" if isinstance(error, ModelTimeout) else "error"
             if isinstance(error, TaskLimit):
                 active['uses_model'] = False
+                reason = 'stop'
                 text = 'He detenido este intento: se agotó el presupuesto de la tarea. Puedes iniciar una nueva tarea.'
                 resolver = active.get('resolver')
                 if resolver:
@@ -661,8 +663,8 @@ class Sessions:
                 repository.evidence(identifier, request_id, navigation)
                 yield {"type": "navigation", **navigation}
             if assistant is not None:
-                repository.response(assistant, text, reason, reason, usage)
-            yield {"type": "done", "finish_reason": reason, "error": str(error), "code": getattr(error, "code", reason),
+                repository.response(assistant, text, 'complete' if isinstance(error, TaskLimit) else reason, reason, usage)
+            yield {"type": "done", "finish_reason": reason, "error": None if isinstance(error, TaskLimit) else str(error), "code": getattr(error, "code", reason),
                    'task_status':'no_progress' if isinstance(error, TaskLimit) else 'cancelled' if reason == 'cancelled' else 'error'}
         except GeneratorExit:
             reason = "cancelled"

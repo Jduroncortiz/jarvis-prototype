@@ -222,6 +222,21 @@ class ClarificationApiTest(unittest.TestCase):
         self.assertNotEqual(self.saved(cid)['id'], before['id'])
         self.assertEqual(self.saved(cid)['progress']['counts']['inferences'], 1)
 
+    def test_exhausted_active_time_is_no_progress_not_timeout_or_model_refusal(self):
+        self.enable()
+        cid = self.conversation(self.alice)
+        self.server.sessions.provider = Decisions([clarify()])
+        self.run_turn(cid, 'Propón una receta.')
+        saved = self.saved(cid)
+        saved['progress']['active_seconds'] = ACTIVE_SECONDS
+        self.server.sessions.owned(self.users['alice']).task_context(cid, saved)
+        p = self.server.sessions.provider = Decisions([])
+        events = self.run_turn(cid, 'dos')
+        self.assertEqual(events[-1]['task_status'], 'no_progress')
+        self.assertEqual(events[-1]['finish_reason'], 'stop')
+        self.assertEqual(p.requests, [])
+        self.assertIn('presupuesto', ''.join(e['text'] for e in events if e['type'] == 'delta'))
+
     def test_unicode_question_survives_sse_sqlite_and_reload(self):
         self.enable()
         value = '¿El año próximo, mañana o después?'
