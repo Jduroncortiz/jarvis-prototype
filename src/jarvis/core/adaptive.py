@@ -56,24 +56,33 @@ def diagnostic_proposal(value):
 
 class Budget:
     def __init__(self, deadline, limits, check):
-        self.deadline, self.limits, self.check = deadline, limits, check
+        self.request_deadline, self.limits, self.check = deadline, limits, check
         self.counts = dict.fromkeys(('steps', 'queries', 'inferences'), 0)
         self.usage = []
         self.scope = None
+        self.routing = False
+
+    @property
+    def deadline(self):
+        if self.scope and not self.routing:
+            return min(self.request_deadline, self.scope.started+ACTIVE_SECONDS-self.scope.base_seconds)
+        return self.request_deadline
 
     def remaining(self):
         self.check()
-        remaining = self.deadline - time.monotonic()
-        if remaining <= 0:
+        now = time.monotonic()
+        if self.request_deadline <= now:
             raise ModelTimeout('Plazo total de resolución agotado.')
-        return remaining
+        if self.deadline <= now:
+            raise TaskLimit('Presupuesto de tiempo activo de la tarea agotado.')
+        return self.deadline - now
 
     def take(self, *names):
         self.remaining()
         if any(self.counts[n] >= self.limits[n] for n in names):
             raise Exhausted('Presupuesto de resolución agotado; no se verificó una respuesta completa.')
         if self.scope:
-            self.scope.reserve(names, self.deadline-time.monotonic())
+            self.scope.reserve(names, self.deadline-time.monotonic(), routing=self.routing)
         for name in names:
             self.counts[name] += 1
 
@@ -552,7 +561,6 @@ class Resolver:
         self.progress = Progress(previous, self.persist)
         repeated = self.progress.receive(previous.get('pending'), message, self.message_id)
         self.budget.scope = self.progress
-        self.budget.deadline = min(self.budget.deadline, time.monotonic()+max(0, ACTIVE_SECONDS-self.progress.base_seconds))
         try:
             if repeated:
                 self.no_progress('clarification_repeated')
@@ -581,8 +589,14 @@ class Resolver:
                 self.record('task_update', relation='continue', hypothesis=self.goal, source='explicit_constraints')
             elif context.get('task'):
                 self.stage = 'context'
-                yield self.snapshot('planning')
-                action = self.continuity(message, self.task, context.get('recent_reply'), context.get('inline_allowed', True))
+                # Task identity is not known yet. One routing inference uses this
+                # request's original ceiling; continue must then pass the old quota.
+                self.budget.routing = True
+                try:
+                    yield self.snapshot('planning')
+                    action = self.continuity(message, self.task, context.get('recent_reply'), context.get('inline_allowed', True))
+                finally:
+                    self.budget.routing = False
             elif initial:
                 self.goal, action = initial_action(initial)
                 self.goal = goal or self.goal

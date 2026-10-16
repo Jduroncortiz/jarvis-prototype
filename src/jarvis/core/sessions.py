@@ -19,7 +19,7 @@ from jarvis.core.task import current, task, select
 from jarvis.core.user_context import user_turns
 from jarvis.core.generation_context import generation_rows
 from jarvis.core.turn_intent import forecast_requirement
-from jarvis.core.clarifications import Progress, TaskLimit, ACTIVE_SECONDS
+from jarvis.core.clarifications import Progress, TaskLimit
 
 
 class Sessions:
@@ -449,8 +449,7 @@ class Sessions:
                 active['continuation_progress'] = progress
                 response_budget = response_budget or Budget(deadline, limits, lambda: self._check(active, deadline))
                 response_budget.scope = progress
-                deadline = min(deadline, time.monotonic()+max(0, ACTIVE_SECONDS-progress.base_seconds))
-                response_budget.deadline = deadline
+                deadline = response_budget.deadline
             composition = None
             if (limits['enabled'] or chosen) and not continuing and not local and not unavailable:
                 subject = next((r['evidence'].get('search_subject') for r in reversed(conversation['web_runs'])
@@ -460,9 +459,9 @@ class Sessions:
                 if cycle:
                     resolver, events = cycle
                     response_budget = resolver.budget
-                    deadline = min(deadline, response_budget.deadline)
+                    deadline = min(request_deadline, response_budget.deadline)
                     for state in events:
-                        deadline = min(deadline, response_budget.deadline)
+                        deadline = min(request_deadline, response_budget.deadline)
                         navigation = {**navigation, **state}
                         if initial and initial.get('query'):
                             navigation['search_subject'] = initial['query']
@@ -606,6 +605,13 @@ class Sessions:
             self._check(active, deadline)
             sampling = {key: options[key] for key in self.provider.capabilities.sampling}
             request = ModelRequest(request_id, message.strip(), turns, limit, sampling, deadline-time.monotonic())
+            if response_budget:
+                entry = {'kind': 'generation_budget', 'timeout_seconds': round(request.timeout, 4),
+                         'request_remaining_seconds': round(request_deadline-time.monotonic(), 4)}
+                if active.get('resolver'):
+                    active['resolver'].record('generation_budget', **{k:v for k,v in entry.items() if k != 'kind'})
+                navigation.setdefault('resolution', {}).setdefault('trace', []).append(entry)
+                repository.evidence(identifier, request_id, navigation)
             if response_budget:
                 text = ('Datos de Open-Meteo; consejo o interpretación del modelo:\n' if composition and composition.get('forecast_evidence')
                         else 'Respuesta del modelo (sin verificación externa):\n')

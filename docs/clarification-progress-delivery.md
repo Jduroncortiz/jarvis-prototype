@@ -1,5 +1,9 @@
 # Aclaraciones sin bucles
 
+Corrección posterior de plazos, desde47ad611: [deadline de petición/tarea,
+investigación HTTP Windows y prueba física](task-deadline-correction.md).
+Las mediciones GGUF de este documento son históricas, no validan ese arreglo.
+
 Rama `codex/clarification-progress`, basada exactamente en
 `0b7e85f3d8534c6cee3752b17e993c2a22bbed69` (#42). PR separado, en borrador.
 Sin merge ni cierres. [Diseño e investigación previos](clarification-progress-design.md).

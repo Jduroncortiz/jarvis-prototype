@@ -4,7 +4,7 @@ import json
 import threading
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from jarvis.core.adaptive import Resolver, Budget, PortableDecider, strict_json, weather_check
 from jarvis.models.base import ModelResponse
@@ -123,8 +123,8 @@ class AdaptiveTest(unittest.TestCase):
 
     def test_deadline_and_cancel_propagate_without_workers(self):
         r, _, execute = self.resolver([], [])
-        r.budget.deadline = time.monotonic()-1
-        with self.assertRaises(ModelTimeout): list(r.run('Busca NASA', initial={'tool':'search','query':'NASA','url':None}))
+        with patch('time.monotonic', return_value=r.budget.request_deadline+1), self.assertRaises(ModelTimeout):
+            list(r.run('Busca NASA', initial={'tool':'search','query':'NASA','url':None}))
         execute.assert_not_called()
         r, _, execute = self.resolver([], [])
         r.budget.check = Mock(side_effect=InterruptedError('cancelled'))

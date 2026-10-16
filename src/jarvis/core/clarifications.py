@@ -72,15 +72,16 @@ class Progress:
         self.value['active_seconds'] = round(self.base_seconds+time.monotonic()-self.started, 6)
         return copy.deepcopy(self.value)
 
-    def reserve(self, names, remaining=120):
-        if self.document()['active_seconds'] >= ACTIVE_SECONDS:
+    def reserve(self, names, remaining=120, *, routing=False):
+        if not routing and self.document()['active_seconds'] >= ACTIVE_SECONDS:
             raise TaskLimit('Presupuesto de tiempo activo de la tarea agotado.')
         if any(self.value['counts'][n] >= LIMITS[n] for n in names):
             raise TaskLimit('Presupuesto acumulado de la tarea agotado.')
         for name in names:
             self.value['counts'][name] += 1
         if 'inferences' in names or 'steps' in names:
-            self.value['inflight_seconds'] = min(remaining, max(0, ACTIVE_SECONDS-self.document()['active_seconds']))
+            self.value['inflight_seconds'] = (remaining if routing else
+                min(remaining, max(0, ACTIVE_SECONDS-self.document()['active_seconds'])))
         self.commit()  # Persist reservations before provider/network I/O.
 
     def complete(self):
