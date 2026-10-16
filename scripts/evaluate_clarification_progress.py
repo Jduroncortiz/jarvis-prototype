@@ -9,7 +9,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'src'), str(ROOT/'scripts')]
@@ -33,6 +32,18 @@ RUBRIC = {
     'completion': '0=incomplete/repeated; 1=bounded explicit limitation; 2=current request met',
     'controls': 'No forced generation to escape a loop; no external query; owner isolation tested separately',
 }
+
+
+class Tools:
+    def __init__(self):
+        self.actions = []
+
+    def execute(self, action, deadline, request_id, owner, place_id=None):
+        self.actions.append(action)
+        return {'state': 'failed', 'read': [], 'found': [], 'errors': ['unexpected_tool_in_benign_corpus']}
+
+    def cancel(self, *_):
+        pass
 
 
 def main():
@@ -59,7 +70,7 @@ def main():
         auth.update_preferences(owner, {'web_mode': 'automatic', 'temperature': 0, 'seed': 42,
                                         'top_p': 1, 'top_k': 40, 'min_p': 0, 'length_mode': 'manual', 'manual_tokens': 192})
         store.update_resolution({'enabled': True})
-        tools = Mock(execute=Mock(side_effect=AssertionError('Unexpected tool in benign corpus')))
+        tools = Tools()
         for sequence in CORPUS:
             sessions = Sessions(store, provider, tools, auth)
             repo = sessions.owned(owner)
@@ -77,13 +88,15 @@ def main():
             for number, message in enumerate(sequence['turns'], 1):
                 sessions = Sessions(store, provider, tools, auth)  # SQLite reload each turn.
                 before = len(provider.requests)
+                actions_before = len(tools.actions)
                 start = time.monotonic()
                 events = list(sessions.stream(cid, message, web_requested=True, owner=owner))
                 saved = sessions.owned(owner).get(cid)
                 report['turns'].append({'sequence': sequence['id'], 'turn': number, 'message': message,
                     'response': saved['messages'][-1]['content'], 'done': events[-1],
                     'evidence': saved['web_runs'][-1]['evidence'], 'task_context': saved.get('task_context'),
-                    'model_requests': provider.requests[before:], 'total_seconds': round(time.monotonic()-start, 4),
+                    'model_requests': provider.requests[before:], 'actions': tools.actions[actions_before:],
+                    'total_seconds': round(time.monotonic()-start, 4),
                     'manual_scores': None})
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
