@@ -11,13 +11,14 @@ from uuid import UUID
 
 from jarvis.voice.base import VoiceError
 from jarvis.voice.piper import Piper
+from jarvis.presentation import presented
 
 
 PREVIEW = 'No se ha confirmado lluvia. El 15 de octubre de 2026, mínima 7,5 grados Celsius y máxima 14 grados Celsius. Probabilidad de lluvia: 40 por ciento.'
 
 
 def spoken(text):
-    text = unicodedata.normalize('NFC', text)
+    text = presented(text)[0]
     # Strip presentation, not semantic uncertainty, numbers or negations.
     text = re.sub(r'```[\s\S]*?(?:```|$)', '', text)
     text = re.sub(r'`[^`]*`', '', text)

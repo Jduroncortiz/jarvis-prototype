@@ -4,6 +4,7 @@ import time
 from uuid import uuid4
 from jarvis.state import validate_options
 from jarvis.text import nfc
+from jarvis.presentation import presented
 
 
 class Conversations:
@@ -65,6 +66,8 @@ class Conversations:
                 message['submission_id'] = submissions.get(message['request_id'])
                 from jarvis.core.conversation_flow import resumable
                 message['continuable'] = resumable(message)
+                if message['role'] == 'assistant':
+                    message['display_content'], message['presentation_label'] = presented(message['content'])
             result["summaries"] = [{**dict(row), "covered": json.loads(row["covered"])} for row in
                                    db.execute("SELECT * FROM summaries WHERE conversation_id=? ORDER BY id", (identifier,))]
             result["web_runs"] = [{"request_id": row["request_id"], "evidence": json.loads(row["evidence"])} for row in
