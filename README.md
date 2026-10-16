@@ -1,5 +1,8 @@
 # Jarvis Prototype
 
+Corrección de #43: [plazo original de petición, cambio de tarea e investigación
+separada del aborto HTTP Windows](docs/task-deadline-correction.md).
+
 Corrección separada de #42: [progreso de aclaraciones, pruebas y actualización
 con restauración](docs/clarification-progress-delivery.md). Detener un bucle no
 equivale a resolver la petición ni a una negativa del modelo.
