@@ -280,4 +280,3 @@ class ClarificationApiTest(unittest.TestCase):
                 self.assertTrue(''.join(e['text'] for e in events if e['type'] == 'delta').endswith('Texto del proveedor: el año próximo. ¡Sin cambios!'))
                 self.assertEqual(events[-1]['task_status'], 'resolved')
                 tools.execute.assert_not_called()
-

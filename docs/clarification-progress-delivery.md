@@ -66,7 +66,8 @@ se declaran resueltos los fallos semánticos históricos de #42.
 
 Código de producción final: `36b3512e05813b4c3047eaaf7d5702aa017aa56e`.
 El commit `18d62747080f64f9640fedbae52039684cb8458e` cambia sólo el arnés de
-evidencia, no el código de producción. La publicación posterior añade documentación.
+evidencia, no el código de producción. La publicación posterior añade documentación
+y elimina una línea vacía final de una prueba, sin cambios funcionales.
 
 - Ubuntu 24.04 WSL/Python 3.12: **329 ejecutadas, 322 correctas, 7 omitidas**,
   187,631 s. Omisiones: CLI Compose ausente en WSL; no equivalen a pruebas Docker.
@@ -92,6 +93,11 @@ evidencia, no el código de producción. La publicación posterior añade docume
   [móvil](clarification-progress-evidence/mobile.png).
 - `git diff --check` correcto. No cambia ningún overlay, dependencia, peso,
   plantilla, muestreo de producción, autenticación ni control de red.
+
+Tras reanudar la publicación: 17 regresiones correctas (10,094 s), ambos
+Compose revalidados y diff completo contra la base sin errores de formato.
+El código de producción coincide con el ya ensayado; no se repiten ni se
+reetiquetan las mediciones GGUF anteriores. Docker continúa sin daemon.
 
 La reproducción del mismo arnés anterior sobre el núcleo `3c5d9b0` conserva
 [tres IDs iguales y llamadas 1/1/0](clarification-progress-evidence/controlled-after.json),
