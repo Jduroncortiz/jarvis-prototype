@@ -12,6 +12,8 @@ SETTINGS_HTML = """<!doctype html><html lang="es"><meta charset="utf-8">
 <label>Longitud<select name="length_mode"><option value="auto">Automática</option><option value="manual">Manual</option></select></label>
 <label>Límite manual (tokens)<input name="manual_tokens" type="number" min="1" max="1536"></label>
 <label>Plazo total (segundos)<input name="timeout" type="number" min="1" max="120"></label>
+<label>Modo de plazo<select name="deadline_mode"><option value="standard">Estándar</option><option value="extended">Extendido</option></select></label>
+<label>Plazo extendido (s)<input name="extended_timeout" type="number" min="1" max="300"></label>
 <label>Temperatura<input name="temperature" type="number" min="0" max="2" step="0.05"></label>
 <label>Top P<input name="top_p" type="number" min="0.01" max="1" step="0.01"></label>
 <label>Top K<input name="top_k" type="number" min="1" max="100"></label>
@@ -50,7 +52,9 @@ async function poll(){try{await refresh()}catch(e){q('#notice').textContent='Est
 sessionReady.then(async()=>{await refresh(true);polling=setTimeout(poll,2000)}).catch(showError);
 q('#profile').onchange=()=>{selectedByUser=true;buttons()};
 q('#limits').onsubmit=async e=>{e.preventDefault();let p=Object.fromEntries(new FormData(e.target));for(let k in p)p[k]=Number(p[k]);try{await api('/api/limits',p);q('#notice').textContent='Límites guardados';await refresh(true)}catch(e){showError(e)}};
-q('#options').onsubmit=async e=>{e.preventDefault();let body=Object.fromEntries(new FormData(e.target));for(let k of ['manual_tokens','timeout','temperature','top_p','top_k','min_p','seed'])body[k]=Number(body[k]);try{await api('/api/settings',body);q('#notice').textContent='Configuración guardada';await refresh(true)}catch(e){q('#notice').textContent=e.message}};
+q('#options').onsubmit=async e=>{e.preventDefault();let body=Object.fromEntries(new FormData(e.target));for(let k of ['manual_tokens','timeout','extended_timeout','temperature','top_p','top_k','min_p','seed'])body[k]=Number(body[k]);try{await api('/api/settings',body);q('#notice').textContent='Configuración guardada';await refresh(true)}catch(e){q('#notice').textContent=e.message}};
 q('#services').onsubmit=async e=>{e.preventDefault();const body={search_backend:e.target.elements.search_backend.value};for(const key of ['search_enabled','read_enabled','weather_enabled'])body[key]=e.target.elements[key].checked;try{await api('/api/admin/services',body);q('#notice').textContent='Servicios globales guardados';await refresh(true)}catch(e){showError(e)}};
 q('#activate').onclick=async()=>{if(sending)return;if(!intent){intent={id:crypto.randomUUID(),profile:q('#profile').value};sessionStorage.setItem('jarvis-model-operation',JSON.stringify(intent))}sending=true;buttons();try{await api('/api/models/activate',{profile:intent.profile,operation_id:intent.id});uncertain=false;await refresh()}catch(e){uncertain=true;q('#notice').textContent='No se ha confirmado la respuesta. El timeout de transporte no confirma fallo de activación. Consultando el runtime.'}finally{sending=false;buttons()}};
 </script></html>"""
+
+SETTINGS_HTML = SETTINGS_HTML.replace('<form id="limits" class="fields">', '<form id="limits" class="fields"><label>Techo extendido (s)<input name="extended_timeout" type="number" min="1" max="300" required></label>')

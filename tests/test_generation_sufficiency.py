@@ -161,8 +161,8 @@ class GenerationApiTest(unittest.TestCase):
             self.assertEqual(self.run_turn(cid, message)[-1]['finish_reason'], 'stop')
         turns = p.requests[-1].turns
         self.assertEqual([(t.role, t.content) for t in turns], [
-            ('user', messages[0]), ('assistant', 'Respuesta del modelo (sin verificación externa):\nTexto del asistente 0'),
-            ('user', messages[1]), ('assistant', 'Respuesta del modelo (sin verificación externa):\nTexto del asistente 1'),
+                ('user', messages[0]), ('assistant', 'Texto del asistente 0'),
+                ('user', messages[1]), ('assistant', 'Texto del asistente 1'),
             ('user', messages[2])])
         p = self.server.sessions.provider = Decisions([decision(relation='replace')])
         chat(p, 'Tema nuevo')

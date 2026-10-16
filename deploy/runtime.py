@@ -221,7 +221,7 @@ class Child:
 class RuntimeServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, child, upstream_port=8082, watchdog=122, profile=None):
+    def __init__(self, address, child, upstream_port=8082, watchdog=302, profile=None):
         super().__init__(address, Handler)
         self.child = child
         self.profile = profile
@@ -354,6 +354,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "profile_mismatch"}, 400)
                 return
         # One upstream operation at a time; tokenization cannot race a restart.
+        timeout_header = self.headers.get_all('X-Request-Timeout-Ms', [])
+        if len(timeout_header) > 1 or (timeout_header and (not timeout_header[0].isascii() or not timeout_header[0].isdigit() or len(timeout_header[0]) > 6)):
+            self.send_json({'error': 'invalid_deadline'}, 400)
+            return
+        timeout = min(self.server.watchdog, int(timeout_header[0])/1000 if timeout_header else 122)
+        if not 0 < timeout <= 302:
+            self.send_json({'error': 'invalid_deadline'}, 400)
+            return
         if not self.server.generation_lock.acquire(blocking=False):
             self.send_json({"error": "busy"}, 429)
             return
@@ -361,15 +369,15 @@ class Handler(BaseHTTPRequestHandler):
         timer = None
         streaming = False
         connection = HTTPConnection("127.0.0.1", self.server.upstream_port,
-                                    timeout=self.server.watchdog)
+                                    timeout=timeout)
         try:
             with self.server.state_lock:
                 connection.timeout = 2
                 generation = self.server.child.connect(connection)
-                connection.sock.settimeout(self.server.watchdog)
+                connection.sock.settimeout(timeout)
                 self.server.active_id = request_id
                 self.server.active_generation = generation
-            timer = threading.Timer(self.server.watchdog, self.server.cancel, args=(request_id,))
+            timer = threading.Timer(timeout, self.server.cancel, args=(request_id,))
             timer.daemon = True
             timer.start()
             connection.request("POST", self.path, body, {"Content-Type": "application/json"})
@@ -398,14 +406,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "upstream_too_large"}, 502)
                 return
             self.send_json(json.loads(raw), response.status)
-        except (OSError, ValueError, HTTPException):
-            if streaming:
+        except (OSError, ValueError, HTTPException) as error:
+            # Socket expiry may beat the watchdog timer. Cancel while this
+            # request still owns active_id, before finally releases the slot.
+            if streaming or isinstance(error, TimeoutError):
                 self.server.cancel(request_id)
-            else:
-                self.send_json({"error": "runtime_unavailable"}, 503)
+            if not streaming:
+                self.send_json({"error": "runtime_timeout" if isinstance(error, TimeoutError) else "runtime_unavailable"},
+                               504 if isinstance(error, TimeoutError) else 503)
         finally:
             if timer:
                 timer.cancel()
+                timer.join(timeout=2)
             connection.close()
             with self.server.state_lock:
                 if self.server.active_id == request_id:

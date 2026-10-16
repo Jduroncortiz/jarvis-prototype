@@ -11,6 +11,8 @@ CHAT_HTML = """<!doctype html><html lang="es"><meta charset="utf-8">
 <label>Longitud<select name="length_mode"><option value="auto">Automática</option><option value="manual">Manual</option></select></label>
 <label>Límite manual<input name="manual_tokens" type="number" min="1" max="1536" value="512"></label>
 <label>Plazo total (s)<input name="timeout" type="number" min="1" max="120" value="120"></label>
+<label>Modo de plazo<select name="deadline_mode"><option value="standard">Estándar</option><option value="extended">Extendido</option></select></label>
+<label>Plazo extendido (s)<input name="extended_timeout" type="number" min="1" max="300" value="300"></label>
 <label>Navegación<select name="web_mode"><option value="disabled">Desactivada</option><option value="automatic">Automática</option><option value="requested">Bajo petición</option></select></label>
 </div><button>Guardar para esta conversación</button></form></details>
 <form id="chat"><label>Mensaje<textarea id="message" required></textarea></label>
@@ -64,7 +66,7 @@ sessionReady.then(async()=>{let items=await list();let last=sessionStorage.getIt
 q('#new').onclick=async()=>{lock(true);try{let p=await api('/api/conversations',{});await load(p.id)}catch(e){lock(false);fail(e)}};
 q('#reset-task').onclick=async()=>{if(!selected||busy)return;lock(true);try{await api('/api/conversations/'+selected+'/reset-task',{});await load(selected);q('#notice').textContent='Nueva tarea; historial conservado.'}catch(e){lock(false);fail(e)}};
 q('#delete').onclick=async()=>{if(!selected||!confirm('¿Eliminar esta conversación y su historial?'))return;lock(true);try{await api('/api/conversations/'+selected+'/delete',{});selected=null;q('#history').replaceChildren();turns.clear();q('#title').textContent='Conversaciones';sessionStorage.removeItem('jarvis-conversation');let items=await list();if(items.length)await load(items[0].id);else lock(false)}catch(e){lock(false);fail(e)}};
-q('#options').onsubmit=async e=>{e.preventDefault();if(!selected||busy)return;let p=Object.fromEntries(new FormData(e.target));p.manual_tokens=Number(p.manual_tokens);p.timeout=Number(p.timeout);try{await api('/api/conversations/'+selected+'/options',p);await load(selected);q('#notice').textContent='Opciones guardadas'}catch(e){fail(e)}};
+q('#options').onsubmit=async e=>{e.preventDefault();if(!selected||busy)return;let p=Object.fromEntries(new FormData(e.target));p.manual_tokens=Number(p.manual_tokens);p.timeout=Number(p.timeout);p.extended_timeout=Number(p.extended_timeout);try{await api('/api/conversations/'+selected+'/options',p);await load(selected);q('#notice').textContent='Opciones guardadas'}catch(e){fail(e)}};
 q('#inherit').onclick=async()=>{if(!selected||busy)return;try{await api('/api/conversations/'+selected+'/reset-options',{});await load(selected)}catch(e){fail(e)}};
 function bind(item,id){for(let [key,value] of turns)if(value===item)turns.delete(key);turns.set(String(id),item);item.el.dataset.messageId=id}
 function immediateTitle(message){if(q('#title').textContent==='Nueva conversación'){const title=Array.from(message.split(/\\s+/).join(' ')).slice(0,60).join('');q('#title').textContent=title;const selectedButton=q('#list button.selected');if(selectedButton)selectedButton.textContent=title}}
@@ -79,7 +81,8 @@ const submission_id=sessionStorage.getItem(storage)||submissionKey();sessionStor
 clearTimeout(poll);followingBottom=q('#history').getBoundingClientRect().bottom<=innerHeight+100;immediateTitle(message);
 const controller=new AbortController();live={user:turn('optimistic-user','user',message),assistant:turn('optimistic-assistant','assistant'),accepted:false,done:false};
 label(live.user,'enviando');label(live.assistant,'pendiente');active=null;streaming=true;lock(true);q('#notice').textContent='';follow();
-let timer=setTimeout(async()=>{if(active)try{await api('/api/cancel',{request_id:active})}catch(e){}controller.abort()},150000);
+const seconds=Number(q('[name=deadline_mode]').value==='extended'?q('[name=extended_timeout]').value:q('[name=timeout]').value);
+let timer=setTimeout(async()=>{if(active)try{await api('/api/cancel',{request_id:active})}catch(e){}controller.abort()},(Math.min(300,Math.max(1,seconds))+30)*1000);
 try{await sessionReady;let r=await fetch('/api/conversations/'+conversation+'/stream',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':jarvisCSRF},body:JSON.stringify({message,continue:continuing,web_requested:requested,submission_id,...(clarification?{clarification}:{})}),signal:controller.signal});
 if(!r.ok)throw Error((await r.json()).error||'No disponible');
 let reader=r.body.getReader(),decoder=new TextDecoder(),buffer='';while(true){let chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let lines=buffer.split('\u005cn');buffer=lines.pop();for(let line of lines)if(line.startsWith('data: '))event(JSON.parse(line.slice(6)));if(chunk.done){if(buffer.startsWith('data: '))event(JSON.parse(buffer.slice(6)));break}}
@@ -89,6 +92,7 @@ finally{clearTimeout(timer);active=null;try{await load(conversation);if([...turn
 }
 q('#chat').onsubmit=e=>{e.preventDefault();send()};q('#continue').onclick=()=>send(true);q('#cancel').onclick=async()=>{try{await api('/api/cancel',{request_id:active});q('#notice').textContent='Cancelación solicitada; texto parcial conservado'}catch(e){fail(e)}};
 fetch('/health').then(r=>r.json()).then(p=>q('#provider').textContent=p.provider).catch(()=>{});
+const eventGeneration=event;event=function(p){eventGeneration(p);if(p.type==='generation')q('#notice').textContent=p.phase==='continuation'?'Continuando respuesta dentro del mismo plazo':'Preparando respuesta'};
 </script><script src="/voice.js"></script></html>"""
 
 CHAT_HTML = CHAT_HTML.replace('<form id="chat">', VOICE_FORM+'<form id="chat">')

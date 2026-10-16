@@ -43,6 +43,12 @@ class Provider(FakeDeterministicProvider):
         return super().generate(request)
 
     def stream(self, request):
+        if os.getenv('JARVIS_TEST_LENGTH') == '1':
+            continuation = request.message.startswith('Continúa exactamente')
+            yield ModelDelta(' despacio.' if continuation else 'El mar respira')
+            yield ModelDelta(finish_reason='stop' if continuation else 'length', prompt_tokens=100,
+                             completion_tokens=10 if continuation else min(512, request.max_tokens))
+            return
         if os.getenv('JARVIS_TEST_INLINE') == '1':
             yield ModelDelta('Mañana hará frío. El año próximo habrá otro cuento. ¡No se ha confirmado lluvia!')
             yield ModelDelta(finish_reason='stop', prompt_tokens=100, completion_tokens=40)
