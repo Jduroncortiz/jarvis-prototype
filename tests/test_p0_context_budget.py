@@ -28,7 +28,8 @@ class ContextBudgetTest(unittest.TestCase):
         self.assertTrue(all(message in '\n'.join(t.content for t in request.turns) for message in messages))
         saved = self.call('/api/conversations/'+cid, actor=self.alice)[1]
         self.assertEqual(saved['web_runs'][-1]['evidence']['resolution']['counts']['inferences'], 1)
-        self.assertIn('planning_context', str(saved['web_runs'][-1]['evidence']['resolution']))
+        self.assertIn('planning_context', str(saved['web_runs'][0]['evidence']['resolution']))
+        self.assertEqual(saved['web_runs'][-1]['evidence']['route']['kind'], 'conversation')
 
     def test_context_that_cannot_fit_content_fails_without_dropping_user_text(self):
         self.enable()

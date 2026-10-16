@@ -155,6 +155,10 @@ class SessionDeadlineTest(unittest.TestCase):
         saved = copy.deepcopy(self.saved())
         self.assertEqual(saved['progress']['active_seconds'], 7)
         self.assertEqual(saved['progress']['counts']['inferences'], 2)
+        # Exercise a genuinely pending adaptive workflow on reload. Ordinary
+        # completed writing now uses native history with a per-request budget.
+        saved['pending'] = {'field':'detail','question':'¿Qué detalle quieres cambiar?','choices':[]}
+        self.sessions.owned(self.owner).task_context(self.cid, saved)
         self.sessions = Sessions(StateStore(self.directory.name), Decisions([]), Mock(), AuthStore(self.store))
         self.assertEqual(self.saved(), saved)
         self.provider('continue', context_delay=1, generation_delay=1)
