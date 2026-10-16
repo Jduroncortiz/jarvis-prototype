@@ -1,0 +1,29 @@
+{
+  "kind": "CONTROLLED DEADLINE REGRESSIONS / LOCAL SUITES / NOT GGUF OR I7 ACCEPTANCE",
+  "base_sha": "47ad6110cb9df83f08b5dbe7971e1cc5958bc7d6",
+  "code_sha": "6252808ec94e5d394da2be7f3940e5c3c815492d",
+  "deadline_clock": "simulated monotonic, not latency measurement",
+  "cases": {
+    "previous_active_seconds": 237,
+    "current_request_seconds": 120,
+    "baseline_effective_seconds_after_immediate_replace": 3,
+    "corrected_effective_seconds_after_immediate_replace": 120,
+    "classification_5s_replace_generation_timeout": 115,
+    "classification_1s_continue_generation_timeout": 2,
+    "classification_5s_continue": "task_budget; no generation",
+    "classification_119s_replace_generation_timeout": 1,
+    "classification_121s": "request timeout; no replacement",
+    "reload_after_replacement_active_seconds": 7,
+    "reload_after_replacement_inferences": 2,
+    "cancel_replacement": "new identity and spent cost retained",
+    "unclean_routing_reservation_seconds": 120
+  },
+  "focused": {"executed": 45, "passed": 45, "seconds": 17.060},
+  "windows_unittest": {"executed": 343, "passed": 343, "seconds": 180.909, "exit_code": 0},
+  "linux_wsl_unittest": {"executed": 343, "passed": 336, "skipped": 7, "seconds": 162.828, "exit_code": 0, "skip_reason": "Docker Compose CLI missing"},
+  "separate_windows_http_probe": {"runs": 72, "received_403": 48, "aborts_10053": 24, "body_reads": 0, "server_chosen_403": 72, "exit_code": 1, "resolved": false},
+  "compose": {"fake_config": "pass", "cpu_lan_https_voice_config": "pass", "daemon": "unavailable", "build_start_health_chat": "pending"},
+  "gguf_real_new_revision": "not run",
+  "physical_i7": "pending",
+  "acceptance": {"loop_control": "controlled regressions pass", "recognized_replace_deadline": "controlled regressions pass", "semantic_topic_classification": "not accepted", "4b_performance": "not accepted", "windows_http_transport": "not accepted"}
+}

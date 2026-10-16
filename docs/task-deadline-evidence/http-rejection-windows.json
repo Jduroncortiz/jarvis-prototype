@@ -1,0 +1,660 @@
+{
+  "kind": "SYNTHETIC LOCAL HTTP / NO PRODUCTION STATE OR CREDENTIALS",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.13.2",
+  "code_sha": "6252808ec94e5d394da2be7f3940e5c3c815492d",
+  "expected_status": 403,
+  "expected_body_reads": 0,
+  "runs": [
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 1,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 2,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 3,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 4,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 5,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 6,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 7,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 8,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 9,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 10,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 11,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "http_client",
+      "attempt": 12,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 1,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 2,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 3,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 4,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 5,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 6,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 7,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 8,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 9,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 10,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 11,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "delayed_body",
+      "attempt": 12,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 1,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 2,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 3,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 4,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 5,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 6,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 7,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 8,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 9,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 10,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 11,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "origin",
+      "variant": "single_write",
+      "attempt": 12,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 1,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 2,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 3,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 4,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 5,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 6,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 7,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 8,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 9,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 10,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 11,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "http_client",
+      "attempt": 12,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 1,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 2,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 3,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 4,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 5,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 6,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 7,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 8,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 9,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 10,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 11,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "delayed_body",
+      "attempt": 12,
+      "body_reads": 0,
+      "server_status": 403,
+      "error_type": "ConnectionAbortedError",
+      "errno": 10053,
+      "winerror": 10053,
+      "traceback": "Traceback (most recent call last):\n  File \"C:\\GitHub\\jarvis-prototype\\scripts\\probe_http_rejection.py\", line 88, in main\n    response = connection.getresponse()\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 1430, in getresponse\n    response.begin()\n    ~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 331, in begin\n    version, status, reason = self._read_status()\n                              ~~~~~~~~~~~~~~~~~^^\n  File \"C:\\Python313\\Lib\\http\\client.py\", line 292, in _read_status\n    line = str(self.fp.readline(_MAXLINE + 1), \"iso-8859-1\")\n               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\socket.py\", line 719, in readinto\n    return self._sock.recv_into(b)\n           ~~~~~~~~~~~~~~~~~~~~^^^\nConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine\n"
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 1,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 2,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 3,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 4,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 5,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 6,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 7,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 8,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 9,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 10,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 11,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    },
+    {
+      "guard": "csrf",
+      "variant": "single_write",
+      "attempt": 12,
+      "body_reads": 0,
+      "server_status": 403,
+      "status": 403
+    }
+  ],
+  "worker_alive": false,
+  "all_expected": false
+}

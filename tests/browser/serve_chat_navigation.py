@@ -10,6 +10,14 @@ from jarvis.state import StateStore
 
 class Provider(FakeDeterministicProvider):
     def generate(self, request):
+        if os.getenv('JARVIS_TEST_PROGRESS') == '1' and request.purpose in ('plan', 'context'):
+            import json
+            from jarvis.models.base import ModelResponse
+            result = {'goal': 'conversation', 'tool': 'clarify', 'arguments': {
+                'field': 'servings', 'question': '¿Para cuántas personas quieres la receta?' if request.purpose == 'plan' else '¿Cuántos comensales habrá?'}}
+            if request.purpose == 'context':
+                result['relation'] = 'continue'
+            return ModelResponse('controlled-progress', json.dumps(result), 100, 40, 'stop')
         if os.getenv('JARVIS_TEST_INLINE') == '1' and request.purpose in ('plan', 'context'):
             import json
             from jarvis.models.base import ModelResponse
@@ -104,7 +112,7 @@ with tempfile.TemporaryDirectory() as directory:
                     wav.writeframes(b'\x01\x00'*22050*10)
                 return Audio(buffer.getvalue(), .4, 10)
         server.voice.provider=SpeechFixture()
-    if os.getenv('JARVIS_TEST_ADAPTIVE') == '1':
+    if os.getenv('JARVIS_TEST_ADAPTIVE') == '1' or os.getenv('JARVIS_TEST_PROGRESS') == '1':
         server.store.update_resolution({'enabled':True})
     owner=next(user['id'] for user in server.auth.users() if user['username']=='admin')
     repository=server.sessions.owned(owner)

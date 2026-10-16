@@ -1,5 +1,6 @@
 """Private, expiring task state; never a permission or a tool result."""
 import time
+import copy
 from uuid import uuid4, uuid5, UUID
 import json
 from datetime import datetime, timezone, timedelta
@@ -10,6 +11,21 @@ from jarvis.tools.places import comparison
 
 TTL = 1800
 MAX_TURNS = 4
+
+
+def continue_identity(candidate, previous):
+    """Rebind options to the stable server-owned task, retaining its expiry."""
+    if not previous:
+        return candidate
+    candidate['id'] = previous['id']
+    candidate['expires'] = previous['expires']
+    if candidate.get('pending'):
+        bound = task(candidate['need'], candidate['hypothesis'], candidate['resolved_arguments'],
+                     candidate['turn'], candidate['pending'], now=candidate['updated'], identifier=previous['id'])
+        candidate['pending'] = bound['pending']
+    if 'progress' in previous:
+        candidate['progress'] = copy.deepcopy(previous['progress'])
+    return candidate
 
 
 def current(value, turn, now=None):

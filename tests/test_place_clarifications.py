@@ -219,7 +219,9 @@ class ClarificationApiTest(unittest.TestCase):
                 events = self.run_turn(cid, 'Me refiero a ese lugar')
                 self.assertEqual(events[-1]['finish_reason'], 'error')
                 saved = self.call('/api/conversations/'+cid, actor=self.alice)[1]
-                self.assertEqual(saved['task_context'], pending)
+                self.assertEqual({k:v for k,v in saved['task_context'].items() if k not in ('progress', 'turn', 'updated')},
+                                 {k:v for k,v in pending.items() if k not in ('progress', 'turn', 'updated')})
+                self.assertEqual(saved['task_context']['progress']['counts']['inferences'], 1)
                 evidence = saved['web_runs'][-1]['evidence']
                 self.assertEqual(evidence['state'], 'failed')
                 failure = next(e for e in evidence['resolution']['trace'] if e['kind'] == 'failure')
@@ -236,8 +238,9 @@ class ClarificationApiTest(unittest.TestCase):
         self.assertEqual(events[-1]['finish_reason'], 'stop')
         self.assertEqual(tools.execute.call_count, 1)
         saved = self.call('/api/conversations/'+cid, actor=self.alice)[1]
-        self.assertEqual(saved['task_context'], pending)
-        self.assertEqual(saved['web_runs'][-1]['evidence']['state'], 'clarification')
+        self.assertEqual({k:v for k,v in saved['task_context'].items() if k != 'progress'},
+                         {k:v for k,v in pending.items() if k != 'progress'})
+        self.assertEqual(saved['web_runs'][-1]['evidence']['resolution']['task_status'], 'no_progress')
 
     def test_unicode_json_sqlite_and_sse_split_combining_sequence(self):
         provider = self.server.sessions.provider

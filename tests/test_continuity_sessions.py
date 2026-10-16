@@ -20,7 +20,7 @@ class ContinuityApiTest(unittest.TestCase):
         self.enable()
         def execute(action, *_):
             if action['arguments']['location'] == 'Lovaina':
-                return {'state': 'clarification', 'reply': 'Indica el pais', 'choices': [{'name': 'Lovaina', 'country': 'Belgica'}]}
+                return {'state': 'clarification', 'reply': '¿En qué país está esa localidad?', 'choices': [{'name': 'Lovaina', 'country': 'Belgica'}]}
             return forecast(action['arguments'])
         tools = self.server.sessions.tools = Mock(execute=Mock(side_effect=execute))
         cid = self.conversation(self.alice)

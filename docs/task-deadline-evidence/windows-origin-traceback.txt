@@ -1,0 +1,28 @@
+Historical Windows suite, production 36b3512, retained by #43 at 47ad611.
+Expected: HTTP 403, unauthorized body not read, no speech synthesis.
+Observed: client abort in getresponse(), not a received HTTP 403.
+
+ERROR: test_owner_saved_response_csrf_origin_and_no_text_mutation (test_voice.SpeechApiTest.test_owner_saved_response_csrf_origin_and_no_text_mutation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\GitHub\jarvis-prototype\tests\test_voice.py", line 57, in test_owner_saved_response_csrf_origin_and_no_text_mutation
+    self.assertEqual(self.voice(body, {**self.alice, 'Origin': 'http://evil.example'})[0], 403)
+                     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\GitHub\jarvis-prototype\tests\test_voice.py", line 39, in voice
+    response = connection.getresponse()
+  File "C:\Python313\Lib\http\client.py", line 1430, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Python313\Lib\http\client.py", line 331, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "C:\Python313\Lib\http\client.py", line 292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+               ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "C:\Python313\Lib\socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+           ~~~~~~~~~~~~~~~~~~~~^^^
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+Ran 329 tests in 242.390s
+FAILED (errors=1)
