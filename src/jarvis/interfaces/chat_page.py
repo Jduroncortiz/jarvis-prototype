@@ -42,8 +42,8 @@ function sources(item,p){
 originalSources(item,p);
 const status=item.evidence.querySelector('.navigation-state');
 item.evidence.replaceChildren(status);
-const names={planning:'Preparando consulta',querying:'Consultando',evaluating:'Evaluando resultados',revising:'Revisando estrategia',sources_read:'Extractos atribuidos',failed:'Resolución incompleta',clarification:'Aclaración necesaria'};
-if(p.resolution?.trace&&names[p.state])status.textContent=names[p.state];
+const names={planning:'Preparando consulta',querying:'Consultando',evaluating:'Evaluando resultados',revising:'Revisando estrategia',sources_read:'Extractos atribuidos',failed:'Resolución incompleta',clarification:'Aclaración necesaria',no_progress:'Sin progreso'};
+if(p.resolution&&names[p.state])status.textContent=names[p.state];
 const entries=[...(p.sources||[]),...(p.relevant===undefined?p.read||[]:p.relevant||[])],seen=new Set();
 for(const source of entries){if(seen.has(source.url))continue;seen.add(source.url);let url;try{url=new URL(source.url);if(!['https:','http:'].includes(url.protocol)||url.username||url.password)continue}catch(e){continue}
 let link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=(source.status==='api_data'?'Dato API: ':'Fuente: ')+(source.title||url.hostname)+(source.date?' / '+source.date:'');item.evidence.append(link,document.createElement('br'))}
