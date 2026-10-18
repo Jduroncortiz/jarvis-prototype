@@ -1,0 +1,13 @@
+{"event": "model_verification_failed", "generation": 0, "profile_id": null, "reason": "startup", "failure": "fixture", "errno": null}
+.........................................................................................................................................................................................................................s.........................................................................recognition_child_failed exit_code=3
+{"event": "runtime_started", "generation": 1, "profile_id": null, "reason": "startup", "pid": 123, "commit": null, "attempts": 0}
+{"event": "runtime_intentional_exit", "generation": 1, "profile_id": null, "reason": "cancel", "exit_code": -15}
+{"event": "model_verification_failed", "generation": 1, "profile_id": null, "reason": "cancel", "failure": "model_checksum", "errno": null}
+{"event": "runtime_started", "generation": 1, "profile_id": null, "reason": "startup", "pid": 123, "commit": null, "attempts": 0}
+{"event": "runtime_intentional_exit", "generation": 1, "profile_id": null, "reason": "cancel", "exit_code": -15}
+{"event": "model_verification_failed", "generation": 1, "profile_id": null, "reason": "cancel", "failure": "missing_or_unreadable", "errno": 2}
+.................................................................................................................
+----------------------------------------------------------------------
+Ran 404 tests in 219.751s
+
+OK (skipped=1)

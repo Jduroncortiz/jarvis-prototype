@@ -3,6 +3,7 @@ import hashlib
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import hmac
 import os
 from pathlib import Path
 import subprocess
@@ -234,6 +235,7 @@ class RuntimeServer(ThreadingHTTPServer):
         self.generation_lock = threading.Lock()
         self.control = None
         self.access = None
+        self.manager_key = None
 
     def cancel(self, request_id):
         with self.state_lock:
@@ -293,7 +295,7 @@ class Handler(BaseHTTPRequestHandler):
                 props = json.loads(props_response.read(65537))
                 template = props.get("chat_template")
                 ready = (props_response.status == 200 and isinstance(template, str) and
-                         hashlib.sha256(template.encode()).hexdigest() == profile.template_sha256 and
+                         hashlib.sha256(template.encode()).hexdigest() == getattr(profile,'runtime_template_sha256',profile.template_sha256) and
                          props.get("default_generation_settings", {}).get("n_ctx") == profile.context_tokens and
                          (props.get("model_alias") == profile.alias or profile.alias in props.get("model_aliases", [])))
         except (OSError, HTTPException, ValueError, AttributeError, TypeError, RecursionError):
@@ -311,6 +313,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/activate" and (not self.server.control or not self.server.access.allows(self.headers)):
             self.send_json({"error": "unauthorized"}, 403)
             return
+        if self.path == '/activate' and self.server.manager_key is not None:
+            supplied=self.headers.get_all('X-Jarvis-Manager-Key',[])
+            if len(supplied)!=1 or not supplied[0].isascii() or not hmac.compare_digest(supplied[0],self.server.manager_key):
+                self.send_json({'error':'manager_activation_required'},403)
+                return
         if self.path not in ("/activate", "/cancel", "/v1/chat/completions", "/v1/chat/completions/input_tokens"):
             self.send_json({"error": "not_found"}, 404)
             return
@@ -440,6 +447,8 @@ def main():
     server = RuntimeServer(("0.0.0.0", 8081), child, profile=profile)
     if control_dir:
         server.access = AccessPolicy(os.environ["JARVIS_ADMIN_TOKEN_FILE"], os.getenv("JARVIS_PUBLIC_ORIGIN", "http://jarvis.home"))
+        if os.getenv('JARVIS_MANAGER_CONTROL_KEY_FILE'):
+            server.manager_key=AccessPolicy(os.environ['JARVIS_MANAGER_CONTROL_KEY_FILE'],server.access.origin).token
         def factory(selected):
             path = Path("/models") / selected.model_file
             return Child(selected.runtime_command(path, int(os.getenv("LLAMA_THREADS", str(lock["cpu_threads"])))),

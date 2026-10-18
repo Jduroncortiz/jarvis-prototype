@@ -22,6 +22,8 @@ from jarvis.recognition.whisper import MAX_UPLOAD_BYTES
 from jarvis.interfaces.conversation_page import CONVERSATION_HTML, CONVERSATION_JS, CAPTURE_JS, CAPTURE_WORKLET
 from jarvis.interfaces.language_ui import LANGUAGE_JS
 from jarvis.i18n import translate, catalog
+from jarvis.model_library.manager import LibraryError
+from jarvis.interfaces.models_page import MODELS_HTML
 
 
 class AccountRequestHandler(JarvisRequestHandler):
@@ -81,7 +83,7 @@ class AccountRequestHandler(JarvisRequestHandler):
             status = error.status
         elif isinstance(error, ConversationNotFound):
             status = 404
-        elif isinstance(error, (RequestBodyError, ModelError, VoiceError, RecognitionError)):
+        elif isinstance(error, (RequestBodyError, ModelError, VoiceError, RecognitionError, LibraryError)):
             status = error.status
         else:
             status = 400
@@ -89,8 +91,8 @@ class AccountRequestHandler(JarvisRequestHandler):
         self._send_json({"error": translate(str(error), locale), "code": getattr(error, "code", "request_error")}, status)
 
     def do_GET(self):
-        if self.path in ('/voice-cycle.js', '/vad-capture.js', '/continuous-voice.js'):
-            name = {'/voice-cycle.js':'voice_cycle.js','/vad-capture.js':'vad_capture.js','/continuous-voice.js':'continuous_voice.js'}[self.path]
+        if self.path in ('/voice-cycle.js', '/vad-capture.js', '/continuous-voice.js', '/models.js'):
+            name = {'/voice-cycle.js':'voice_cycle.js','/vad-capture.js':'vad_capture.js','/continuous-voice.js':'continuous_voice.js','/models.js':'models.js'}[self.path]
             self._send_text(Path(__file__).with_name(name).read_text(encoding='utf-8'), 'text/javascript; charset=utf-8')
             return
         if self.path.startswith('/vad/'):
@@ -114,7 +116,7 @@ class AccountRequestHandler(JarvisRequestHandler):
             return
         pages = {"/": CHAT_HTML, "/index.html": CHAT_HTML, "/login": LOGIN_HTML,
                  '/conversation': CONVERSATION_HTML,
-                 "/settings": SETTINGS_HTML, "/account": ACCOUNT_HTML, "/admin": ADMIN_HTML}
+                 "/settings": SETTINGS_HTML, "/account": ACCOUNT_HTML, "/admin": ADMIN_HTML, '/models':MODELS_HTML}
         if self.path in pages:
             # Under the HTTPS configuration, redirect before rendering any password
             # fields on an HTTP page. TLS termination stays in the fixed relay.
@@ -153,6 +155,9 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self._send_json({'languages':auth.languages(owner)})
             elif self.path == "/api/preferences":
                 self._send_json({"preferences": auth.preferences(owner), "effective_options": auth.effective(owner), "limits": auth.limits()})
+            elif self.path == '/api/model-library':
+                if not self.server.library:raise LibraryError('library_not_configured',503)
+                self._send_json({**self.server.library.state(owner),'role':actor['role']})
             elif self.path == '/api/voice/settings':
                 self._send_json(self.server.voice.settings(owner))
             elif self.path == '/api/recognition/settings':
@@ -165,6 +170,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                     "provider": provider.name, "status": "fake-test", "profiles": [], "operation": None}
                 # Users can inspect the single global model, never its control secret.
                 self._send_json({**status, "options": self.server.store.options(), "limits": auth.limits(),
+                                 'model_library':self.server.library is not None,
                                  "capabilities": asdict(provider.capabilities), "role": actor["role"],
                                  "browsing": self.server.sessions.browsing(auth.effective(owner)['web_mode'])})
             elif self.path == "/api/conversations":
@@ -203,6 +209,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self.server.sessions.revoke(owner)
                 self.server.voice.cancel(owner)
                 self.server.recognition.cancel(owner)
+                if self.server.library:self.server.library.revoke(owner)
                 self._cookie()
                 self._send_json({"logged_out": True})
             elif self.path == '/api/languages':
@@ -278,6 +285,13 @@ class AccountRequestHandler(JarvisRequestHandler):
                     result = auth.update_limits(body)
                 self._send_json({"limits": result})
             elif self.path == "/api/models/activate":
+                if self.server.library:
+                    if not self.server.sessions.slot.acquire(False):raise ModelBusy('Jarvis ya tiene una operación activa.')
+                    try:
+                        self._session(mutation=True,admin=True)
+                        self._send_json(self.server.library.create(owner,{'id':body.get('operation_id'),'action':'activate','arguments':{'model':body.get('profile')}}),202)
+                    finally:self.server.sessions.slot.release()
+                    return
                 provider = self.server.coordinator.provider
                 if not hasattr(provider, "activate"):
                     raise ValueError("fake-test no activa modelos reales.")
@@ -289,6 +303,17 @@ class AccountRequestHandler(JarvisRequestHandler):
                     self._send_json(provider.activate(*args), 202)
                 finally:
                     self.server.sessions.slot.release()
+            elif self.path in ('/api/admin/model-library/operations','/api/admin/model-library/cancel'):
+                if not self.server.library:raise LibraryError('library_not_configured',503)
+                if self.path.endswith('/cancel'):
+                    if not isinstance(body,dict) or set(body)!={'id'}:raise LibraryError('operation_contract')
+                    self._send_json(self.server.library.cancel(owner,body['id']))
+                else:
+                    if body.get('action')=='activate':
+                        if not self.server.sessions.slot.acquire(False):raise ModelBusy('Jarvis ya tiene una operación activa.')
+                        try:self._send_json(self.server.library.create(owner,body),202)
+                        finally:self.server.sessions.slot.release()
+                    else:self._send_json(self.server.library.create(owner,body),202)
             elif self.path == "/api/chat":
                 if type(body.get('web_requested', False)) is not bool:
                     raise ValueError('web_requested debe ser booleano.')

@@ -156,13 +156,16 @@ def make_server(settings: Settings):
         raise ValueError("JARVIS_STATE_DIR requerido para cuentas, incluso fake-test.")
     server.store = StateStore(settings.state_dir)
     server.auth = AuthStore(server.store)
+    from jarvis.model_library.client import LibraryClient
+    import os
+    server.library=LibraryClient(os.environ['JARVIS_LIBRARY_KEY_FILE']) if os.getenv('JARVIS_LIBRARY_KEY_FILE') else None
     if server.auth.ready:
         server.sessions = Sessions(server.store, provider, ToolsClient(settings.tools_token_file) if settings.tools_token_file else None, server.auth)
         from jarvis.voice.service import VoiceService
         from jarvis.recognition.service import RecognitionService
         server.voice = VoiceService(server.sessions)
         server.recognition = RecognitionService(server.sessions)
-        server.auth.on_revoke = lambda owner: (server.sessions.revoke(owner), server.voice.cancel(owner), server.recognition.cancel(owner))
+        server.auth.on_revoke = lambda owner: (server.sessions.revoke(owner), server.voice.cancel(owner), server.recognition.cancel(owner), server.library.revoke(owner) if server.library else None)
     if hasattr(provider, "control_key"):
         server.access = AccessPolicy(settings.admin_token_file, settings.public_origin)
         provider.control_key = server.access.token

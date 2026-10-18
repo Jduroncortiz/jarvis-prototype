@@ -12,6 +12,7 @@ COPY --from=build /build/cpu-audit.json /build/CMakeCache.txt /build/compile_com
 COPY config/local-cpu-lock.json /app/config/local-cpu-lock.json
 COPY deploy/runtime.py /app/runtime.py
 COPY config/model-profiles.json /app/config/model-profiles.json
+COPY config/runtime-template-hashes.json /app/config/runtime-template-hashes.json
 COPY src /app/src
 COPY evaluation /app/evaluation
 COPY scripts /app/scripts

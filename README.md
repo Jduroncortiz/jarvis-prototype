@@ -94,6 +94,11 @@ Resolver T01–T03 de M0: casos de uso, inventario y autonomía/privacidad/presu
 
 ## Primera entrega ejecutable
 
+Iteración posterior a #47, todavía en borrador: [idiomas personales](docs/per-user-languages.md),
+[voz continua](docs/continuous-voice.md) y [biblioteca de modelos y guía integrada](docs/model-library.md).
+La evidencia física del usuario confirma #47 y HTTPS; no acepta automáticamente
+la precisión, latencia o funcionamiento de estas tres entregas nuevas.
+
 La base contiene una entrega acotada de T04-T07: interfaz web de texto,
 coordinador, adaptador de modelos, proveedor ficticio determinista en modo de
 prueba, endpoint `/health`, registros JSON y Docker Compose.

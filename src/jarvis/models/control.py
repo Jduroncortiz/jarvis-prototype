@@ -8,11 +8,11 @@ import threading
 import time
 from uuid import UUID, uuid4
 
-from jarvis.models.profiles import PROFILE_PATH, load_profile, verify_artifact
+from jarvis.models.profiles import PROFILE_PATH, load_profile, load_profiles, verify_artifact
 
 
 def profiles():
-    return [load_profile(p["id"]) for p in json.loads(PROFILE_PATH.read_text())["profiles"]]
+    return list(load_profiles(os.getenv('JARVIS_MODEL_REGISTRY') or PROFILE_PATH))
 
 
 def saved_profile(directory, fallback):
@@ -54,7 +54,7 @@ def ready_profile(port, profile):
         import hashlib
         data = json.loads(raw)
         template = data.get("chat_template")
-        return (not expired.is_set() and isinstance(template, str) and hashlib.sha256(template.encode()).hexdigest() == profile.template_sha256
+        return (not expired.is_set() and isinstance(template, str) and hashlib.sha256(template.encode()).hexdigest() == getattr(profile,'runtime_template_sha256',profile.template_sha256)
                 and data.get("default_generation_settings", {}).get("n_ctx") == profile.context_tokens
                 and (data.get("model_alias") == profile.alias or profile.alias in data.get("model_aliases", [])))
     except (OSError, ValueError, TypeError, AttributeError, RecursionError, HTTPException):
