@@ -68,6 +68,38 @@ Tras cerrar/reabrir gestor: instalado. No demuestra calidad general, p95,
 memoria de pico del despliegue ni rendimiento del i7. No envía la conversación
 a HF; las únicas consultas externas son metadatos y descarga públicos.
 
+Repetición con el commit de implementación `43a707ecfbccb0ec7c240fbd0964e318429dbc42`
+y cambios documentales pendientes: [4B → 0,5B → 4B](real-4b-attempt.json),
+[consola](real-4b-attempt-console.txt). Reutilización verificada del GGUF 4,058 s,
+activación 15,750 s, vuelta al 4B 72,689 s, eliminación 0,209 s. Generación
+stop «Hello!», 272/3 tokens, primer texto 2,375 s, total 2,429 s; RSS puntual
+587672 KiB. **Reinstalación fallida antes de recibir datos**, 0,266 s,
+`storage_or_transport_error`; causa concreta no conservada, no se deduce.
+Se cerraron todos los hilos y el hijo. Una consulta pública HF y un primer
+bloque CDN posteriores funcionaron con el mismo transporte; no demuestran
+la causa del fallo ni convierten ese intento en correcto.
+
+[Repetición única](real-4b-retry.json), sin cambiar plazos ni runtime: ciclo
+completo correcto. Descargar/verificar 47,329 s; activar 13,527 s; restaurar
+4B 58,164 s; eliminar 0,215 s; descargar/reinstalar 47,666 s. Tras reabrir
+gestor: instalado, cero hilos restantes y sin hijo. Stop, 272/3 tokens,
+primer texto 2,472 s, total 2,528 s, RSS puntual 587592 KiB. Los decimales
+completos y huella del árbol ensayado están en el JSON, no son un benchmark.
+
+Los informes anteriores conservan la carga lógica con `stream:false`;
+`LocalProvider.stream` enviaba realmente SSE (`stream:true`,
+`stream_options.include_usage:true`), conservando exactamente mensajes y
+muestreo mostrados. El script se corrigió después para registrar también
+esas dos banderas, sin modificar producción ni reescribir la evidencia.
+Primer texto del cliente incluye transporte; no se declara TTFT interno del
+runtime ni tiempo total de `/api/chat`. Tras ese ajuste del informe:
+compilación del script correcta y 21 pruebas focalizadas en 7,434 s,
+correctas con una omitida; producción no cambió desde la suite de 404.
+
+Sobre la integración C se repitieron también voz manual y continua en ambos
+tamaños: correctas, con bloqueo HTTP inseguro sin relajar seguridad. VAD real
+con silencio/ruido controlados volvió a producir cero llamadas STT/chat.
+
 ## Pendiente y limitaciones
 
 No hay daemon Docker local: `docker info` falla al abrir `docker_engine`;

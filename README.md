@@ -133,8 +133,10 @@ El Compose basico conserva `fake-test`. Esta rama anade el proveedor real
 `llama-cpp-local` mediante `docker-compose.local.yml`: ver la guia enlazada
 para descargar/verificar el GGUF y construir. El usuario confirma build, healthy,
 readiness interno y chat Qwen2.5 en el i7 con SHA `b11599c9c9a7e2af16d6778952e271f6f4b98ff9`.
-El perfil Qwen3.5 4B y el nuevo ingress siguen pendientes de prueba fisica;
-calidad, rendimiento y recuperacion completos no estan medidos.
+El usuario confirma también #47 (`063c921ec89b362d45beea87683a1b539dc994a8`)
+desplegado en el i7: hashes host/contenedores, 4B disponible, Whisper base
+verificado y HTTPS operativo. No es aceptación de calidad, latencia o de
+las nuevas entregas A/B/C; recuperación y rendimiento completos siguen pendientes.
 
 El puerto loopback ahora lo publica `jarvis-ingress`, que reenvia al servicio
 web por DNS; web y runtime permanecen solo en red interna. Ver la guia de
@@ -152,8 +154,8 @@ Mantener el tunel abierto y visitar `http://127.0.0.1:8080/` en ese PC.
 Para la LAN de este proyecto, la [guia jarvis.home](docs/lan-home.md) prepara
 publicacion optativa del relay en `10.42.0.127:80`, conservando loopback para
 diagnostico, DNS exacto en la RPi3 y reserva DHCP. No cambia el valor por defecto.
-El usuario confirma acceso jarvis.home en la base. La transicion multiusuario y
-HTTPS, Docker de esta rama y reinicio de esta entrega siguen pendientes.
+El usuario confirma acceso jarvis.home y HTTPS en #47. Docker y reinicio de
+la iteración A/B/C de esta rama siguen pendientes, sin repetir bootstrap.
 Actualizar segun la guia multiusuario: respaldar ANTES de migrar, asignar
 explicitamente historial al primer administrador y conservar overlays externos.
 HTTP LAN transmite contrasenas y sesiones sin cifrar; no exponer a internet.

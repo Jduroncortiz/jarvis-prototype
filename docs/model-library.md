@@ -233,6 +233,21 @@ git diff --check
 "${DC[@]}" config --quiet
 ```
 
+QA de biblioteca, solo en un checkout de desarrollo con dependencias de tests:
+
+```bash
+# Terminal 1: cuentas y almacenamiento temporales; sin GGUF ni red HF reales.
+JARVIS_TEST_LIBRARY=1 PYTHONPATH=src:tests python tests/browser/serve_chat_navigation.py
+# Terminal 2, fixture nuevo para cada archivo (no acumular intentos de login):
+npm ci --prefix tests/browser
+(cd tests/browser && node model_library.cjs)
+```
+
+El fixture escucha únicamente en `127.0.0.1:8093`. No configurar estas
+variables de QA en producción. Las pruebas de idiomas/voz requieren además
+sus flags y assets locales descritos en las guías A/B; no se sustituyen por
+el fixture al evaluar precisión o latencia real.
+
 El ensayo `scripts/probe_model_library.py` es **solo de desarrollo aislado**:
 acepta modelos/salidas únicamente bajo `.validation` de este checkout,
 omitiendo exclusivamente la exigencia de bind mount en ese ensayo. No se

@@ -114,7 +114,8 @@ def main():
         started=time.monotonic();first=None;text='';finish=None;usage={}
         with using('en'):
             request=ModelRequest(str(uuid4()),'Say hello in one sentence.',max_tokens=64,timeout=120)
-            report['effective_synthetic_input']=provider._payload(request)
+            report['effective_synthetic_input']=provider._payload(request,stream=True)
+            report['effective_synthetic_input']['stream_options']={'include_usage':True}
             try:
                 for delta in provider.stream(request):
                     if delta.text and first is None:first=time.monotonic()-started
