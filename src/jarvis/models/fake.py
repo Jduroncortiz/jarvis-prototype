@@ -1,6 +1,7 @@
 from hashlib import sha256
 
 from jarvis.models.base import ModelRequest, ModelResponse, ProviderCapabilities, ModelDelta
+from jarvis.i18n import RESPONSE_LANGUAGE
 
 
 class FakeDeterministicProvider:
@@ -50,4 +51,7 @@ class FakeDeterministicProvider:
             f"con IA real. Mensaje recibido: {normalized!r}. "
             f"Huella local: {digest}."
         )
+        if RESPONSE_LANGUAGE.get() == 'en':
+            text = ('Test mode: deterministic fake provider. This confirms the interface, coordinator and model adapter are connected; this is not a conversation with real AI. '
+                    f'Received message: {normalized!r}. Local fingerprint: {digest}.')
         return ModelResponse(provider=self.name, text=text)

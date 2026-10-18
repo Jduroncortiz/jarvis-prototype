@@ -5,6 +5,7 @@ import threading
 import time
 
 from jarvis.models.base import ModelRequest, ModelResponse, ProviderCapabilities, ModelDelta
+from jarvis.i18n import RESPONSE_LANGUAGE
 from jarvis.models.profiles import DEFAULT_PROFILE, load_profile
 from jarvis.tools.general import InternalConnection, fixed_addresses
 from jarvis.tools.web import NetworkDeadline, WebError
@@ -162,9 +163,15 @@ class LocalProvider:
             raise
 
     def _payload(self, request, stream=False):
-        payload = self.profile.payload(request.message, SYSTEM_MESSAGE, stream=stream)
+        system = SYSTEM_MESSAGE
+        if RESPONSE_LANGUAGE.get() == 'en':
+            system = system.replace('Responde en español correcto, con tildes, ñ, signos de apertura y concordancia. ', '')
+            system += ' Default response language: English. Explicit user language/translation instructions take precedence for this turn. Preserve Unicode, names, numbers, units, uncertainty and negations.'
+        else:
+            system += ' Una instrucción explícita del usuario sobre idioma o traducción prevalece para ese turno.'
+        payload = self.profile.payload(request.message, system, stream=stream)
         if request.turns:
-            payload["messages"] = [{"role": "system", "content": SYSTEM_MESSAGE}] + [
+            payload["messages"] = [{"role": "system", "content": system}] + [
                 {"role": t.role, "content": t.content} for t in request.turns]
         if request.max_tokens is not None:
             payload["max_tokens"] = request.max_tokens

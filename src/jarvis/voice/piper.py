@@ -39,8 +39,8 @@ def verify(directory, manifest=None, check=lambda: None):
 
 
 class Piper:
-    def __init__(self, directory):
-        self.directory = directory
+    def __init__(self, directory, manifest=None):
+        self.directory, self.manifest = directory, manifest
 
     def synthesize(self, text, deadline, check, cancelled):
         started = time.monotonic()
@@ -50,7 +50,7 @@ class Piper:
                 raise VoiceError('voice_cancelled', 409)
             if time.monotonic() >= deadline:
                 raise VoiceError('voice_timeout', 504)
-        model = verify(self.directory, check=budget)
+        model = verify(self.directory, manifest=self.manifest, check=budget)
         child = None
         temporary = None
         try:

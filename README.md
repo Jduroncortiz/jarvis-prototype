@@ -1,5 +1,9 @@
 # Jarvis Prototype
 
+Iteración sobre #47: [diseño, evidencia del usuario y actualización sin perder
+overlays](docs/language-voice-library-design.md). Preferencias independientes
+de interfaz y respuesta: [idiomas por cuenta](docs/per-user-languages.md).
+
 Lectura sin anotaciones del coordinador: [entrega A y restauración](docs/response-reading.md).
 Longitud y continuaciones dentro de un plazo absoluto: [entrega B](docs/response-budgets.md).
 Compositor de voz optativo, reconocimiento exclusivamente local y transición

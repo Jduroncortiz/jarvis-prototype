@@ -19,6 +19,8 @@ from jarvis.interfaces.voice_ui import VOICE_JS
 from jarvis.recognition.base import RecognitionError
 from jarvis.recognition.whisper import MAX_UPLOAD_BYTES
 from jarvis.interfaces.conversation_page import CONVERSATION_HTML, CONVERSATION_JS, CAPTURE_JS, CAPTURE_WORKLET
+from jarvis.interfaces.language_ui import LANGUAGE_JS
+from jarvis.i18n import translate, catalog
 
 
 class AccountRequestHandler(JarvisRequestHandler):
@@ -53,6 +55,7 @@ class AccountRequestHandler(JarvisRequestHandler):
             raise AuthError("Crear el primer administrador mediante el comando local.", 503)
         self.token = self._token()
         actor = self.server.auth.session(self.token)
+        self.ui_language = self.server.auth.languages(actor['id'])['ui']
         if mutation:
             supplied = self.headers.get_all("X-CSRF-Token", [])
             if len(supplied) != 1 or not supplied[0].isascii() or not hmac.compare_digest(supplied[0], actor["csrf"]):
@@ -81,7 +84,8 @@ class AccountRequestHandler(JarvisRequestHandler):
             status = error.status
         else:
             status = 400
-        self._send_json({"error": str(error), "code": getattr(error, "code", "request_error")}, status)
+        locale = getattr(self, 'ui_language', self.headers.get('X-Jarvis-Language', 'es'))
+        self._send_json({"error": translate(str(error), locale), "code": getattr(error, "code", "request_error")}, status)
 
     def do_GET(self):
         pages = {"/": CHAT_HTML, "/index.html": CHAT_HTML, "/login": LOGIN_HTML,
@@ -91,7 +95,14 @@ class AccountRequestHandler(JarvisRequestHandler):
             # Under the HTTPS configuration, redirect before rendering any password
             # fields on an HTTP page. TLS termination stays in the fixed relay.
             page = pages[self.path].replace("__PUBLIC_ORIGIN__", json.dumps(self.server.public_origin)).replace("__NAV__", NAV)
+            page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><script src="/i18n.js"></script>', 1)
             self._send_text(page, "text/html; charset=utf-8")
+            return
+        if self.path == '/i18n.js':
+            self._send_text(LANGUAGE_JS, 'text/javascript; charset=utf-8')
+            return
+        if self.path == '/i18n/en.json':
+            self._send_json(catalog())
             return
         if self.path == "/session.js":
             self._send_text(SESSION_JS, "text/javascript; charset=utf-8")
@@ -113,7 +124,9 @@ class AccountRequestHandler(JarvisRequestHandler):
             actor = self._session(admin=self.path == "/api/admin/users")
             owner, auth = actor["id"], self.server.auth
             if self.path == "/api/session":
-                self._send_json({**actor, "secure_transport": self.server.public_origin.startswith("https://")})
+                self._send_json({**actor, 'languages':auth.languages(owner), "secure_transport": self.server.public_origin.startswith("https://")})
+            elif self.path == '/api/languages':
+                self._send_json({'languages':auth.languages(owner)})
             elif self.path == "/api/preferences":
                 self._send_json({"preferences": auth.preferences(owner), "effective_options": auth.effective(owner), "limits": auth.limits()})
             elif self.path == '/api/voice/settings':
@@ -168,6 +181,8 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self.server.recognition.cancel(owner)
                 self._cookie()
                 self._send_json({"logged_out": True})
+            elif self.path == '/api/languages':
+                self._send_json({'languages':auth.languages(owner, body)})
             elif self.path == "/api/password":
                 auth.change_password(owner, body.get("old_password"), body.get("password"),
                                      guard=lambda: self._session(mutation=True))

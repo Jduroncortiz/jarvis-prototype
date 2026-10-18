@@ -10,6 +10,7 @@ import time
 from jarvis.tools.web import Fetcher, WebError, lookup, wiki_lookup
 from jarvis.tools.weather import Weather
 from jarvis.tools.general import general_lookup
+from jarvis.i18n import using, language
 
 
 class Cancellation:
@@ -89,6 +90,15 @@ class Engine:
         return {'cancelled': bool(current)}
 
     def execute(self, payload):
+        locale = payload.get('language', 'es')
+        try:
+            language(locale)
+        except ValueError:
+            raise WebError('invalid_tool_language') from None
+        with using(locale):
+            return self._execute({k:v for k,v in payload.items() if k != 'language'})
+
+    def _execute(self, payload):
         if set(payload) != {'partition', 'request_id', 'tool', 'arguments', 'seconds'}:
             raise WebError('invalid_tool_contract')
         key = self.identity(payload)

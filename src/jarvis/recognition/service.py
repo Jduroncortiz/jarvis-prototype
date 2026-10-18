@@ -6,6 +6,7 @@ import os
 import threading
 import time
 from uuid import UUID
+from jarvis.i18n import using
 
 from jarvis.recognition.base import RecognitionError
 from jarvis.recognition.whisper import Whisper, MAX_AUDIO_BYTES, audio_duration
@@ -28,6 +29,7 @@ class RecognitionService:
     def settings(self, owner):
         self.sessions.owned(owner)
         return {'availability':'configured' if self.provider else 'unavailable', 'engine':'whisper.cpp',
+                'language':self.sessions.auth.languages(owner)['response'] if self.sessions.auth else 'es',
                 'model':'base multilingüe', 'max_audio_seconds':30, 'timeout_seconds':60}
 
     def cancel(self, owner, request_id=None):
@@ -65,7 +67,9 @@ class RecognitionService:
                 if self.cancelled.get((owner,key),0) > time.monotonic():
                     cancel.set()
                 self.active = {'owner':owner,'id':key,'cancel':cancel}
-            result = self.provider.transcribe(raw,time.monotonic()+60,guard,cancel)
+            locale = self.sessions.auth.languages(owner)['response'] if self.sessions.auth else 'es'
+            with using(locale):
+                result = self.provider.transcribe(raw,time.monotonic()+60,guard,cancel)
             guard()
             if cancel.is_set():
                 raise RecognitionError('recognition_cancelled',409)
