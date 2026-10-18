@@ -9,9 +9,15 @@ CONTROLS = '''<section id="voice-conversation" aria-label="Conversación por voz
 <output id="recognition-status" role="status"></output>
 <details><summary>Diagnóstico de voz</summary><pre id="recognition-metrics"></pre></details></section>'''
 
-CONVERSATION_HTML = CHAT_HTML.replace('<form id="chat">', CONTROLS+'<form id="chat">')
+SESSION_CONTROLS = '''<section id="voice-cycle" aria-label="Sesión de voz">
+<h2>Conversación por voz</h2><p id="voice-session-state" role="status" aria-live="polite" data-state="ready">Preparado</p>
+<div class="toolbar"><button id="voice-session-start" type="button" aria-label="Iniciar sesión de voz" title="Iniciar sesión de voz" disabled>&#9654;</button><button id="voice-session-pause" type="button" aria-label="Pausar" title="Pausar" disabled>&#10074;&#10074;</button><button id="voice-session-interrupt" type="button" disabled>Interrumpir y hablar</button><button id="voice-session-stop" type="button" aria-label="Terminar sesión" title="Terminar sesión" disabled>&#9632;</button></div>
+<output id="voice-session-note" role="status"></output><h3>Transcripción enviada</h3><p id="voice-transcript" data-user-content></p><button id="voice-edit" type="button" disabled>Corregir en un nuevo turno</button>
+<details><summary>Diagnóstico de la sesión</summary><pre id="voice-cycle-metrics"></pre></details></section>'''
+CONVERSATION_HTML = CHAT_HTML.replace('<div id="history"', SESSION_CONTROLS+'<div id="history"')
+CONVERSATION_HTML = CONVERSATION_HTML.replace('<form id="chat">', '<details id="manual-voice"><summary>Revisión manual</summary>'+CONTROLS+'</details><form id="chat">')
 CONVERSATION_HTML = CONVERSATION_HTML.replace('<label>Mensaje<textarea', '<label>Transcripción editable<textarea')
-CONVERSATION_HTML = CONVERSATION_HTML.replace('</html>', '<script src="/capture.js"></script><script src="/conversation.js"></script></html>')
+CONVERSATION_HTML = CONVERSATION_HTML.replace('</html>', '<script src="/capture.js"></script><script src="/conversation.js"></script><script src="/vad/ort.wasm.min.js"></script><script src="/vad/vad.bundle.min.js"></script><script src="/vad-capture.js"></script><script src="/voice-cycle.js"></script><script src="/continuous-voice.js"></script></html>')
 
 CAPTURE_WORKLET = '''class JarvisCapture extends AudioWorkletProcessor{process(inputs){const samples=inputs[0]?.[0];if(samples)this.port.postMessage(samples.slice());return true}}registerProcessor('jarvis-capture',JarvisCapture);'''
 

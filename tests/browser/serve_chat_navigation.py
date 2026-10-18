@@ -110,7 +110,8 @@ with tempfile.TemporaryDirectory() as directory:
                     check()
                     if cancelled.wait(.02):
                         raise RecognitionError('recognition_cancelled',409)
-                return Transcript('Mañana hará frío en Lovaina. No ocho, sino dos.',.2,len(audio)/32000)
+                text='Inventa dos versos sobre el mar. No siete, sino dos.' if os.getenv('JARVIS_TEST_CONTINUOUS') == '1' else 'Mañana hará frío en Lovaina. No ocho, sino dos.'
+                return Transcript(text,.2,len(audio)/32000)
         server.recognition.provider=RecognitionFixture()
     if os.getenv('JARVIS_TEST_VOICE') == '1':
         import io
@@ -125,9 +126,10 @@ with tempfile.TemporaryDirectory() as directory:
                 buffer = io.BytesIO()
                 with wave.open(buffer, 'wb') as wav:
                     wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(22050)
-                    wav.writeframes(b'\x01\x00'*22050*10)
-                return Audio(buffer.getvalue(), .4, 10)
+                    wav.writeframes(b'\x01\x00'*int(22050*(.5 if os.getenv('JARVIS_TEST_CONTINUOUS') == '1' else 10)))
+                return Audio(buffer.getvalue(), .4, .5 if os.getenv('JARVIS_TEST_CONTINUOUS') == '1' else 10)
         server.voice.provider=SpeechFixture()
+        server.voice.english=server.voice.provider  # Explicit synthetic language-neutral audio fixture.
     if os.getenv('JARVIS_TEST_ADAPTIVE') == '1' or os.getenv('JARVIS_TEST_PROGRESS') == '1':
         server.store.update_resolution({'enabled':True})
     owner=next(user['id'] for user in server.auth.users() if user['username']=='admin')
