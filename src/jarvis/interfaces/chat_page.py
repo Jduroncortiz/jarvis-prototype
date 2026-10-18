@@ -79,7 +79,7 @@ let message=(choiceLabel||(continuing?'Continúa la respuesta anterior desde don
 const conversation=selected,requested=q('#web-requested').checked,storage='jarvis-send:'+conversation;
 const submission_id=sessionStorage.getItem(storage)||submissionKey();sessionStorage.setItem(storage,submission_id);
 clearTimeout(poll);followingBottom=q('#history').getBoundingClientRect().bottom<=innerHeight+100;immediateTitle(message);
-const controller=new AbortController();live={user:turn('optimistic-user','user',message),assistant:turn('optimistic-assistant','assistant'),accepted:false,done:false};
+const controller=new AbortController();window.jarvisSendAbort={conversation,abort:()=>controller.abort()};live={user:turn('optimistic-user','user',message),assistant:turn('optimistic-assistant','assistant'),accepted:false,done:false};
 label(live.user,'enviando');label(live.assistant,'pendiente');active=null;streaming=true;lock(true);q('#notice').textContent='';follow();
 const seconds=Number(q('[name=deadline_mode]').value==='extended'?q('[name=extended_timeout]').value:q('[name=timeout]').value);
 let timer=setTimeout(async()=>{if(active)try{await api('/api/cancel',{request_id:active})}catch(e){}controller.abort()},(Math.min(300,Math.max(1,seconds))+30)*1000);
@@ -88,7 +88,7 @@ if(!r.ok)throw Error((await r.json()).error||'No disponible');
 let reader=r.body.getReader(),decoder=new TextDecoder(),buffer='';while(true){let chunk=await reader.read();buffer+=decoder.decode(chunk.value||new Uint8Array(),{stream:!chunk.done});let lines=buffer.split('\u005cn');buffer=lines.pop();for(let line of lines)if(line.startsWith('data: '))event(JSON.parse(line.slice(6)));if(chunk.done){if(buffer.startsWith('data: '))event(JSON.parse(buffer.slice(6)));break}}
 if(!live.done)throw Error('Stream interrumpido; recuperando texto guardado.');
 }catch(e){fail(e);if(!live.accepted){q('#message').value=continuing?'':message;label(live.user,'no confirmado');label(live.assistant,'no disponible')}else if(active&&!live.done){try{await api('/api/cancel',{request_id:active})}catch(e){}}}
-finally{clearTimeout(timer);active=null;try{await load(conversation);if([...turns.values()].some(t=>t.el.dataset.submissionId===submission_id)){sessionStorage.removeItem(storage);q('#message').value=''}}catch(e){fail(e)}finally{live=null;streaming=false;lock(Boolean(active))}}
+finally{clearTimeout(timer);window.jarvisSendAbort=null;active=null;try{await load(conversation);if([...turns.values()].some(t=>t.el.dataset.submissionId===submission_id)){sessionStorage.removeItem(storage);q('#message').value=''}}catch(e){fail(e)}finally{live=null;streaming=false;lock(Boolean(active))}}
 }
 q('#chat').onsubmit=e=>{e.preventDefault();send()};q('#continue').onclick=()=>send(true);q('#cancel').onclick=async()=>{try{await api('/api/cancel',{request_id:active});q('#notice').textContent='Cancelación solicitada; texto parcial conservado'}catch(e){fail(e)}};
 fetch('/health').then(r=>r.json()).then(p=>q('#provider').textContent=p.provider).catch(()=>{});

@@ -17,5 +17,7 @@ COPY --from=build /build/CMakeCache.txt /build/compile_commands.json /opt/whispe
 RUN mkdir /state && chown 10001:10001 /state && chmod 700 /state
 COPY src/ /app/src/
 COPY config/ /app/config/
+COPY scripts/prepare_vad.py /app/scripts/prepare_vad.py
+RUN python /app/scripts/prepare_vad.py --directory /opt/jarvis-vad
 USER 10001:10001
 CMD ["python", "-m", "jarvis"]

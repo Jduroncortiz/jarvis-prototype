@@ -3,6 +3,7 @@
 Iteración sobre #47: [diseño, evidencia del usuario y actualización sin perder
 overlays](docs/language-voice-library-design.md). Preferencias independientes
 de interfaz y respuesta: [idiomas por cuenta](docs/per-user-languages.md).
+Voz semidúplex con VAD local: [sesión continua y límites](docs/continuous-voice.md).
 
 Lectura sin anotaciones del coordinador: [entrega A y restauración](docs/response-reading.md).
 Longitud y continuaciones dentro de un plazo absoluto: [entrega B](docs/response-budgets.md).

@@ -1,0 +1,19 @@
+{
+  "utterance_id": "94719b21-e54e-4004-9c46-2419fdd7449a",
+  "audio_seconds": 6.016,
+  "vad": {
+    "hangover_ms": 1400,
+    "preroll_ms": 800,
+    "last_voice_frame_ms": 5265,
+    "end_delay_ms": 1471.8999999910593,
+    "end_event": "VAD estimate, not human ground truth"
+  },
+  "stt_client_ms": 371.59999999403954,
+  "stt_server_seconds": 0.2,
+  "generation_ms": 1090.4000000059605,
+  "generation_first_content_ms": 435.09999999403954,
+  "first_audio_after_tts_request_ms": 688,
+  "first_audio_after_vad_end_ms": 2150,
+  "cycle_ms": 2688.6000000089407,
+  "outcome": "ended"
+}

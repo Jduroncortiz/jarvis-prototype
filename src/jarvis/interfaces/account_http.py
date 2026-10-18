@@ -4,6 +4,7 @@ from http.cookies import SimpleCookie, CookieError
 import hmac
 import json
 import os
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from jarvis.auth import AuthError, SESSION_SECONDS
@@ -88,6 +89,29 @@ class AccountRequestHandler(JarvisRequestHandler):
         self._send_json({"error": translate(str(error), locale), "code": getattr(error, "code", "request_error")}, status)
 
     def do_GET(self):
+        if self.path in ('/voice-cycle.js', '/vad-capture.js', '/continuous-voice.js'):
+            name = {'/voice-cycle.js':'voice_cycle.js','/vad-capture.js':'vad_capture.js','/continuous-voice.js':'continuous_voice.js'}[self.path]
+            self._send_text(Path(__file__).with_name(name).read_text(encoding='utf-8'), 'text/javascript; charset=utf-8')
+            return
+        if self.path.startswith('/vad/'):
+            from jarvis.recognition.vad import asset
+            try:
+                raw, mime = asset(self.path.removeprefix('/vad/'))
+            except (OSError, ValueError):
+                self._send_json({'error':'VAD no disponible.', 'code':'vad_unavailable'},503)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type',mime)
+            self.send_header('Content-Length',str(len(raw)))
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.end_headers()
+            try:
+                self.connection.settimeout(5)
+                self.wfile.write(raw)
+            except (OSError, TimeoutError):
+                self.close_connection=True
+            return
         pages = {"/": CHAT_HTML, "/index.html": CHAT_HTML, "/login": LOGIN_HTML,
                  '/conversation': CONVERSATION_HTML,
                  "/settings": SETTINGS_HTML, "/account": ACCOUNT_HTML, "/admin": ADMIN_HTML}
