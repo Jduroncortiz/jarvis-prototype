@@ -6,6 +6,7 @@ import time
 import os
 from uuid import uuid4
 import unicodedata
+from jarvis.i18n import response_scope, RESPONSE_LANGUAGE, translate
 
 from jarvis.conversations import Conversations
 from jarvis.models.base import ModelRequest, Turn
@@ -69,6 +70,7 @@ class Sessions:
         if identifier:
             self.cancel(identifier, owner)
 
+    @response_scope
     def chat(self, coordinator, message, owner, guard, web_requested=False):
         if self.store.resolution()['enabled']:
             return self._adaptive_chat(message, owner, guard, web_requested)
@@ -349,6 +351,7 @@ class Sessions:
             raise ModelContextExceeded("El último turno no cabe con el presupuesto elegido; reducir mensaje o límite manual.")
         return turns, min(desired, available), notice
 
+    @response_scope
     def stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None, clarification=None):
         repository = self.owned(owner)
         repository.get(identifier)  # Denied before slot acquisition or any SSE headers.
@@ -422,7 +425,8 @@ class Sessions:
             active["uses_model"] = not (chosen or local or unavailable or weather)
             user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id, submission_id, fingerprint)
             active['user_message_id'] = user_message
-            navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None}
+            navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None,
+                          'response_language': RESPONSE_LANGUAGE.get()}
             repository.evidence(identifier, request_id, navigation)
             yield {"type": "start", "request_id": request_id, "conversation_id": identifier,
                    "user_message_id": user_message, "assistant_message_id": assistant, "message": message.strip()}
@@ -439,6 +443,7 @@ class Sessions:
                                              'reason':'ambiguous_selection', 'counts':{'inferences':0,'queries':0,'steps':0}}}
                 repository.evidence(identifier, request_id, navigation)
                 text, reason = 'Tu respuesta coincide con varias opciones. He detenido este intento sin repetir la pregunta; puedes seleccionar una opción concreta o iniciar otra tarea.', 'stop'
+                text = translate(text)
                 repository.response(assistant, text, 'complete', reason)
                 yield {'type': 'navigation', **public_evidence(navigation)}
                 yield {'type': 'delta', 'text': text}
@@ -495,7 +500,7 @@ class Sessions:
                         yield {'type':'navigation', **public_evidence(navigation)}
                     if resolver.reply is not None:
                         self._check(active, request_deadline if resolver.task_status == 'no_progress' else deadline)
-                        text = resolver.reply
+                        text = translate(resolver.reply)
                         reason = 'error' if navigation['state'] == 'failed' else 'stop'
                         repository.response(assistant, text, 'error' if reason == 'error' else 'complete', reason, None)
                         yield {'type':'delta', 'text':text}
@@ -532,6 +537,7 @@ class Sessions:
                 repository.evidence(identifier, request_id, navigation)
                 yield {'type': 'navigation', **navigation}
                 text = result.get('reply') or result.get('error') or 'Previsión no disponible; no se han obtenido datos.'
+                text = translate(text)
                 reason = 'error' if result.get('error') else 'stop'
                 repository.response(assistant, text, 'complete' if reason == 'stop' else 'error', reason, None)
                 navigation['total_seconds'] = round(time.monotonic()-request_started, 4)
@@ -551,7 +557,7 @@ class Sessions:
                                                 'inference_usage':[], 'reason':'structured_data' if local else 'capability_unavailable'}
                 repository.evidence(identifier, request_id, navigation)
                 yield {"type": "navigation", **navigation}
-                text = local["reply"] if local else unavailable
+                text = translate(local["reply"] if local else unavailable)
                 self._check(active, deadline)
                 repository.response(assistant, text, "complete", "stop", None)
                 reason = "stop"
@@ -566,7 +572,7 @@ class Sessions:
                             if r['evidence'].get('search_subject')), None)
             plan = None if continuing or composition else search_plan(message, options["web_mode"], web_requested, subject)
             if plan and plan['tool'] == 'clarification':
-                text = plan['reply']
+                text = translate(plan['reply'])
                 repository.response(assistant, text, 'complete', 'stop', None)
                 reason = 'stop'
                 yield {'type': 'delta', 'text': text}
@@ -575,7 +581,7 @@ class Sessions:
             if plan:
                 missing = self.web_missing(plan, navigation)
                 if missing:
-                    text = missing
+                    text = translate(missing)
                     navigation = {**navigation, 'state': 'unsupported', 'error': text, 'tool': plan['tool']}
                     repository.evidence(identifier, request_id, navigation)
                     yield {'type': 'navigation', **navigation}
@@ -694,7 +700,7 @@ class Sessions:
             if isinstance(error, TaskLimit):
                 active['uses_model'] = False
                 reason = 'stop'
-                text = 'He detenido este intento: se agotó el presupuesto de la tarea. Puedes iniciar una nueva tarea.'
+                text = translate('He detenido este intento: se agotó el presupuesto de la tarea. Puedes iniciar una nueva tarea.')
                 resolver = active.get('resolver')
                 if resolver:
                     resolver.no_progress('task_budget')

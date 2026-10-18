@@ -6,5 +6,6 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r
 COPY requirements.reader.txt /app/requirements.reader.txt
 RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.reader.txt
 COPY src/ /app/src/
+COPY config/i18n-en.json /app/config/i18n-en.json
 USER 10001:10001
 CMD ["python", "-m", "jarvis.tools.service"]

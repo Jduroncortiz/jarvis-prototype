@@ -8,6 +8,8 @@ import threading
 import time
 import unicodedata
 from uuid import UUID
+from pathlib import Path
+from jarvis.i18n import using
 
 from jarvis.voice.base import VoiceError
 from jarvis.voice.piper import Piper
@@ -17,8 +19,8 @@ from jarvis.presentation import presented
 PREVIEW = 'No se ha confirmado lluvia. El 15 de octubre de 2026, mínima 7,5 grados Celsius y máxima 14 grados Celsius. Probabilidad de lluvia: 40 por ciento.'
 
 
-def spoken(text):
-    text = presented(text)[0]
+def spoken(text, language='es'):
+    text = unicodedata.normalize('NFC', presented(text)[0])
     # Strip presentation, not semantic uncertainty, numbers or negations.
     text = re.sub(r'```[\s\S]*?(?:```|$)', '', text)
     text = re.sub(r'`[^`]*`', '', text)
@@ -26,7 +28,8 @@ def spoken(text):
     text = re.sub(r'https?://\S+', '', text)
     text = re.sub(r'^\s*[#>*]+\s*', '', text, flags=re.M)
     text = text.replace('**', '').replace('__', '').replace('[[', '').replace(']]', '')
-    text = text.replace('\u00b0C', ' grados Celsius').replace('km/h', ' kilómetros por hora').replace('%', ' por ciento')
+    units = (' degrees Celsius', ' kilometres per hour', ' percent') if language == 'en' else (' grados Celsius', ' kilómetros por hora', ' por ciento')
+    text = text.replace('\u00b0C', units[0]).replace('km/h', units[1]).replace('%', units[2])
     text = ' '.join(text.split())
     if any(ord(c) < 32 for c in text):
         raise VoiceError('voice_invalid_text', 400)
@@ -42,6 +45,9 @@ class VoiceService:
         self.sessions, self.store = sessions, sessions.store
         directory = os.getenv('JARVIS_VOICE_DIR')
         self.provider = provider if provider is not None else Piper(directory) if directory else None
+        manifest = json.loads((Path(__file__).resolve().parents[3]/'config'/'voice-en.json').read_text(encoding='utf-8'))
+        # Injected providers are language-neutral test contracts, not an ES fallback.
+        self.english = provider if provider is not None else Piper(directory, manifest) if directory else None
         self.lock, self.slot = threading.Lock(), threading.Lock()
         self.active, self.cancelled = None, OrderedDict()
         with self.store.connect() as db:
@@ -62,8 +68,16 @@ class VoiceService:
                 prefs = values
                 db.execute('INSERT INTO voice_preferences VALUES(?,1,?) ON CONFLICT(owner_id) DO UPDATE SET value=excluded.value',
                            (owner, json.dumps(prefs)))
-        return {'preferences': prefs, 'engine': 'Piper / davefx (es_ES)',
-                'availability': 'configured' if self.provider else 'unavailable',
+        locale = self.sessions.auth.languages(owner)['response'] if self.sessions.auth else 'es'
+        provider = self.english if locale == 'en' else self.provider
+        available = provider is not None
+        if isinstance(provider, Piper):
+            manifest = provider.manifest or json.loads((Path(__file__).resolve().parents[3]/'config'/'voice.json').read_text(encoding='utf-8'))
+            available = all(not (Path(provider.directory)/f['name']).is_symlink() and (Path(provider.directory)/f['name']).is_file()
+                            and (Path(provider.directory)/f['name']).stat().st_size == f['size'] for f in manifest['files'])
+        return {'preferences': prefs, 'engine': 'Piper / ljspeech (en_US)' if locale == 'en' else 'Piper / davefx (es_ES)',
+                'language': locale,
+                'availability': 'configured' if available else 'unavailable',
                 'limit_characters': 6000, 'timeout_seconds': 60}
 
     def cancel(self, owner, identifier=None):
@@ -80,11 +94,12 @@ class VoiceService:
 
     def synthesize(self, owner, body, guard):
         repository = self.sessions.owned(owner)
+        locale = self.sessions.auth.languages(owner)['response'] if self.sessions.auth else 'es'
         identifier = body.get('request_id')
         if not isinstance(identifier, str) or len(identifier) != 36 or str(UUID(identifier)) != identifier:
             raise ValueError('Identificador de voz inválido.')
         if set(body) == {'request_id', 'preview'} and body['preview'] is True:
-            text = PREVIEW
+            text = 'No rain has been confirmed. On 15 October 2026, a minimum of 7.5 degrees Celsius and a maximum of 14 degrees Celsius. Chance of rain: 40 percent.' if locale == 'en' else PREVIEW
         elif set(body) == {'request_id', 'conversation_id', 'message_id'}:
             if type(body['message_id']) is not int:
                 raise ValueError('Mensaje de voz inválido.')
@@ -92,11 +107,14 @@ class VoiceService:
             message = next((m for m in conversation['messages'] if m['id'] == body['message_id']), None)
             if not message or message['role'] != 'assistant' or message['status'] != 'complete' or message['finish_reason'] != 'stop':
                 raise VoiceError('voice_saved_response_required', 400)
-            text = spoken(message['content'])
+            evidence = next((r['evidence'] for r in conversation['web_runs'] if r['request_id'] == message['request_id']), {})
+            locale = evidence.get('response_language', 'es')
+            text = spoken(message['content'], locale)
         else:
             raise ValueError('Solicitud de voz inválida.')
         guard()
-        if not self.provider:
+        provider = self.english if locale == 'en' else self.provider
+        if not provider:
             raise VoiceError('voice_unavailable')
         if not self.slot.acquire(blocking=False):
             raise VoiceError('voice_busy', 429)
@@ -106,7 +124,8 @@ class VoiceService:
                 if self.cancelled.get((owner, identifier), 0) > time.monotonic():
                     cancel.set()
                 self.active = {'owner': owner, 'id': identifier, 'cancel': cancel}
-            result = self.provider.synthesize(text, time.monotonic()+60, guard, cancel)
+            with using(locale):
+                result = provider.synthesize(text, time.monotonic()+60, guard, cancel)
             guard()
             if cancel.is_set():
                 raise VoiceError('voice_cancelled', 409)

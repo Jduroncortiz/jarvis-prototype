@@ -10,8 +10,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--directory', required=True)
     parser.add_argument('--comparison', action='store_true', help='Explicit temporary Kokoro artifacts only')
+    parser.add_argument('--language', choices=('es', 'en'), default='es')
     args = parser.parse_args()
-    filename = 'voice-comparison.json' if args.comparison else 'voice.json'
+    if args.comparison and args.language != 'es':
+        parser.error('--comparison cannot select a Piper language')
+    filename = 'voice-comparison.json' if args.comparison else 'voice-en.json' if args.language == 'en' else 'voice.json'
     manifest = json.loads((Path(__file__).resolve().parents[1]/'config'/filename).read_text())
     directory = Path(args.directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -24,9 +27,11 @@ def main():
             raise SystemExit('Existing artifact differs; do not overwrite: '+file['name'])
         temporary = destination.with_suffix(destination.suffix+'.download')
         url = file.get('url') or f"https://huggingface.co/{manifest['repository']}/resolve/{manifest['revision']}/{file['path']}"
+        created = False
         try:
             digest, size = hashlib.sha256(), 0
             with urllib.request.urlopen(url, timeout=30) as response, temporary.open('xb') as output:
+                created = True
                 while chunk := response.read(1024*1024):
                     size += len(chunk)
                     if size > file['size']:
@@ -38,7 +43,8 @@ def main():
             temporary.replace(destination)
             print(file['name']+': verified')
         finally:
-            temporary.unlink(missing_ok=True)
+            if created:
+                temporary.unlink(missing_ok=True)
 
 
 if __name__ == '__main__':

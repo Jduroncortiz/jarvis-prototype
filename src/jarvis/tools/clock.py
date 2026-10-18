@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import re
 import unicodedata
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from jarvis.i18n import RESPONSE_LANGUAGE, translate
 
 
 def normalize(text):
@@ -15,27 +16,27 @@ class ClockTool:
 
     def answer(self, message):
         text = normalize(message)
-        if not re.search(r"\b(?:que|dime|dame|cual|saber)\b.{0,30}\b(?:hora|fecha)\b|\b(?:hora|fecha)\s+(?:actual|en|de|es|hoy)\b", text):
+        if not re.search(r"\b(?:que|dime|dame|cual|saber)\b.{0,30}\b(?:hora|fecha)\b|\b(?:hora|fecha)\s+(?:actual|en|de|es|hoy)\b|\b(?:what|tell|current)\b.{0,30}\b(?:time|date)\b", text):
             return None
-        location = re.search(r"\ben\s+(.+?)\s*[?!.,]*$", message.strip(), re.I)
+        location = re.search(r"\b(?:en|in)\s+(.+?)\s*[?!.,]*$", message.strip(), re.I)
         place = location[1].strip(" ?!.,") if location else ""
         aliases = {"bruselas": "Europe/Brussels", "brussels": "Europe/Brussels", "madrid": "Europe/Madrid",
-                   "paris": "Europe/Paris", "londres": "Europe/London", "utc": "UTC"}
+                   "paris": "Europe/Paris", "londres": "Europe/London", "london": "Europe/London", "utc": "UTC"}
         zone = aliases.get(normalize(place))
         if zone is None and re.fullmatch(r"(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)/[A-Za-z_+-]+(?:/[A-Za-z_+-]+)?", place):
             zone = place
         result = {"tool": "local-clock", "zone": zone, "state": "clarification",
                   "reply": "Indica una zona IANA (por ejemplo Europe/Brussels) o una ciudad reconocida como Bruselas. No puedo adivinar la ubicación."}
         if zone is None:
-            return result
+            return {**result, 'reply':translate(result['reply'])}
         try:
             local = self.now().astimezone(ZoneInfo(zone))
         except ZoneInfoNotFoundError:
-            return {**result, "zone": None, "reply": "Zona no reconocida. Indica otra zona IANA, por ejemplo Europe/Brussels."}
-        wants_time, wants_date = "hora" in text, "fecha" in text
+            return {**result, "zone": None, "reply": translate("Zona no reconocida. Indica otra zona IANA, por ejemplo Europe/Brussels.")}
+        wants_time, wants_date = "hora" in text or 'time' in text, "fecha" in text or 'date' in text
         value = local.strftime("%Y-%m-%d %H:%M:%S" if wants_time and wants_date else "%H:%M:%S" if wants_time else "%Y-%m-%d")
-        return {**result, "state": "done", "observed_at": local.isoformat(),
-                "reply": f"{value} en {zone} ({local.tzname()}). Reloj local del servidor."}
+        reply = f"{value} in {zone} ({local.tzname()}). Local server clock." if RESPONSE_LANGUAGE.get() == 'en' else f"{value} en {zone} ({local.tzname()}). Reloj local del servidor."
+        return {**result, "state": "done", "observed_at": local.isoformat(), "reply": reply}
 
 
 def unsupported_live_request(message):

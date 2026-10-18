@@ -9,6 +9,12 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from jarvis.tools.web import WebError
 from jarvis.tools.places import place, same_identity, option
+from jarvis.i18n import RESPONSE_LANGUAGE, translate
+
+TEMPORAL = r'\b(?:day after tomorrow|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b'
+WEEKDAYS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo',
+            'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+RELATIVE = {'hoy':0, 'today':0, 'manana':1, 'tomorrow':1, 'pasado manana':2, 'day after tomorrow':2}
 
 
 def normalized(text):
@@ -16,30 +22,30 @@ def normalized(text):
 
 
 def temporal_constraint(message):
-    return bool(re.search(r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b', normalized(message)))
+    return bool(re.search(TEMPORAL, normalized(message)))
 
 
 def explicit_arguments(message):
     """Extract bounded place/time spans, not a tool choice or a geographic identity."""
     original = unicodedata.normalize('NFC', message).strip(' ?!¿¡.')
     text = normalized(original)
-    temporal = r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b'
+    temporal = TEMPORAL
     result = {}
     absolute = re.search(r'\b\d{4}-\d{2}-\d{2}\b', text)
-    weekday = re.search(r'\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b', text)
-    relative = re.search(r'\b(pasado manana|manana|hoy)\b', text)
+    weekday = re.search(r'\b('+'|'.join(WEEKDAYS)+r')\b', text)
+    relative = re.search(r'\b('+'|'.join(RELATIVE)+r')\b', text)
     if absolute:
         result.update(date=absolute[0], day_offset=0)
     elif weekday:
-        result.update(weekday=['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'].index(weekday[0]), day_offset=0)
+        result.update(weekday=WEEKDAYS.index(weekday[0]) % 7, day_offset=0)
     elif relative:
-        result['day_offset'] = {'hoy': 0, 'manana': 1, 'pasado manana': 2}[relative[0]]
+        result['day_offset'] = RELATIVE[relative[0]]
     # Use the last location introducer: "para mañana en Leuven" is not a city.
-    matches = list(re.finditer(r'\b(?:en|para)\s+', original, re.I))
+    matches = list(re.finditer(r'\b(?:en|para|in)\s+', original, re.I))
     if matches:
         start = matches[-1].end()
         tail = original[start:]
-        time_match = re.search(r'\b(?:pasado ma[nñ]ana|ma[nñ]ana|hoy|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|\d{4}-\d{2}-\d{2})\b', tail, re.I)
+        time_match = re.search(TEMPORAL, normalized(tail), re.I)
         if time_match:
             tail = tail[:time_match.start()]
         tail = re.sub(r'\s+(?:el|para|de)$', '', tail, flags=re.I).strip(' ,')
@@ -56,8 +62,8 @@ def constraint_edit(message):
     remaining = normalized(unicodedata.normalize('NFC', message))
     if args.get('location'):
         remaining = remaining.replace(normalized(args['location']), '')
-    remaining = re.sub(r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b', '', remaining)
-    remaining = re.sub(r'\b(?:y|en|para|el|de)\b|[\W_]+', '', remaining)
+    remaining = re.sub(TEMPORAL, '', remaining)
+    remaining = re.sub(r'\b(?:y|en|para|el|de|and|in|on|for)\b|[\W_]+', '', remaining)
     return args if not remaining else None
 
 
@@ -70,7 +76,9 @@ def forecast_only(message):
     location = plan['arguments'].get('location')
     if location:
         text = text.replace(normalized(location), ' PLACE ', 1)
-    text = re.sub(r'\b(?:pasado manana|manana|hoy|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d{4}-\d{2}-\d{2})\b', ' DAY ', text)
+    text = re.sub(TEMPORAL, ' DAY ', text)
+    if re.fullmatch(r'(?:what(?:\s+is|\s+will)?\s+(?:the\s+)?weather(?:\s+be(?:\s+like)?)?|weather(?:\s+forecast)?|forecast)(?:\s+(?:in|on|for|DAY|PLACE))*\s*', text):
+        return True
     return bool(re.fullmatch(
         r'(?:que\s+(?:clima|tiempo)\s+(?:hara|habra|hace)|cual\s+es\s+el\s+(?:clima|tiempo)|'
         r'(?:prevision|pronostico)(?:\s+(?:de|del)\s+(?:tiempo|clima))?|'
@@ -87,14 +95,15 @@ def weather_plan(message, previous=None):
             return {'tool': 'weather', 'arguments': {**previous['arguments'],
                     'location': previous['arguments']['location'] + ', ' + message.strip(' ?!\u00bf\u00a1.')}}
         previous = None
-    relative = re.search(r'\b(pasado manana|manana|hoy)\b', text)
-    follow = bool(re.fullmatch(r'(?:y\s+)?(?:pasado manana|manana|hoy)', text))
+    relative = re.search(r'\b('+'|'.join(RELATIVE)+r')\b', text)
+    follow = bool(re.fullmatch(r'(?:(?:y|and)\s+)?(?:'+'|'.join(RELATIVE)+r')', text))
     intent = follow or bool(re.search(
         r'(?:que\s+(?:clima|tiempo)\s+(?:hara|habra|hace)|(?:prevision|pronostico)\s+(?:(?:de|del)\s+)?(?:tiempo|clima)|'
         r'(?:va\s+a\s+llover|llovera|hara\s+(?:frio|calor))|(?:clima|tiempo)\s+(?:en|para|manana|hoy))', text))
+    intent = intent or bool(re.search(r'\b(?:weather|forecast)\b', text))
     if not intent:
         return None
-    offset = {'hoy': 0, 'manana': 1, 'pasado manana': 2}.get(relative.group(1) if relative else 'hoy', 0)
+    offset = RELATIVE.get(relative.group(1) if relative else 'hoy', 0)
     explicit = explicit_arguments(message)
     location = explicit.get('location', previous if follow else None)
     if location:
@@ -144,11 +153,11 @@ class Weather:
         name = names[0].strip()
         if len(names) > 1:
             country = normalized(names[-1].strip())
-        key = ('geocode', location.casefold())
+        key = ('geocode' if RESPONSE_LANGUAGE.get() == 'es' else 'geocode-en', location.casefold())
         document = self.cache.get(partition, key)
         if document is None:
             document = api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/search?' + urlencode(
-                {'name': location, 'count': 10, 'language': 'es', 'format': 'json'}))
+                {'name': location, 'count': 10, 'language': RESPONSE_LANGUAGE.get(), 'format': 'json'}))
             self.cache.put(partition, key, document, 86400)
         entries = document.get('results', [])
         if not isinstance(entries, list):
@@ -172,11 +181,12 @@ class Weather:
         exact = [e for e in choices if normalized(name) in {normalized(a) for a in e['aliases']}]
         if any(e not in exact for e in choices) or (country and choices and not any(
                 country in {normalized(q) for q in e['qualifiers']} for e in choices)):
-            alias_key = ('geocode-aliases', name.casefold())
+            alternate = 'en' if RESPONSE_LANGUAGE.get() == 'es' else 'es'
+            alias_key = ('geocode-aliases-'+alternate, name.casefold())
             aliases = self.cache.get(partition, alias_key)
             if aliases is None:
                 aliases = api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/search?' + urlencode(
-                    {'name': name, 'count': 10, 'language': 'en', 'format': 'json'}))
+                    {'name': name, 'count': 10, 'language': alternate, 'format': 'json'}))
                 self.cache.put(partition, alias_key, aliases, 86400)
             if not isinstance(aliases.get('results', []), list):
                 raise WebError('weather_invalid_geocoding')
@@ -211,7 +221,7 @@ class Weather:
             identifier = arguments['place_id']
             if type(identifier) is not int or not 0 < identifier < 2147483648:
                 raise WebError('weather_invalid_identity')
-            geo = place(api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/get?' + urlencode({'id': identifier, 'language': 'es'})))
+            geo = place(api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/get?' + urlencode({'id': identifier, 'language': RESPONSE_LANGUAGE.get()})))
             if not geo or geo['id'] != identifier:
                 raise WebError('weather_invalid_identity')
             choices = []
@@ -220,7 +230,7 @@ class Weather:
         if geo is None:
             labels = '; '.join(f"{c['name']}, {c['region']}, {c['country']}" for c in choices)
             return self.clarification('Ubicación ambigua: indica ciudad y país. ' + labels if choices else 'Ubicación no encontrada; indica ciudad y país.', choices)
-        alias = ('geocode', f"{geo['name']}, {geo['country_code']}".casefold())
+        alias = ('geocode' if RESPONSE_LANGUAGE.get() == 'es' else 'geocode-en', f"{geo['name']}, {geo['country_code']}".casefold())
         if self.cache.get(partition, alias) is None:
             self.cache.put(partition, alias, {'results': [geo]}, 86400)
         now = self.now()
@@ -265,18 +275,24 @@ class Weather:
             values[field] = value
         items = daily.get('weather_code')
         code = items[0] if isinstance(items, list) and len(items) == 1 else None
-        description = CODES.get(code, 'descripción no disponible') if type(code) is int else 'descripción no disponible'
+        description = translate(CODES.get(code, 'descripción no disponible') if type(code) is int else 'descripción no disponible')
         minimum, maximum = values['temperature_2m_min'], values['temperature_2m_max']
         if minimum is not None and maximum is not None and minimum > maximum:
             raise WebError('weather_invalid_temperature')
         def display(value, unit):
-            return 'no disponible' if value is None else f'{value:g} {unit}'
+            return translate('no disponible') if value is None else f'{value:g} {unit}'
         label = f"{geo['name']}, {geo['country']}"
         reply = (f"Previsión para {label}, {date}: {description}. "
                  f"Mínima {display(minimum, '°C')}; máxima {display(maximum, '°C')}. "
                  f"Probabilidad máxima de precipitación {display(values['precipitation_probability_max'], '%')}; "
                  f"viento máximo {display(values['wind_speed_10m_max'], 'km/h')}. "
                  'Fuente: Open-Meteo.' + (' Datos en caché.' if cached else ''))
+        if RESPONSE_LANGUAGE.get() == 'en':
+            reply = (f"Forecast for {label}, {date}: {description}. "
+                     f"Minimum {display(minimum, '°C')}; maximum {display(maximum, '°C')}. "
+                     f"Maximum chance of precipitation {display(values['precipitation_probability_max'], '%')}; "
+                     f"maximum wind {display(values['wind_speed_10m_max'], 'km/h')}. "
+                     'Source: Open-Meteo.' + (' Cached data.' if cached else ''))
         result = {'tool': 'weather', 'state': 'api_data', 'reply': reply, 'found': [], 'read': [],
                   'data': {'kind': 'forecast', 'location': label, 'date': date, 'timezone': geo['timezone'],
                            'identity': {k: geo[k] for k in ('id', 'name', 'country', 'country_code', 'aliases', 'qualifiers') if k in geo},
@@ -291,5 +307,7 @@ class Weather:
 
     @staticmethod
     def clarification(reply, choices=None):
-        return {'tool': 'weather', 'state': 'clarification', 'reply': reply, 'choices': choices or [],
+        if RESPONSE_LANGUAGE.get() == 'en' and reply.startswith('Ubicación ambigua: indica ciudad y país. '):
+            reply = 'Ambiguous location: specify city and country. ' + reply.removeprefix('Ubicación ambigua: indica ciudad y país. ')
+        return {'tool': 'weather', 'state': 'clarification', 'reply': translate(reply), 'choices': choices or [],
                 'found': [], 'read': [], 'sources': [], 'error': None, 'errors': []}

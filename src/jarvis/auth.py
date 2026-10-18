@@ -167,6 +167,22 @@ class AuthStore:
                 raise AuthError()
             return validate_options(json.loads(row[0]), partial=True)
 
+    def languages(self, owner, values=None):
+        from jarvis.i18n import language
+        self.preferences(owner)
+        if values is not None:
+            if not isinstance(values, dict) or set(values) != {'ui', 'response'}:
+                raise ValueError('Preferencias de idioma inválidas.')
+            values = {key: language(value) for key, value in values.items()}
+        with self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('CREATE TABLE IF NOT EXISTS language_preferences(owner_id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version=1), value TEXT NOT NULL)')
+            if values is not None:
+                db.execute('INSERT INTO language_preferences VALUES(?,1,?) ON CONFLICT(owner_id) DO UPDATE SET value=excluded.value',
+                           (owner, json.dumps(values)))
+            row = db.execute('SELECT value FROM language_preferences WHERE owner_id=?', (owner,)).fetchone()
+        return json.loads(row[0]) if row else {'ui': 'es', 'response': 'es'}
+
     def update_preferences(self, owner, values, reset=False):
         validate_options(values, partial=True)
         with self.store.connect() as db:

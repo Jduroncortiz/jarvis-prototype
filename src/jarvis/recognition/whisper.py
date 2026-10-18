@@ -12,6 +12,7 @@ import tempfile
 import time
 import unicodedata
 import wave
+from jarvis.i18n import RESPONSE_LANGUAGE
 
 from jarvis.recognition.base import RecognitionError, Transcript
 
@@ -97,7 +98,7 @@ class Whisper:
                 budget()
                 command = [sys.executable, '-m', 'jarvis.recognition.worker', str(self.binary),
                     '--model', str(model), '--file', str(source), '--output-file', str(output),
-                    '--output-json', '--language', 'es', '--threads', '2', '--processors', '1',
+                    '--output-json', '--language', RESPONSE_LANGUAGE.get(), '--threads', '2', '--processors', '1',
                     '--no-gpu', '--no-prints', '--no-timestamps', '--no-fallback']
                 child = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

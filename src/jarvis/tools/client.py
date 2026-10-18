@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import time
 from uuid import uuid4
+from jarvis.i18n import RESPONSE_LANGUAGE
 from jarvis.tools.general import InternalConnection, fixed_addresses
 from jarvis.tools.web import NetworkDeadline, WebError
 
@@ -76,7 +77,7 @@ class ToolsClient:
             return self.failure('tool_timeout')
         try:
             status, result = self.rpc('/execute', {**plan, 'seconds': seconds, 'request_id': request_id,
-                                      'partition': self.partition(owner)}, time.monotonic()+seconds+.5)
+                                      'partition': self.partition(owner), 'language': RESPONSE_LANGUAGE.get()}, time.monotonic()+seconds+.5)
             if not isinstance(result.get('found'), list) or not isinstance(result.get('read'), list):
                 raise WebError('invalid_tool_response')
             if status != 200:
