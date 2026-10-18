@@ -102,6 +102,29 @@ with tempfile.TemporaryDirectory() as directory:
     server=make_server(Settings('127.0.0.1',8093,'fake-test','test','ERROR',state_dir=directory,public_origin='http://127.0.0.1:8093'))
     server.coordinator._provider=server.sessions.provider=Provider()
     server.sessions.tools=Tools()
+    library_manager=None
+    if os.getenv('JARVIS_TEST_LIBRARY') == '1':
+        import hashlib,json,threading
+        from pathlib import Path
+        from uuid import uuid4
+        from dataclasses import asdict
+        from unittest.mock import patch
+        from jarvis.model_library.manager import Manager
+        from jarvis.model_library.service import Server
+        from jarvis.model_library.client import LibraryClient
+        from jarvis.models.profiles import load_profile
+        from test_model_library import Runtime,Network,TEMPLATE
+        root=Path(directory);models=root/'models';models.mkdir();store=str(uuid4())
+        (models/'.jarvis-model-store.json').write_text(json.dumps({'version':1,'store_id':store}))
+        vetted=asdict(load_profile());vetted['template_sha256']=hashlib.sha256(TEMPLATE.encode()).hexdigest()
+        manifest=root/'test-vetted.json';manifest.write_text(json.dumps({'version':1,'profiles':[vetted]}))
+        patch('jarvis.model_library.gguf.PROFILE_PATH',manifest).start()
+        network=Network();network.slow=True
+        library_manager=Manager(models,root/'registry',store,Runtime(),network,mount_check=lambda p:True)
+        keyfile=root/'library-key';keyfile.write_text('d'*64)
+        library_server=Server(('127.0.0.1',0),library_manager,'d'*64)
+        library_thread=threading.Thread(target=library_server.serve_forever,daemon=True);library_thread.start()
+        server.library=LibraryClient(keyfile,'127.0.0.1',library_server.server_port)
     if os.getenv('JARVIS_TEST_RECOGNITION') == '1':
         from jarvis.recognition.base import Transcript, RecognitionError
         class RecognitionFixture:
@@ -140,4 +163,7 @@ with tempfile.TemporaryDirectory() as directory:
     print('http://127.0.0.1:8093',flush=True)
     try:server.serve_forever()
     except KeyboardInterrupt:pass
-    finally:server.server_close()
+    finally:
+        server.server_close()
+        if library_manager:
+            library_server.shutdown();library_thread.join(3);library_server.server_close();library_manager.close()

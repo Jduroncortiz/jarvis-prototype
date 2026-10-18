@@ -1,0 +1,6 @@
+{"event": "runtime_started", "generation": 1, "profile_id": "qwen35-4b-hauhaucs-q4km", "reason": "startup", "pid": 5457, "commit": "8bb3cf0d216a5ae48360179f2931daf284be4d01", "attempts": 0}
+{"event": "runtime_intentional_exit", "generation": 1, "profile_id": "qwen35-4b-hauhaucs-q4km", "reason": "shutdown", "exit_code": 0}
+{"event": "runtime_started", "generation": 1, "profile_id": "qwen2.5-0.5b-instruct-q4_k_m", "reason": "startup", "pid": 5719, "commit": "8bb3cf0d216a5ae48360179f2931daf284be4d01", "attempts": 0}
+{"event": "runtime_intentional_exit", "generation": 1, "profile_id": "qwen2.5-0.5b-instruct-q4_k_m", "reason": "shutdown", "exit_code": 0}
+{"event": "runtime_started", "generation": 1, "profile_id": "qwen35-4b-hauhaucs-q4km", "reason": "startup", "pid": 6125, "commit": "8bb3cf0d216a5ae48360179f2931daf284be4d01", "attempts": 0}
+{"event": "runtime_intentional_exit", "generation": 1, "profile_id": "qwen35-4b-hauhaucs-q4km", "reason": "shutdown", "exit_code": 0}

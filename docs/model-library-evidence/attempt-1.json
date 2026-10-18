@@ -1,0 +1,9 @@
+{
+  "kind": "REAL GGUF + REAL HF DOWNLOAD / LOCAL WSL, NOT DOCKER OR I7",
+  "platform": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "actions": [],
+  "acceptance": "physical_i7_pending",
+  "code_sha": "ec2fce7c00f7338c67e164784261a186c952b4c3",
+  "worktree_dirty": true,
+  "source_tree_sha256": "c6f93d594df64e84a55576ac7f0eeb95876bc870eb19f142eeeda5460695f30d"
+}

@@ -1,0 +1,97 @@
+.....................F..............................................................................................F...............................FFFF...................................FF..............{"event": "model_verification_failed", "generation": 0, "profile_id": null, "reason": "startup", "failure": "fixture", "errno": null}
+.........................................................................................recognition_child_failed exit_code=3
+.......................{"event": "runtime_started", "generation": 1, "profile_id": null, "reason": "startup", "pid": 123, "commit": null, "attempts": 0}
+{"event": "runtime_intentional_exit", "generation": 1, "profile_id": null, "reason": "cancel", "exit_code": -15}
+{"event": "model_verification_failed", "generation": 1, "profile_id": null, "reason": "cancel", "failure": "model_checksum", "errno": null}
+{"event": "runtime_started", "generation": 1, "profile_id": null, "reason": "startup", "pid": 123, "commit": null, "attempts": 0}
+{"event": "runtime_intentional_exit", "generation": 1, "profile_id": null, "reason": "cancel", "exit_code": -15}
+{"event": "model_verification_failed", "generation": 1, "profile_id": null, "reason": "cancel", "failure": "missing_or_unreadable", "errno": 2}
+........................................F.................................................
+======================================================================
+FAIL: test_fake_local_http_and_https_keep_private_services (test_auth_compose.AuthComposeTest.test_fake_local_http_and_https_keep_private_services)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_auth_compose.py", line 24, in test_fake_local_http_and_https_keep_private_services
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 :
+
+======================================================================
+FAIL: test_compose_fixed_digest_networks_privileges_and_no_publication (test_general_search.GeneralSearchTest.test_compose_fixed_digest_networks_privileges_and_no_publication)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_general_search.py", line 201, in test_compose_fixed_digest_networks_privileges_and_no_publication
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 :
+
+======================================================================
+FAIL: test_cpu_home_topology (test_home_compose.HomeComposeTest.test_cpu_home_topology)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_home_compose.py", line 44, in test_cpu_home_topology
+    self.check_topology(self.config("docker-compose.yml", "docker-compose.local.yml",
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_home_compose.py", line 22, in config
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 :
+
+======================================================================
+FAIL: test_default_stays_loopback_only (test_home_compose.HomeComposeTest.test_default_stays_loopback_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_home_compose.py", line 58, in test_default_stays_loopback_only
+    config = self.config("docker-compose.yml")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_home_compose.py", line 22, in config
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 :
+
+======================================================================
+FAIL: test_fake_home_topology (test_home_compose.HomeComposeTest.test_fake_home_topology)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_home_compose.py", line 41, in test_fake_home_topology
+    self.check_topology(self.config("docker-compose.yml", "docker-compose.home.yml"))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_home_compose.py", line 22, in config
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 :
+
+======================================================================
+FAIL: test_home_replaces_earlier_ports_instead_of_merging (test_home_compose.HomeComposeTest.test_home_replaces_earlier_ports_instead_of_merging)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_home_compose.py", line 54, in test_home_replaces_earlier_ports_instead_of_merging
+    self.check_topology(self.config("docker-compose.yml", str(prior),
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_home_compose.py", line 22, in config
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 :
+
+======================================================================
+FAIL: test_registry_writer_isolated_and_recognition_image_preserved (test_library_compose.LibraryComposeTest.test_registry_writer_isolated_and_recognition_image_preserved) (https=False)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_library_compose.py", line 23, in test_registry_writer_isolated_and_recognition_image_preserved
+    self.assertEqual(result.returncode,0,result.stderr)
+AssertionError: 1 != 0 :
+
+======================================================================
+FAIL: test_registry_writer_isolated_and_recognition_image_preserved (test_library_compose.LibraryComposeTest.test_registry_writer_isolated_and_recognition_image_preserved) (https=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_library_compose.py", line 23, in test_registry_writer_isolated_and_recognition_image_preserved
+    self.assertEqual(result.returncode,0,result.stderr)
+AssertionError: 1 != 0 :
+
+======================================================================
+FAIL: test_isolation_separate_secret_and_no_publication (test_tools_compose.ToolsComposeTest.test_isolation_separate_secret_and_no_publication)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/c/GitHub/jarvis-prototype/tests/test_tools_compose.py", line 17, in test_isolation_separate_secret_and_no_publication
+    self.assertEqual(result.returncode, 0, result.stderr)
+AssertionError: 1 != 0 :
+
+----------------------------------------------------------------------
+Ran 404 tests in 210.057s
+
+FAILED (failures=9)

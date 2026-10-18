@@ -2,11 +2,22 @@ from dataclasses import dataclass
 import hashlib
 import json
 import math
+import os
+from functools import lru_cache
 from pathlib import Path
 import re
 
 DEFAULT_PROFILE = "qwen2.5-1.5b-instruct-q4_k_m"
 PROFILE_PATH = Path(__file__).resolve().parents[3] / "config/model-profiles.json"
+
+
+@lru_cache(maxsize=1)
+def runtime_template_hashes():
+    directory=PROFILE_PATH.parent
+    mapping=json.loads((directory/'runtime-template-hashes.json').read_text(encoding='utf-8'))
+    lock=json.loads((directory/'local-cpu-lock.json').read_text(encoding='utf-8'))
+    if mapping['version']!=1 or mapping['llama_commit']!=lock['llama_commit']:raise ValueError('runtime_template_commit')
+    return mapping['templates']
 
 
 def verify_artifact(path: Path, size: int, sha256: str):
@@ -39,6 +50,10 @@ class ModelProfile:
     @property
     def alias(self):
         return self.id
+
+    @property
+    def runtime_template_sha256(self):
+        return runtime_template_hashes().get(self.template_sha256,self.template_sha256)
 
     @property
     def max_output_tokens(self):
@@ -130,17 +145,44 @@ class ModelProfile:
             raise ValueError("Perfil de modelo malformado; revisar config/model-profiles.json.") from None
 
 
-def load_profile(profile_id=DEFAULT_PROFILE, path=PROFILE_PATH):
+def profile_path(path=None):
+    return Path(path or os.getenv('JARVIS_MODEL_REGISTRY') or PROFILE_PATH)
+
+
+@lru_cache(maxsize=8)
+def _profiles(path, modified, size, inode):
+    if size>1024*1024 or Path(path).is_symlink():raise ValueError()
+    document=json.loads(Path(path).read_text(encoding='utf-8'))
+    if document['version']!=1:raise ValueError()
+    if 'entries' in document:
+        entries=document['entries']
+        if not isinstance(entries,dict) or len(entries)>32:raise ValueError()
+        data=[]
+        for key,entry in entries.items():
+            value=entry.get('profile')
+            if value is None:continue
+            if (key!=entry['id'] or key!=value['id'] or value['model_file']!=entry['filename']
+                    or value['model_sha256']!=entry['sha256'] or value['model_bytes']!=entry['size']
+                    or value['revision']!=entry['revision']):raise ValueError()
+            data.append(value)
+    else:data=document['profiles']
+    if not isinstance(data,list) or len(data)>32:raise ValueError()
+    profiles=tuple(ModelProfile.parse(item) for item in data)
+    if len({p.id for p in profiles})!=len(profiles):raise ValueError()
+    return profiles
+
+
+def load_profiles(path=None):
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
-        if document["version"] != 1 or not isinstance(document["profiles"], list):
-            raise ValueError()
-        profiles = [ModelProfile.parse(data) for data in document["profiles"]]
-        if len({profile.id for profile in profiles}) != len(profiles):
-            raise ValueError()
+        source=profile_path(path)
+        stat=source.stat()
+        return _profiles(str(source),stat.st_mtime_ns,stat.st_size,stat.st_ino)
     except (OSError, ValueError, KeyError, TypeError):
         raise ValueError("Configuración de perfiles ausente o inválida.") from None
-    for profile in profiles:
+
+
+def load_profile(profile_id=DEFAULT_PROFILE, path=None):
+    for profile in load_profiles(path):
         if profile.id == profile_id:
             return profile
     raise ValueError(f"Perfil de modelo desconocido: {profile_id}.")

@@ -1,0 +1,69 @@
+# Append to the discovered REAL list. Does not replace the Recognition image.
+services:
+  jarvis-web:
+    environment:
+      JARVIS_LIBRARY_KEY_FILE: /run/secrets/jarvis-library
+      JARVIS_MODEL_REGISTRY: /registry/registry.json
+    secrets: [jarvis-library]
+    volumes:
+      - type: bind
+        source: ${JARVIS_MODEL_REGISTRY_DIR:-/srv/data/jarvis/model-library}
+        target: /registry
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      model-manager: {condition: service_healthy}
+  llama-runtime:
+    environment:
+      JARVIS_MODEL_REGISTRY: /registry/registry.json
+      JARVIS_MANAGER_CONTROL_KEY_FILE: /run/secrets/jarvis-model-control
+    secrets: [jarvis-model-control]
+    volumes:
+      - type: bind
+        source: ${JARVIS_MODEL_REGISTRY_DIR:-/srv/data/jarvis/model-library}
+        target: /registry
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on:
+      model-manager: {condition: service_healthy}
+  model-manager:
+    build: {context: ., dockerfile: deploy/ModelManager.Dockerfile}
+    image: jarvis-prototype:model-manager
+    environment:
+      JARVIS_LIBRARY_KEY_FILE: /run/secrets/jarvis-library
+      JARVIS_ADMIN_TOKEN_FILE: /run/secrets/jarvis-admin
+      JARVIS_MANAGER_CONTROL_KEY_FILE: /run/secrets/jarvis-model-control
+      JARVIS_MODEL_STORE_ID: ${JARVIS_MODEL_STORE_ID:?Set the verified model store identity}
+    secrets: [jarvis-admin, jarvis-library, jarvis-model-control]
+    volumes:
+      - type: bind
+        source: ${JARVIS_MODELS_DIR:-/srv/data/jarvis/models}
+        target: /models
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${JARVIS_MODEL_REGISTRY_DIR:-/srv/data/jarvis/model-library}
+        target: /registry
+        bind: {create_host_path: false}
+    networks: [local-only, model-egress]
+    read_only: true
+    tmpfs: [/tmp:size=32m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 32
+    cpus: 1.0
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8092/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 120s
+networks:
+  model-egress:
+    internal: false
+secrets:
+  jarvis-library:
+    file: ${JARVIS_LIBRARY_KEY_PATH:-/srv/data/jarvis/state/library-token}
+  jarvis-model-control:
+    file: ${JARVIS_MODEL_CONTROL_KEY_PATH:-/srv/data/jarvis/state/model-control-token}
