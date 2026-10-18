@@ -5,7 +5,8 @@ async function login(page,user){await page.goto(BASE+'/login');await page.locato
 async function api(page,url,body){return page.evaluate(async({url,body})=>{const response=await fetch(url,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(body===undefined?{}:{'X-CSRF-Token':jarvisCSRF})},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,data:await response.json()}},{url,body})}
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true,args:['--use-fake-device-for-media-stream']});try{
 for(const user of ['admin','alice']){
- const context=await browser.newContext({viewport:{width:1280,height:900},permissions:['microphone']}),page=await context.newPage(),errors=[];
+ const context=await browser.newContext({viewport:{width:1280,height:900},permissions:['microphone']}),page=await context.newPage(),errors=[],traffic=[];
+ page.on('request',r=>{if(r.url().includes('/api/conversations'))traffic.push({method:r.method(),url:r.url()})});
  page.on('pageerror',e=>errors.push(e.message));await login(page,user);
  for(const language of ['es','en']){
   await api(page,'/api/languages',{ui:language,response:language});
@@ -22,8 +23,16 @@ for(const user of ['admin','alice']){
    await page.screenshot({path:`.validation/ui-workspace/${user}-${language}-${width}-preferences.png`,fullPage:true});
    await page.goto(BASE+'/settings/information');await page.locator('#info-model').waitFor();
    if(user==='alice'){assert.equal((await api(page,'/api/admin/users',{})).status,403);await page.goto(BASE+'/settings/models');await page.waitForURL('**/settings/information');assert.equal(await page.locator('#model-register').count(),0)}
-   await page.goto(BASE+'/');await page.waitForFunction(()=>!document.querySelector('#new').disabled);if(!await page.locator('#new').isVisible())await page.locator('#history-toggle').click();await page.locator('#new').click();await page.waitForFunction(()=>!document.querySelector('#send').disabled);
-   await page.locator('#message').fill('El año próximo no son siete, sino dos.');await page.locator('#send').click();await page.waitForFunction(()=>!document.querySelector('#send').disabled);
+   await page.goto(BASE+'/');await page.waitForFunction(()=>!document.querySelector('#new').disabled);if(!await page.locator('#new').isVisible())await page.locator('#history-toggle').click();await page.locator('#new').click();
+   // The mobile modal closes after creation/list reconciliation, not merely when Send unlocks.
+   await page.waitForFunction(()=>!document.querySelector('#send').disabled&&!document.querySelector('main').inert);
+   await page.locator('#message').fill('El año próximo no son siete, sino dos.');assert.equal(await page.locator('#message').inputValue(),'El año próximo no son siete, sino dos.');await page.locator('#send').click();
+   try{await page.waitForFunction(()=>document.querySelectorAll('#history .turn').length===2)}catch(error){
+    await page.screenshot({path:'.validation/ui-workspace/send-failure.png',fullPage:true});
+    console.error({traffic,...await page.evaluate(()=>({message:document.querySelector('#message').value,notice:document.querySelector('#notice').textContent,disabled:document.querySelector('#send').disabled,inert:document.querySelector('main').inert,historyOpen:document.querySelector('.conversation-layout').dataset.historyOpen,turns:document.querySelector('#history').textContent,selected,streaming,busy,live:live?{accepted:live.accepted,done:live.done}:null,epoch}))});
+    throw error;
+   }
+   await page.waitForFunction(()=>!document.querySelector('#send').disabled);
    assert.equal(await page.locator('#history .turn').count(),2);
    await page.locator('#voice-mode').click();await page.waitForFunction(()=>!!window.jarvisVoiceCycle);
    assert.equal(await page.locator('#history .turn').count(),2);await page.locator('#text-mode').click();assert.equal(await page.locator('#history .turn').count(),2);

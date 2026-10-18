@@ -22,6 +22,7 @@ async function login(page){await page.goto('http://127.0.0.1:8093/login');await 
   assert((await page.locator('#voice-transcript').textContent()).includes('No siete, sino dos'));
   assert((await page.locator('#voice-cycle-metrics').textContent()).includes('stt_client_ms'));
   fs.writeFileSync(`.validation/continuous-voice-${viewport.width}.json`,await page.locator('#voice-cycle-metrics').textContent());
+  await page.locator('details').filter({has:page.locator('#voice-transcript')}).locator('summary').first().click();
   await page.locator('#voice-edit').click();assert((await page.locator('#message').inputValue()).includes('No siete, sino dos'));
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
   await page.screenshot({path:`.validation/continuous-voice-${viewport.width}.png`,fullPage:true});

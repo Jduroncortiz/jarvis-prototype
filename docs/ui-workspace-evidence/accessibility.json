@@ -1,0 +1,54 @@
+{
+  "sessionRetry": true,
+  "measurements": [
+    {
+      "path": "/",
+      "width": 320,
+      "cssZoom": 1,
+      "horizontalOverflow": false
+    },
+    {
+      "path": "/settings/preferences",
+      "width": 320,
+      "cssZoom": 1,
+      "horizontalOverflow": false
+    },
+    {
+      "path": "/settings/account",
+      "width": 320,
+      "cssZoom": 1,
+      "horizontalOverflow": false
+    },
+    {
+      "path": "/settings/information",
+      "width": 320,
+      "cssZoom": 1,
+      "horizontalOverflow": false
+    },
+    {
+      "path": "/",
+      "width": 1280,
+      "cssZoom": 2,
+      "horizontalOverflow": false
+    },
+    {
+      "path": "/settings/preferences",
+      "width": 1280,
+      "cssZoom": 2,
+      "horizontalOverflow": false
+    },
+    {
+      "path": "/settings/account",
+      "width": 1280,
+      "cssZoom": 2,
+      "horizontalOverflow": false
+    },
+    {
+      "path": "/settings/information",
+      "width": 1280,
+      "cssZoom": 2,
+      "horizontalOverflow": false
+    }
+  ],
+  "pageErrors": []
+}

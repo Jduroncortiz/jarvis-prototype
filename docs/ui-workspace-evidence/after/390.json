@@ -1,0 +1,24 @@
+[
+  {
+    "url": "/",
+    "layoutShifts": [],
+    "horizontalOverflow": false
+  },
+  {
+    "url": "/settings/preferences",
+    "layoutShifts": [
+      0.0017481481481481484
+    ],
+    "horizontalOverflow": false
+  },
+  {
+    "url": "/settings/models",
+    "layoutShifts": [],
+    "horizontalOverflow": false
+  },
+  {
+    "url": "/conversation#voice",
+    "layoutShifts": [],
+    "horizontalOverflow": false
+  }
+]
