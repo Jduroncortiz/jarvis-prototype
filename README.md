@@ -1,5 +1,9 @@
 # Jarvis Prototype
 
+Reorganización UI/UX sobre #50: [Conversación y Ajustes por rol, pruebas y
+actualización/restauración](docs/ui-workspace.md). PR independiente en borrador;
+no modifica motores ni contratos API. Validación física de esta UI pendiente.
+
 Iteración sobre #47: [diseño, evidencia del usuario y actualización sin perder
 overlays](docs/language-voice-library-design.md). Preferencias independientes
 de interfaz y respuesta: [idiomas por cuenta](docs/per-user-languages.md).

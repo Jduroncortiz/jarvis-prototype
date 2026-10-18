@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
 const audio=path.resolve('../../.validation/vad-speech.wav');
-async function login(page){await page.goto('http://127.0.0.1:8093/login');await page.locator('[name=username]').fill('admin');await page.locator('[name=password]').fill('synthetic-test-password-2026');await page.locator('#login button').click();await page.waitForURL('http://127.0.0.1:8093/');await page.goto('http://127.0.0.1:8093/conversation');await page.locator('#new').click();await page.waitForFunction(()=>!document.querySelector('#voice-session-start').disabled)}
+async function login(page){await page.goto('http://127.0.0.1:8093/login');await page.locator('[name=username]').fill('admin');await page.locator('[name=password]').fill('synthetic-test-password-2026');await page.locator('#login button').click();await page.waitForURL('http://127.0.0.1:8093/');await page.goto('http://127.0.0.1:8093/conversation');await page.waitForFunction(()=>!document.querySelector('#new').disabled);if(!await page.locator('#new').isVisible())await page.locator('#history-toggle').click();await page.locator('#new').click();await page.waitForFunction(()=>!document.querySelector('#voice-session-start').disabled)}
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true,args:['--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+audio]});try{
  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
   const context=await browser.newContext({viewport,permissions:['microphone']}),page=await context.newPage(),errors=[],external=[];
@@ -22,6 +22,7 @@ async function login(page){await page.goto('http://127.0.0.1:8093/login');await 
   assert((await page.locator('#voice-transcript').textContent()).includes('No siete, sino dos'));
   assert((await page.locator('#voice-cycle-metrics').textContent()).includes('stt_client_ms'));
   fs.writeFileSync(`.validation/continuous-voice-${viewport.width}.json`,await page.locator('#voice-cycle-metrics').textContent());
+  await page.locator('details').filter({has:page.locator('#voice-transcript')}).locator('summary').first().click();
   await page.locator('#voice-edit').click();assert((await page.locator('#message').inputValue()).includes('No siete, sino dos'));
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
   await page.screenshot({path:`.validation/continuous-voice-${viewport.width}.png`,fullPage:true});

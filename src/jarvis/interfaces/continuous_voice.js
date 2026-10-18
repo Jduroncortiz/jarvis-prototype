@@ -30,7 +30,6 @@ const cycle=new JarvisVoiceCycle({
  metrics:metrics=>{q('#voice-cycle-metrics').textContent=JSON.stringify(metrics,null,2)}
 });
 const lockBefore=lock;lock=function(value){lockBefore(value);buttons()};
-const followBefore=follow;follow=function(){if(cycle.active&&followingBottom){q('#voice-cycle').scrollIntoView({block:'start',behavior:'instant'});return}followBefore()};
 const sendBefore=send;send=async function(...args){if(cycle.active&&!automaticSend)await cycle.pause('manual');return sendBefore(...args)};
 const eventBefore=event;event=function(p){eventBefore(p);if(observation){if(p.type==='delta'&&observation.first===null)observation.first=performance.now();if(p.type==='done')observation.done=p}};
 const loadBefore=load;load=async function(id){if(id!==selected){await cycle.stop();if(submission)await submission}return loadBefore(id)};
@@ -43,6 +42,6 @@ const recordBefore=q('#record').onclick;q('#record').onclick=async()=>{await cyc
 addEventListener('pagehide',()=>cycle.stop());addEventListener('popstate',()=>cycle.stop());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cycle.pause('background')});
 if('BroadcastChannel'in window){const channel=new BroadcastChannel('jarvis-auth');channel.onmessage=()=>cycle.stop()}
-sessionReady.then(async()=>{const logout=q('#logout').onclick;q('#logout').onclick=async()=>{await cycle.stop();return logout()};const del=q('#delete').onclick;q('#delete').onclick=async()=>{await cycle.stop();return del()};if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){q('#voice-session-note').textContent='El micrófono requiere https://jarvis.home con certificado de confianza. El chat escrito sigue disponible.';buttons();return}const settings=await api('/api/recognition/settings');usable=settings.availability==='configured'&&!!globalThis.vad?.AudioNodeVAD;if(!usable)q('#voice-session-note').textContent=!globalThis.vad?'VAD local no instalado; puedes usar la revisión manual.':'Reconocimiento no instalado; el chat escrito sigue disponible.';buttons()}).catch(()=>cycle.stop());
+sessionReady.then(async()=>{const logout=q('#logout').onclick;q('#logout').onclick=async()=>{await cycle.stop();return logout()};const del=q('#delete').onclick;q('#delete').onclick=async()=>{await cycle.stop();return del()};if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){q('#voice-session-note').textContent='El micrófono requiere https://jarvis.home con certificado de confianza. El chat escrito sigue disponible.';buttons();return}const settings=await recognitionSettings();usable=settings.availability==='configured'&&!!globalThis.vad?.AudioNodeVAD;if(!usable)q('#voice-session-note').textContent=!globalThis.vad?'VAD local no instalado; puedes usar la revisión manual.':'Reconocimiento no instalado; el chat escrito sigue disponible.';buttons()}).catch(()=>cycle.stop());
 window.jarvisVoiceCycle=cycle;
 })();

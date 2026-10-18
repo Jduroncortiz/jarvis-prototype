@@ -41,3 +41,6 @@ async function refresh(){let p=await api('/api/admin/users');q('#users').replace
 q('#create').onsubmit=async e=>{e.preventDefault();try{await api('/api/admin/users',Object.fromEntries(new FormData(e.target)));e.target.reset();await refresh();q('#notice').textContent='Cuenta creada sin historial heredado'}catch(e){e.target.elements.password.value='';showError(e)}};
 q('#edit').onsubmit=async e=>{e.preventDefault();let f=e.target;let data={role:f.elements.role.value,enabled:f.elements.enabled.checked};if(f.elements.password.value)data.password=f.elements.password.value;try{await api('/api/admin/users/'+selectedUser,data);f.elements.password.value='';await refresh();q('#notice').textContent='Cuenta actualizada'}catch(e){f.elements.password.value='';showError(e)}};
 sessionReady.then(p=>{if(p.role!=='admin'){q('#notice').textContent='Permiso de administrador requerido';return}q('#administration').hidden=false;return refresh()}).catch(showError);</script></html>'''
+
+from pathlib import Path
+SESSION_JS = Path(__file__).with_name('session.js').read_text(encoding='utf-8')

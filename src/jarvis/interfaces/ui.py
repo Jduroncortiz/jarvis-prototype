@@ -1,8 +1,5 @@
 """Shared offline shell, styles and small presentation-only helpers."""
-NAV = '''<a class="skip" href="#main">Ir al contenido</a><header class="app-header"><a class="brand" href="/">Jarvis<span>Local CPU</span></a><nav aria-label="Principal"><a href="/">Conversaciones</a><a href="/account">Mi cuenta</a><a href="/settings">Modelo global</a><a href="/admin" data-admin hidden>Cuentas</a></nav><div class="session"><span id="identity"></span><button id="logout">Salir</button></div></header>'''
-
-NAV = NAV.replace('<a href="/account">', '<a href="/conversation">Voz</a><a href="/account">')
-NAV = NAV.replace('<a href="/settings">','<a href="/models">Modelos</a><a href="/settings">')
+NAV = '''<a class="skip" href="#main">Ir al contenido</a><header class="app-header"><a class="brand" href="/">Jarvis</a><nav aria-label="Principal"><a href="/">Conversación</a></nav><div class="session"><div class="session-health"><span id="session-status" role="status">Conectando…</span><button id="session-retry" class="icon" title="Reintentar" aria-label="Reintentar" hidden>↻</button></div><details id="user-menu"><summary aria-label="Menú de usuario"><span id="identity" data-user-content>__USER_NAME__</span> ▾</summary><div class="user-menu-items"><a href="/settings/preferences">Ajustes</a><button id="logout">Salir</button></div></details></div></header>'''
 
 UI_CSS = '''
 :root{color-scheme:light;--ink:#202729;--muted:#526067;--line:#cad3d6;--paper:#fff;--accent:#146a57;--link:#175eb0}
@@ -35,3 +32,7 @@ document.addEventListener('submit',e=>{placeNotice(e.target);const notice=docume
 document.addEventListener('click',e=>{const el=e.target.closest('#activate,#reset,#inherit,#new,#delete,#cancel,#logout');if(el)placeNotice(el)},true);
 for(const link of document.querySelectorAll('.app-header nav a'))if(link.getAttribute('href')===location.pathname)link.setAttribute('aria-current','page');
 '''
+
+from pathlib import Path
+UI_CSS += Path(__file__).with_name('workspace.css').read_text(encoding='utf-8')
+UI_JS = Path(__file__).with_name('shared.js').read_text(encoding='utf-8')

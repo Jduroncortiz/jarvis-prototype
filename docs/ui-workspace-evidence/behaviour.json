@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "cases": [
+    "secondary failure/retry",
+    "slow session/no language flash",
+    "keyed polling/selection",
+    "operation continues away",
+    "poll pause/reconcile",
+    "back/forward/reload",
+    "stream/scroll/cancel",
+    "keyboard/focus",
+    "small viewport editor",
+    "voice cleanup",
+    "account isolation"
+  ]
+}

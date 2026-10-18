@@ -1,11 +1,13 @@
 """One local catalogue for the shell. Saved and generated content is excluded."""
 LANGUAGE_JS = r'''(()=>{
-let locale=localStorage.getItem('jarvis-ui-language')==='en'?'en':'es',translations={},loaded=false;
+const inline=document.querySelector('#ui-catalog');
+let locale=document.documentElement.lang==='en'?'en':'es',translations=inline?JSON.parse(inline.textContent):{},loaded=Boolean(inline);
+let reverseTranslations=new Map(Object.entries(translations).map(([key,value])=>[value,key]));
 const originals=new WeakMap(),attributes=new WeakMap();
 const protectedNode=el=>el?.closest('script,style,pre,textarea,.content,#list,#title,.evidence a,.evidence button,#editing,[data-user-content]');
-function t(text){return locale==='en'?(translations[text.normalize('NFC')]??text):text}
+function t(text){return locale==='en'?(translations[text.normalize('NFC')]??text):(reverseTranslations.get(text)??text)}
 function chrome(text){
- if(locale!=='en')return text;
+ if(locale!=='en'){const raw=text.trim();return reverseTranslations.has(raw)?text.replace(raw,reverseTranslations.get(raw)):text}
  if(translations[text.trim()])return text.replace(text.trim(),translations[text.trim()]);
  // These are fixed UI grammars, not a translation of arbitrary user/model text.
  if(/^ (?:\/|\|) /.test(text))return text;
@@ -35,14 +37,13 @@ function chrome(text){
 }
 function render(root=document.body){if(!root||!loaded)return;const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){if(protectedNode(node.parentElement))continue;const previous=originals.get(node),raw=previous&&node.data===previous.output?previous.raw:node.data;const output=chrome(raw);originals.set(node,{raw,output});if(node.data!==output)node.data=output}
  const elements=root.querySelectorAll?.('[title],[aria-label],[placeholder]')||[];for(const el of elements){if(protectedNode(el))continue;let saved=attributes.get(el)||{};for(const name of ['title','aria-label','placeholder'])if(el.hasAttribute(name)){const prior=saved[name],now=el.getAttribute(name),raw=prior&&prior.output===now?prior.raw:now,output=chrome(raw);saved[name]={raw,output};if(output!==now)el.setAttribute(name,output)}attributes.set(el,saved)}document.documentElement.lang=locale}
-function set(value){locale=value==='en'?'en':'es';localStorage.setItem('jarvis-ui-language',locale);render();dispatchEvent(new CustomEvent('jarvis-language',{detail:locale}))}
+function set(value){locale=value==='en'?'en':'es';localStorage.setItem('jarvis-ui-language',locale);document.cookie='jarvis_ui_language='+locale+'; Path=/; SameSite=Strict'+(location.protocol==='https:'?'; Secure':'');render();dispatchEvent(new CustomEvent('jarvis-language',{detail:locale}))}
 window.jarvisI18n={t,render,set,get language(){return locale}};
-const ready=fetch('/i18n/en.json',{credentials:'same-origin'}).then(r=>r.json()).then(data=>{translations=data;loaded=true});
+const ready=inline?Promise.resolve():fetch('/i18n/en.json',{credentials:'same-origin'}).then(r=>r.json()).then(data=>{translations=data;reverseTranslations=new Map(Object.entries(data).map(([key,value])=>[value,key]));loaded=true});
 addEventListener('DOMContentLoaded',async()=>{await ready;
  const observer=new MutationObserver(records=>{for(const record of records){const root=record.type==='characterData'?record.target.parentElement:record.target;if(!protectedNode(root))render(root)}});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder']});
- if(location.pathname==='/login'){const label=document.createElement('label');label.textContent='Idioma / Language';const select=document.createElement('select');select.id='login-language';select.innerHTML='<option value="es">Español</option><option value="en">English</option>';select.value=locale;select.onchange=()=>set(select.value);label.append(select);document.querySelector('#login').before(label)}
- if(typeof sessionReady!=='undefined')sessionReady.then(actor=>{set(actor.languages?.ui||'es');if(location.pathname==='/account'){const section=document.createElement('section');section.innerHTML='<h2>Idiomas / Languages</h2><form id="languages"><label>Idioma de la interfaz<select name="ui"><option value="es">Español</option><option value="en">English</option></select></label><small>Solo cambia los controles; no traduce el historial.</small><label>Idioma predeterminado de respuesta<select name="response"><option value="es">Español</option><option value="en">English</option></select></label><small>También se usa para reconocer la voz. Una instrucción explícita prevalece en la respuesta de ese turno.</small><button>Guardar idiomas</button></form>';
- const form=section.querySelector('form');for(const key of ['ui','response'])form.elements[key].value=actor.languages[key];form.onsubmit=async e=>{e.preventDefault();try{const data=await api('/api/languages',Object.fromEntries(new FormData(form)));set(data.languages.ui);document.querySelector('#notice').textContent=t('Preferencias guardadas')}catch(error){showError(error)}};document.querySelector('main').insertBefore(section,document.querySelector('main section'));render(section)}}).catch(()=>{});
+ if(location.pathname==='/login'){const select=document.querySelector('#login-language');if(select){select.value=locale;select.onchange=()=>set(select.value)}}
+ if(typeof sessionReady!=='undefined')sessionReady.then(actor=>set(actor.languages?.ui||'es')).catch(()=>{});
  render();
 });
 })();'''
