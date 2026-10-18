@@ -3,6 +3,10 @@
 Solo entradas sintéticas, artefactos públicos y cuentas temporales. No se
 publican exportaciones privadas, contraseñas ni claves de servicio.
 
+Corrección posterior a `cef40ce7`: [destino interno real, regresión y guía
+con sudo/dotenv](internal-service-fix.md). La suite histórica de 404 no cubría
+`LibraryClient` por `model-manager`; su resultado no validaba esa ruta Docker.
+
 ## Pruebas controladas
 
 Windows Python 3.13: 403 pruebas, 207,079 s, correctas con una omisión
