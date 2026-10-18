@@ -119,7 +119,13 @@ with tempfile.TemporaryDirectory() as directory:
         vetted=asdict(load_profile());vetted['template_sha256']=hashlib.sha256(TEMPLATE.encode()).hexdigest()
         manifest=root/'test-vetted.json';manifest.write_text(json.dumps({'version':1,'profiles':[vetted]}))
         patch('jarvis.model_library.gguf.PROFILE_PATH',manifest).start()
-        network=Network();network.slow=True
+        class LibraryNetwork(Network):
+            def transfer(self,url,output,maximum,deadline,cancel,progress,exact):
+                if os.getenv('JARVIS_TEST_LIBRARY_SLOW')=='1':
+                    self.started.set()
+                    for _ in range(30):cancel.check();cancel.event.wait(.1)
+                return super().transfer(url,output,maximum,deadline,cancel,progress,exact)
+        network=LibraryNetwork();network.slow=True
         library_manager=Manager(models,root/'registry',store,Runtime(),network,mount_check=lambda p:True)
         keyfile=root/'library-key';keyfile.write_text('d'*64)
         library_server=Server(('127.0.0.1',0),library_manager,'d'*64)

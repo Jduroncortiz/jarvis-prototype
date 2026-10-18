@@ -36,8 +36,10 @@ class SharedUiTest(unittest.TestCase):
 
     def test_shared_navigation_identity_focus_and_diagnostics_do_not_change_auth(self):
         self.assertIn('aria-label="Principal"', NAV)
-        self.assertIn('data-admin hidden', NAV)
-        self.assertIn("Administrador", SESSION_JS)
+        self.assertIn('href="/settings/preferences"', NAV)
+        self.assertNotIn('href="/models"', NAV)
+        self.assertNotIn('href="/admin"', NAV)
+        self.assertIn("p.role!=='admin'", SESSION_JS)
         self.assertIn(":focus-visible", UI_CSS)
         self.assertIn("prefers-reduced-motion", UI_CSS)
         self.assertIn("effectiveOptions", UI_JS)

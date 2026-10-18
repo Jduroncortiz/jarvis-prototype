@@ -24,6 +24,7 @@ from jarvis.interfaces.language_ui import LANGUAGE_JS
 from jarvis.i18n import translate, catalog
 from jarvis.model_library.manager import LibraryError
 from jarvis.interfaces.models_page import MODELS_HTML
+from jarvis.interfaces.workspace import page as workspace_page
 
 
 class AccountRequestHandler(JarvisRequestHandler):
@@ -91,6 +92,9 @@ class AccountRequestHandler(JarvisRequestHandler):
         self._send_json({"error": translate(str(error), locale), "code": getattr(error, "code", "request_error")}, status)
 
     def do_GET(self):
+        if self.path in ('/workspace.js','/workspace-chat.js','/workspace-settings.js'):
+            self._send_text(Path(__file__).with_name(self.path[1:]).read_text(encoding='utf-8'),'text/javascript; charset=utf-8')
+            return
         if self.path in ('/voice-cycle.js', '/vad-capture.js', '/continuous-voice.js', '/models.js'):
             name = {'/voice-cycle.js':'voice_cycle.js','/vad-capture.js':'vad_capture.js','/continuous-voice.js':'continuous_voice.js','/models.js':'models.js'}[self.path]
             self._send_text(Path(__file__).with_name(name).read_text(encoding='utf-8'), 'text/javascript; charset=utf-8')
@@ -117,12 +121,27 @@ class AccountRequestHandler(JarvisRequestHandler):
         pages = {"/": CHAT_HTML, "/index.html": CHAT_HTML, "/login": LOGIN_HTML,
                  '/conversation': CONVERSATION_HTML,
                  "/settings": SETTINGS_HTML, "/account": ACCOUNT_HTML, "/admin": ADMIN_HTML, '/models':MODELS_HTML}
-        if self.path in pages:
+        views=('/settings/preferences','/settings/account','/settings/information','/settings/models','/settings/users','/settings/system')
+        if self.path in pages or self.path in views:
             # Under the HTTPS configuration, redirect before rendering any password
             # fields on an HTTP page. TLS termination stays in the fixed relay.
-            page = pages[self.path].replace("__PUBLIC_ORIGIN__", json.dumps(self.server.public_origin)).replace("__NAV__", NAV)
-            page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><script src="/i18n.js"></script>', 1)
-            self._send_text(page, "text/html; charset=utf-8")
+            actor=None;locale='es'
+            if self.path!='/login':
+                try:actor=self._session();locale=self.ui_language
+                except AuthError:
+                    self.send_response(303);self.send_header('Location','/login');self.end_headers();return
+                redirects={'/index.html':'/','/settings':'/settings/preferences','/account':'/settings/preferences',
+                           '/models':'/settings/models' if actor['role']=='admin' else '/settings/information',
+                           '/admin':'/settings/users' if actor['role']=='admin' else '/settings/information'}
+                destination=redirects.get(self.path)
+                if actor['role']!='admin' and self.path in views[3:]:destination='/settings/information'
+                if destination:
+                    self.send_response(303);self.send_header('Location',destination);self.send_header('Cache-Control','no-store');self.end_headers();return
+            else:
+                try:
+                    cookie=SimpleCookie(self.headers.get('Cookie',''));locale='en' if cookie.get('jarvis_ui_language') and cookie['jarvis_ui_language'].value=='en' else 'es'
+                except CookieError:pass
+            self._send_text(workspace_page(self.path,actor,locale,self.server.public_origin), "text/html; charset=utf-8")
             return
         if self.path == '/i18n.js':
             self._send_text(LANGUAGE_JS, 'text/javascript; charset=utf-8')
