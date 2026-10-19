@@ -31,6 +31,11 @@ class JarvisHttpServer(ThreadingHTTPServer):
         self.coordinator = coordinator
         self.store = self.access = self.sessions = self.auth = None
 
+    def server_close(self):
+        if self.sessions is not None:
+            self.sessions.transport.close()
+        super().server_close()
+
 
 class JarvisRequestHandler(BaseHTTPRequestHandler):
     server: JarvisHttpServer

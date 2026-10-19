@@ -353,7 +353,11 @@ class AccountRequestHandler(JarvisRequestHandler):
                 repository = self.server.sessions.owned(owner)
                 repository.get(parts[2])
                 action = parts[3]
-                if action == "delete":
+                if action == 'transport':
+                    if set(body) != {'submission_id','event'}:
+                        raise ValueError('Diagnóstico de transporte inválido.')
+                    self._send_json({'recorded':repository.transport_event(parts[2], body['submission_id'], body['event'])})
+                elif action == "delete":
                     self.server.sessions.delete(parts[2], owner)
                     self.server.voice.cancel_conversation(owner, parts[2])
                     self.server.recognition.cancel_conversation(owner, parts[2])
@@ -374,7 +378,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                         message = body.get("message")
                         if not isinstance(message, str) or not message.strip() or len(message.encode("utf-8")) > 4096:
                             raise ValueError("Mensaje no vacío y máximo 4 KiB requerido.")
-                    self._stream(self.server.sessions.stream(parts[2], body.get("message"), body.get("continue", False),
+                    self._stream(self.server.sessions.transport.stream(parts[2], body.get("message"), body.get("continue", False),
                                                             body.get("web_requested", False), owner, lambda: self._guard(token),
                                                             body.get('submission_id'), body.get('clarification')))
                 else:

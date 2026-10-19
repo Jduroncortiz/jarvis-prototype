@@ -168,11 +168,43 @@ class Conversations:
     def evidence(self, identifier, request_id, result):
         result = nfc(result)
         with self.store.connect() as db:
+            old = db.execute('SELECT evidence FROM web_runs WHERE conversation_id=? AND request_id=?', (identifier, request_id)).fetchone()
+            if old and json.loads(old[0]).get('transport'):
+                result = {**result, 'transport':json.loads(old[0])['transport']}
             updated = db.execute("UPDATE web_runs SET evidence=? WHERE conversation_id=? AND request_id=?",
                                  (json.dumps(result), identifier, request_id)).rowcount
             if not updated:
                 db.execute("INSERT INTO web_runs(conversation_id,request_id,evidence) VALUES(?,?,?)",
                            (identifier, request_id, json.dumps(result)))
+
+    def transport_event(self, identifier, submission_id, event):
+        import math
+        from uuid import UUID
+        if not isinstance(submission_id, str) or str(UUID(submission_id)) != submission_id:
+            raise ValueError('Identificador de envío inválido.')
+        if (not isinstance(event, dict) or set(event) != {'phase','reason','elapsed_ms'} or
+                event['phase'] not in ('stream','history','session','reconcile') or
+                event['reason'] not in ('client_get_timeout','client_watchdog','explicit_cancel','view_left','background',
+                                        'stream_closed','network_error','subscriber_lag','recovered') or
+                type(event['elapsed_ms']) not in (int, float) or not math.isfinite(event['elapsed_ms']) or
+                not 0 <= event['elapsed_ms'] <= 3600000):
+            raise ValueError('Diagnóstico de transporte inválido.')
+        with self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT request_id FROM turn_submissions WHERE conversation_id=? AND submission_id=?',
+                             (identifier, submission_id)).fetchone()
+            if not row:
+                return False
+            saved = db.execute('SELECT evidence FROM web_runs WHERE conversation_id=? AND request_id=?', (identifier, row[0])).fetchone()
+            evidence = json.loads(saved[0]) if saved else {}
+            evidence['transport'] = (evidence.get('transport', []) + [event])[-16:]
+            if saved:
+                db.execute('UPDATE web_runs SET evidence=? WHERE conversation_id=? AND request_id=?',
+                           (json.dumps(evidence), identifier, row[0]))
+            else:
+                db.execute('INSERT INTO web_runs(conversation_id,request_id,evidence) VALUES(?,?,?)',
+                           (identifier, row[0], json.dumps(evidence)))
+        return True
 
 
 class OwnedConversations:
@@ -228,6 +260,9 @@ class OwnedConversations:
 
     def submission(self, identifier, *args):
         return self._call('submission', identifier, *args)
+
+    def transport_event(self, identifier, *args):
+        return self._call('transport_event', identifier, *args)
 
     def response(self, message_id, *args):
         with self.repository.store.lock:

@@ -36,6 +36,8 @@ class Sessions:
         self.auth = auth
         self.clock = ClockTool()
         self.planner = Planner(self.clock)
+        from jarvis.core.turn_transport import TurnTransport
+        self.transport = TurnTransport(self)
 
     def owned(self, owner):
         if self.auth:
@@ -61,7 +63,10 @@ class Sessions:
         with self.lock:
             active = self.active
             if active and active.get("conversation") == identifier and active.get("owner") == owner:
-                return {"request_id": active["id"]}
+                now = time.monotonic()
+                return {"request_id": active["id"], 'phase':active.get('phase', 'starting'),
+                        'elapsed_seconds':round(now-active.get('started', now), 4),
+                        'phase_seconds':round(now-active.get('phase_started', now), 4)}
         return None
 
     def revoke(self, owner):
@@ -184,6 +189,8 @@ class Sessions:
                 self._check(active, deadline)
             with self.lock:
                 active['uses_model'], active['uses_tools'] = kind == 'model', kind == 'tools'
+                active['phase'] = kind
+                active['phase_started'] = time.monotonic()
         def permit(action):
             tool = action['tool']
             if tool in ('clarify', 'answer', 'clock'):
@@ -384,7 +391,7 @@ class Sessions:
             raise ModelBusy("Jarvis ya tiene una operación activa.")
         request_id = str(uuid4())
         active = {"id": request_id, "conversation": identifier, "cancel": threading.Event(), "owner": owner, "guard": guard,
-                  "uses_model": False}
+                  "uses_model": False, 'phase':'starting', 'started':time.monotonic(), 'phase_started':time.monotonic()}
         assistant, text, reason, usage = None, "", "error", None
         stream = None
         navigation = None
@@ -668,6 +675,9 @@ class Sessions:
                     repository.response(assistant, text, "pending")
                     yield item
                 elif item['type'] == 'generation':
+                    with self.lock:
+                        active['phase'] = item['phase']
+                        active['phase_started'] = time.monotonic()
                     repository.evidence(identifier, request_id, navigation)
                     yield item
                 elif item['type'] == 'generation_done':

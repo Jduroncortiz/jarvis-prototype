@@ -13,7 +13,7 @@ const cycle=new JarvisVoiceCycle({
  identifier:submissionKey,
  capture:()=>new JarvisVADCapture(),
  state:(state,detail)=>{window.jarvisContinuousActive=cycle.active;q('#voice-cycle').dataset.state=state;q('#voice-session-state').textContent=labels[state];q('#voice-session-state').dataset.state=state;q('#voice-session-note').textContent=reasons[detail.reason]||(['error'].includes(state)?'No se pudo continuar la sesión de voz. El chat escrito sigue disponible.':'');buttons();dispatchEvent(new CustomEvent('jarvis-voice-cycle',{detail:{state,...detail}}))},
- cancel:reason=>{if(pending){pending.controller.abort();cancelPost('/api/recognition/cancel',pending.id);pending=null}if(reason!=='navigation'&&submission&&window.jarvisSendAbort?.conversation===cycle.conversation){if(running?.active)cancelPost('/api/cancel',running.active);window.jarvisSendAbort.abort()}window.jarvisVoice?.stop();window.jarvisMicrophoneActive=false},
+ cancel:reason=>{if(pending){pending.controller.abort();cancelPost('/api/recognition/cancel',pending.id);pending=null}if(!['navigation','background'].includes(reason)&&submission&&window.jarvisSendAbort?.conversation===cycle.conversation){if(running?.active)cancelPost('/api/cancel',running.active);window.jarvisSendAbort.abort()}window.jarvisVoice?.stop();window.jarvisMicrophoneActive=false},
  transcribe:async(audio,id,conversation)=>{let binary='';const bytes=jarvisPCM16(audio);for(let at=0;at<bytes.length;at+=32768)binary+=String.fromCharCode(...bytes.subarray(at,at+32768));const controller=new AbortController();pending={id,controller};const timer=setTimeout(()=>{controller.abort();cancelPost('/api/recognition/cancel',id)},65000);
   try{const response=await fetch('/api/recognition',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':jarvisCSRF},body:JSON.stringify({request_id:id,conversation_id:conversation,audio:btoa(binary)}),signal:controller.signal});const result=await response.json();if(!response.ok)throw Error(result.code||'recognition_failed');return result}finally{clearTimeout(timer);if(pending?.id===id)pending=null}},
  transcript:text=>{lastTranscript=text;q('#voice-transcript').textContent=text;buttons()},
@@ -39,7 +39,7 @@ q('#voice-session-stop').onclick=()=>cycle.stop();
 q('#voice-session-interrupt').onclick=async()=>{const conversation=selected;await cycle.pause('interrupted');if(submission)await submission;if(selected===conversation&&!busy)await cycle.start(conversation)};
 q('#voice-edit').onclick=async()=>{await cycle.pause();q('#message').value=lastTranscript;q('#message').focus()};
 const recordBefore=q('#record').onclick;q('#record').onclick=async()=>{await cycle.pause('manual');return recordBefore()};
-addEventListener('pagehide',()=>cycle.stop());addEventListener('popstate',()=>cycle.stop());
+addEventListener('pagehide',()=>cycle.stop('navigation'));addEventListener('popstate',()=>cycle.stop('navigation'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cycle.pause('background')});
 if('BroadcastChannel'in window){const channel=new BroadcastChannel('jarvis-auth');channel.onmessage=()=>cycle.stop()}
 addEventListener('jarvis-conversation-deleted',e=>{if(cycle.conversation===e.detail.id)cycle.stop()});

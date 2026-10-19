@@ -1,0 +1,10 @@
+{
+  "phase": "before",
+  "hardware": "Windows / i9-12900H, controlled provider, not GGUF",
+  "finish_reason": "cancelled",
+  "characters": 0,
+  "total_ms": 9275.60000000149,
+  "status_max_ms": 41.30000000074506,
+  "status_samples": 40,
+  "messages": 2
+}
