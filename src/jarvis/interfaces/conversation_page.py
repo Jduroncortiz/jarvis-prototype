@@ -47,7 +47,7 @@ let capture=null,pending=null,recordTimer=null,sequence=0,inputBusy=false,config
 const state=text=>q('#conversation-state').textContent=text;
 const status=text=>q('#recognition-status').textContent=text;
 const notifyCancel=id=>fetch('/api/recognition/cancel',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json','X-CSRF-Token':jarvisCSRF},body:JSON.stringify({request_id:id})}).catch(()=>{});
-function buttons(){q('#record').disabled=!configured||!selected||busy||Boolean(running)||inputBusy;q('#record-stop').disabled=!capture?.ready;q('#recognition-cancel').disabled=!inputBusy;q('#send').disabled=busy||!selected||Boolean(running)||inputBusy}
+function buttons(){q('#record').disabled=!configured||!selected||busy||viewWorking||Boolean(running)||inputBusy;q('#record-stop').disabled=!capture?.ready;q('#recognition-cancel').disabled=!inputBusy;q('#send').disabled=busy||viewWorking||!selected||Boolean(running)||inputBusy}
 window.jarvisManualVoiceCleanup=()=>cleanup();
 async function cleanup(cancelChat=false){sequence++;clearTimeout(recordTimer);const old=capture;capture=null;if(old)await old.cancel();if(pending){pending.controller.abort();notifyCancel(pending.id);pending=null}inputBusy=false;window.jarvisMicrophoneActive=false;window.jarvisVoice?.stop();if(cancelChat&&active)fetch('/api/cancel',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json','X-CSRF-Token':jarvisCSRF},body:JSON.stringify({request_id:active})}).catch(()=>{});buttons()}
 const lockBefore=lock;lock=function(value){lockBefore(value);buttons()};

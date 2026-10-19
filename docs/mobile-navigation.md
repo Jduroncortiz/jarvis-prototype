@@ -45,3 +45,14 @@ Actualización/restauración: guía integrada de C y [procedimiento base](ui-wor
 preservando los 12 archivos reales de Compose en su orden, sudo Docker,
 `--env-file .env.local`, CA/HTTPS/modelos/voz/estado; checkout con umask 022.
 Sin cambios de modelo, merge, cierres o despliegue remoto.
+
+## Integración: creación pendiente
+
+La regresión continua detectó otra carrera de navegación, no de VAD/modelo:
+iniciar voz inmediatamente después de Nueva podía usar la selección antigua;
+la llegada de la nueva conversación detenía esa sesión (ready, 0 turnos).
+Se separa `viewWorking` de busy: crear/borrar bloquea envío, edición e inicio de
+voz hasta confirmar identidad, pero no la navegación ni pausa/cancelación.
+Una selección posterior gana a la respuesta tardía de crear; no se autoselecciona
+una tarea obsoleta. El test tap añade creación retrasada, controles deshabilitados,
+guard de ejecución y último tap ganador. Repetido correctamente en el propio A.

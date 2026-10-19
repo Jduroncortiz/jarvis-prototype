@@ -7,7 +7,7 @@ const reasons={silence_limit:'Sesión pausada: no se ha detectado voz.',session_
  vad_unavailable:'VAD local no instalado; puedes usar la revisión manual.',vad_failed:'Falló la detección de voz.',vad_overload:'Detección de voz sobrecargada; no se ha enviado audio incompleto.',
  microphone_revoked:'Permiso de micrófono revocado.',vad_drain_timeout:'No se pudo detener la captura dentro del plazo.',
  audio_failed:'No se pudo leer la respuesta; el texto sigue disponible.',voice_timeout:'La voz ha agotado su plazo; el texto sigue disponible.'};
-function buttons(){const c=cycle.active;q('#voice-session-start').disabled=!usable||c||busy||Boolean(running)||!selected;q('#voice-session-pause').disabled=!c;q('#voice-session-stop').disabled=cycle.state==='ready';q('#voice-session-interrupt').disabled=!c||!['responding','speaking'].includes(cycle.state);q('#voice-edit').disabled=!lastTranscript;q('#manual-voice').hidden=c}
+function buttons(){const c=cycle.active;q('#voice-session-start').disabled=!usable||c||busy||viewWorking||Boolean(running)||!selected;q('#voice-session-pause').disabled=!c;q('#voice-session-stop').disabled=cycle.state==='ready';q('#voice-session-interrupt').disabled=!c||!['responding','speaking'].includes(cycle.state);q('#voice-edit').disabled=!lastTranscript;q('#manual-voice').hidden=c}
 const cancelPost=(path,id)=>fetch(path,{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json','X-CSRF-Token':jarvisCSRF},body:JSON.stringify({request_id:id})}).catch(()=>{});
 const cycle=new JarvisVoiceCycle({
  identifier:submissionKey,
@@ -33,7 +33,7 @@ const lockBefore=lock;lock=function(value){lockBefore(value);buttons()};
 const sendBefore=send;send=async function(...args){if(cycle.active&&!automaticSend)await cycle.pause('manual');return sendBefore(...args)};
 const eventBefore=event;event=function(p){eventBefore(p);if(observation){if(p.type==='delta'&&observation.first===null)observation.first=performance.now();if(p.type==='done')observation.done=p}};
 const loadBefore=load;load=async function(id){if(id!==selected)await cycle.stop('navigation');return loadBefore(id)};
-q('#voice-session-start').onclick=async()=>{if(!selected||busy)return;if(sessionStorage.getItem('jarvis-send:'+selected)){q('#voice-session-note').textContent='Hay un envío sin confirmar; recupera el turno antes de iniciar voz.';return}await cycle.start(selected)};
+q('#voice-session-start').onclick=async()=>{if(!selected||busy||viewWorking)return;if(sessionStorage.getItem('jarvis-send:'+selected)){q('#voice-session-note').textContent='Hay un envío sin confirmar; recupera el turno antes de iniciar voz.';return}await cycle.start(selected)};
 q('#voice-session-pause').onclick=()=>cycle.pause();
 q('#voice-session-stop').onclick=()=>cycle.stop();
 q('#voice-session-interrupt').onclick=async()=>{const conversation=selected;await cycle.pause('interrupted');if(submission)await submission;if(selected===conversation&&!busy)await cycle.start(conversation)};
