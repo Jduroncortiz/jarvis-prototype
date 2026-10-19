@@ -87,6 +87,7 @@ class Whisper:
             if time.monotonic() >= deadline:
                 raise RecognitionError('recognition_timeout', 504)
         model = self.verify(budget)
+        verification_seconds = time.monotonic()-started
         child, peak = None, 0
         try:
             with tempfile.TemporaryDirectory(prefix='jarvis-recognition-') as temporary:
@@ -129,7 +130,7 @@ class Whisper:
                         raise RecognitionError('recognition_invalid_result')
                     budget()
                     return Transcript(text, time.monotonic()-started, duration,
-                                      {'model':self.model, 'sampled_peak_rss_kib':peak or None})
+                                      {'model':self.model, 'verify_seconds':verification_seconds, 'sampled_peak_rss_kib':peak or None})
                 finally:
                     if child.poll() is None:
                         child.kill()

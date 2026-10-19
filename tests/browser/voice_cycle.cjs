@@ -59,5 +59,15 @@ async function run(){
   reading.resolve({outcome:'ended'});await tick();assert.equal(cycle.state,'ready');assert(!cycle.active);
  }
  console.log('voice cycle: 10 controlled scenarios OK; no pending session/capture timers');
+ {
+  const opening=deferred(),{cycle,calls}=fixture({capture:()=>({initialize:async()=>{},listen:()=>opening.promise,pause:async()=>{},close:async()=>{}})});
+  const start=cycle.start('A');await tick();assert.equal(cycle.state,'initializing');assert(!calls.states.some(([s])=>s==='listening'));opening.resolve();await start;assert.equal(cycle.state,'listening');await cycle.stop();
+ }
+ {
+  const generation=deferred(),speech=deferred();let started=false;
+  const {cycle,calls,captures}=fixture({submit:async(text,key,owner,progress)=>{progress({type:'start',assistant_message_id:1});await generation.promise;return {finish_reason:'stop',item:'saved'}},progressive:async()=>{started=true;return speech.promise}});
+  await cycle.start('A');captures[0].hooks.end(new Float32Array(16000),{});await wait(()=>started);assert.equal(calls.speech.length,0);generation.resolve();speech.resolve({outcome:'ended',first_audio_at:performance.now(),audio_start_ms:10});await wait(()=>cycle.turn===1);assert(calls.metrics[0].progressive);await cycle.stop();
+ }
+ console.log('voice cycle additions: microphone readiness and progressive start before generation completion OK');
 }
 run().catch(error=>{console.error(error);process.exitCode=1});

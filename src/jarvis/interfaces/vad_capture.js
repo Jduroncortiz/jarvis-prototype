@@ -18,7 +18,7 @@ class JarvisVADCapture {
     try { this.node = await vad.AudioNodeVAD.new(this.context, {
       model: 'v5', baseAssetPath: '/vad/', onnxWASMBasePath: '/vad/',
       positiveSpeechThreshold: .7, negativeSpeechThreshold: .35,
-      redemptionMs: 1400, preSpeechPadMs: 800, minSpeechMs: 400,
+      redemptionMs: 1400, preSpeechPadMs: 800, minSpeechMs: 160,
       submitUserSpeechOnPause: false,
       ortConfig: runtime => { runtime.env.wasm.numThreads = 1; runtime.env.wasm.proxy = false; runtime.env.logLevel = 'error'; },
       onSpeechStart: () => {},
@@ -47,7 +47,11 @@ class JarvisVADCapture {
     this.stream = stream;
     for (const track of stream.getTracks()) track.onended = () => { if (this.enabled) hooks.error(Error('microphone_revoked')); };
     this.input = this.context.createMediaStreamSource(stream); this.enabled = true;
-    this.node.receive(this.input); this.node.start(); window.jarvisMicrophoneActive = true;
+    await this.node.receive(this.input);
+    if(this.closed||!this.enabled)return;
+    await this.node.start();
+    if(this.closed||!this.enabled){await this.pause();return}
+    window.jarvisMicrophoneActive = true;
   }
   async pause() {
     this.enabled = false; window.jarvisMicrophoneActive = false;
@@ -58,7 +62,9 @@ class JarvisVADCapture {
     finally { clearTimeout(timer); }
   }
   async close() {
+    if(this.closing)return this.closing;
     this.closed = true;
+    return this.closing=(async()=>{
     try { await this.pause(); }
     finally {
       this.node?.destroy(); this.node = null;
@@ -67,6 +73,7 @@ class JarvisVADCapture {
       for (const session of this.sessions) await session.release();
       this.sessions.clear();
     }
+    })();
   }
 }
 function jarvisPCM16(audio) {

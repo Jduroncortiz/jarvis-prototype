@@ -95,8 +95,8 @@ class AccountRequestHandler(JarvisRequestHandler):
         if self.path in ('/workspace.js','/workspace-chat.js','/workspace-settings.js'):
             self._send_text(Path(__file__).with_name(self.path[1:]).read_text(encoding='utf-8'),'text/javascript; charset=utf-8')
             return
-        if self.path in ('/voice-cycle.js', '/vad-capture.js', '/continuous-voice.js', '/models.js'):
-            name = {'/voice-cycle.js':'voice_cycle.js','/vad-capture.js':'vad_capture.js','/continuous-voice.js':'continuous_voice.js','/models.js':'models.js'}[self.path]
+        if self.path in ('/voice-cycle.js', '/vad-capture.js', '/continuous-voice.js', '/models.js', '/speech-queue.js'):
+            name = {'/voice-cycle.js':'voice_cycle.js','/vad-capture.js':'vad_capture.js','/continuous-voice.js':'continuous_voice.js','/models.js':'models.js','/speech-queue.js':'speech_queue.js'}[self.path]
             self._send_text(Path(__file__).with_name(name).read_text(encoding='utf-8'), 'text/javascript; charset=utf-8')
             return
         if self.path.startswith('/vad/'):
@@ -181,6 +181,10 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self._send_json(self.server.voice.settings(owner))
             elif self.path == '/api/recognition/settings':
                 self._send_json(self.server.recognition.settings(owner))
+            elif self.path.startswith('/api/conversations/') and len(self.path.strip('/').split('/')) == 5 and self.path.strip('/').split('/')[3] == 'speech':
+                parts=self.path.strip('/').split('/')
+                if not parts[4].isascii() or not parts[4].isdigit():raise ValueError('Mensaje de voz inválido.')
+                self._send_json(self.server.voice.segment_status(owner, parts[2], int(parts[4])))
             elif self.path == "/api/admin/users":
                 self._send_json({"users": auth.users()})
             elif self.path == "/api/settings":
@@ -264,6 +268,9 @@ class AccountRequestHandler(JarvisRequestHandler):
                 self.send_header('Cache-Control', 'no-store')
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 self.send_header('Server-Timing', f'tts;dur={result.synthesis_seconds*1000:.3f}')
+                metrics={k:v for k,v in result.metrics.items() if k in ('verify_seconds','engine_load_seconds','worker_seconds','first_chunk_seconds','peak_rss_kib') and (v is None or type(v) in (int,float))}
+                self.send_header('X-Jarvis-TTS-Metrics',json.dumps(metrics))
+                self.send_header('X-Jarvis-Audio-Duration',str(result.duration_seconds))
                 self.end_headers()
                 try:
                     self.wfile.write(result.content)

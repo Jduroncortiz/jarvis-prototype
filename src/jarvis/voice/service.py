@@ -14,12 +14,13 @@ from jarvis.i18n import using
 from jarvis.voice.base import VoiceError
 from jarvis.voice.piper import Piper
 from jarvis.presentation import presented
+from jarvis.voice.segments import complete_segments
 
 
 PREVIEW = 'No se ha confirmado lluvia. El 15 de octubre de 2026, mínima 7,5 grados Celsius y máxima 14 grados Celsius. Probabilidad de lluvia: 40 por ciento.'
 
 
-def spoken(text, language='es'):
+def spoken(text, language='es', maximum=6000):
     text = unicodedata.normalize('NFC', presented(text)[0])
     # Strip presentation, not semantic uncertainty, numbers or negations.
     text = re.sub(r'```[\s\S]*?(?:```|$)', '', text)
@@ -35,7 +36,7 @@ def spoken(text, language='es'):
         raise VoiceError('voice_invalid_text', 400)
     if not text:
         raise VoiceError('voice_no_readable_text', 400)
-    if len(text) > 6000:
+    if len(text) > maximum:
         raise VoiceError('voice_text_limit', 413)
     return text
 
@@ -99,6 +100,28 @@ class VoiceService:
                 return True
         return False
 
+    def _segments(self, owner, conversation, message_id):
+        if type(message_id) is not int or message_id <= 0:
+            raise ValueError('Mensaje de voz inválido.')
+        message = self.sessions.owned(owner).message(conversation, message_id)
+        if message['role'] != 'assistant':
+            raise VoiceError('voice_saved_response_required', 400)
+        try:
+            text = spoken(message['content'], message['response_language'], maximum=20000)
+        except VoiceError as error:
+            if error.code != 'voice_no_readable_text':raise
+            text = ''
+        pieces = complete_segments(text, final=message['finish_reason'] == 'stop')
+        if len(pieces) > 64:
+            raise VoiceError('voice_segment_limit', 413)
+        return message, pieces
+
+    def segment_status(self, owner, conversation, message_id):
+        message, pieces = self._segments(owner, conversation, message_id)
+        return {'segment_count':len(pieces), 'terminal':message['status'] != 'pending',
+                'finish_reason':message['finish_reason'], 'language':message['response_language'],
+                'source_characters':len(message['content'])}
+
     def synthesize(self, owner, body, guard):
         repository = self.sessions.owned(owner)
         locale = self.sessions.auth.languages(owner)['response'] if self.sessions.auth else 'es'
@@ -107,6 +130,16 @@ class VoiceService:
             raise ValueError('Identificador de voz inválido.')
         if set(body) == {'request_id', 'preview'} and body['preview'] is True:
             text = 'No rain has been confirmed. On 15 October 2026, a minimum of 7.5 degrees Celsius and a maximum of 14 degrees Celsius. Chance of rain: 40 percent.' if locale == 'en' else PREVIEW
+        elif set(body) == {'request_id', 'conversation_id', 'message_id', 'segment_index'}:
+            index = body['segment_index']
+            if type(index) is not int or not 0 <= index < 64:
+                raise ValueError('Segmento de voz inválido.')
+            message, pieces = self._segments(owner, body['conversation_id'], body['message_id'])
+            if index >= len(pieces):
+                raise VoiceError('voice_segment_pending', 409)
+            locale, text = message['response_language'], pieces[index]
+            if len(text) > 6000:
+                raise VoiceError('voice_text_limit', 413)
         elif set(body) == {'request_id', 'conversation_id', 'message_id'}:
             if type(body['message_id']) is not int:
                 raise ValueError('Mensaje de voz inválido.')
@@ -119,7 +152,11 @@ class VoiceService:
             text = spoken(message['content'], locale)
         else:
             raise ValueError('Solicitud de voz inválida.')
-        guard()
+        def check():
+            guard()
+            if body.get('conversation_id'):
+                self.sessions.owned(owner).message(body['conversation_id'], body['message_id'])
+        check()
         provider = self.english if locale == 'en' else self.provider
         if not provider:
             raise VoiceError('voice_unavailable')
@@ -132,8 +169,8 @@ class VoiceService:
                     cancel.set()
                 self.active = {'owner': owner, 'id': identifier, 'cancel': cancel, 'conversation': body.get('conversation_id')}
             with using(locale):
-                result = provider.synthesize(text, time.monotonic()+60, guard, cancel)
-            guard()
+                result = provider.synthesize(text, time.monotonic()+60, check, cancel)
+            check()
             if cancel.is_set():
                 raise VoiceError('voice_cancelled', 409)
             return result

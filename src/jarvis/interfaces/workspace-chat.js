@@ -19,7 +19,7 @@ async function ensureVoice(){
 }
 async function mode(voice,push=false){
  const token=++modeToken;
- if(!voice){await window.jarvisVoiceCycle?.stop();await window.jarvisManualVoiceCleanup?.();window.jarvisVoice?.stop()}
+ if(!voice){await window.jarvisVoiceCycle?.stop('navigation');await window.jarvisManualVoiceCleanup?.();await window.jarvisVoice?.stop()}
  if(token!==modeToken)return;
  q('#voice-pane').hidden=!voice;q('#text-mode').setAttribute('aria-pressed',String(!voice));q('#voice-mode').setAttribute('aria-pressed',String(voice));
  if(push)history.pushState(null,'',voice?'/conversation':'/');

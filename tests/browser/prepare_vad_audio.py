@@ -14,8 +14,9 @@ parser=argparse.ArgumentParser()
 parser.add_argument('--output',type=Path,required=True)
 parser.add_argument('--noise',action='store_true')
 parser.add_argument('--silence',action='store_true')
+parser.add_argument('--language',choices=('es','en'),default='es')
 args=parser.parse_args()
-source=Path(__file__).resolve().parents[2]/'docs/language-evidence/es.wav'
+source=Path(__file__).resolve().parents[2]/('docs/language-evidence/'+args.language+'.wav')
 if args.silence:
     data=b'\0\0'*16000*6
 elif args.noise:
