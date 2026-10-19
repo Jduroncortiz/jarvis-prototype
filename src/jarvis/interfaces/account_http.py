@@ -354,9 +354,9 @@ class AccountRequestHandler(JarvisRequestHandler):
                 repository.get(parts[2])
                 action = parts[3]
                 if action == "delete":
-                    self.server.voice.cancel(owner)
-                    self.server.recognition.cancel(owner)
                     self.server.sessions.delete(parts[2], owner)
+                    self.server.voice.cancel_conversation(owner, parts[2])
+                    self.server.recognition.cancel_conversation(owner, parts[2])
                     self._send_json({"deleted": True})
                 elif action == "options":
                     self._send_json(repository.update_options(parts[2], body))

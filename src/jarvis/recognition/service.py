@@ -43,6 +43,13 @@ class RecognitionService:
                 return True
         return False
 
+    def cancel_conversation(self, owner, conversation):
+        with self.lock:
+            if self.active and self.active['owner'] == owner and self.active.get('conversation') == conversation:
+                self.active['cancel'].set()
+                return True
+        return False
+
     def transcribe(self, owner, body, guard):
         if set(body) != {'request_id','conversation_id','audio'}:
             raise ValueError('Solicitud de reconocimiento inválida.')
@@ -66,7 +73,7 @@ class RecognitionService:
             with self.lock:
                 if self.cancelled.get((owner,key),0) > time.monotonic():
                     cancel.set()
-                self.active = {'owner':owner,'id':key,'cancel':cancel}
+                self.active = {'owner':owner,'id':key,'cancel':cancel,'conversation':body['conversation_id']}
             locale = self.sessions.auth.languages(owner)['response'] if self.sessions.auth else 'es'
             with using(locale):
                 result = self.provider.transcribe(raw,time.monotonic()+60,guard,cancel)
