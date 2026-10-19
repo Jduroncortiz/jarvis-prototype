@@ -488,5 +488,12 @@
   "Faltan datos meteorológicos vigentes para la ubicación y fecha solicitadas. La consulta no está autorizada o el servicio no está disponible; no usaré cifras de otra fecha.": "Current weather data for the requested location and date is missing. The query is not authorized or the service is unavailable; I will not use figures from a different date.",
   "Esta conversación tiene trabajo activo. ¿Cancelar y eliminar cuando termine?": "This conversation has active work. Cancel and delete after it finishes?",
   "Cancelación solicitada. Espera a que termine antes de eliminar.": "Cancellation requested. Wait for it to finish before deleting.",
-  "Cancela esta operación y espera su finalización antes de eliminar.": "Cancel this operation and wait for it to finish before deleting."
+  "Cancela esta operación y espera su finalización antes de eliminar.": "Cancel this operation and wait for it to finish before deleting.",
+  "Recuperar estado": "Recover status",
+  "Estado recuperado.": "Status recovered.",
+  "La consulta de estado ha agotado su plazo. Puedes recuperarla sin reenviar el mensaje.": "The status request timed out. You can recover it without resending the message.",
+  "Consulta detenida al salir de la vista.": "Request stopped when leaving the view.",
+  "Se interrumpió la conexión. Recupera el estado sin reenviar el mensaje.": "The connection was interrupted. Recover status without resending the message.",
+  "Se interrumpió la conexión. Recuperando el turno guardado, sin reenviar el mensaje.": "The connection was interrupted. Recovering the saved turn without resending the message.",
+  "Cancelación solicitada. Recuperando el estado del turno.": "Cancellation requested. Recovering turn status."
 }

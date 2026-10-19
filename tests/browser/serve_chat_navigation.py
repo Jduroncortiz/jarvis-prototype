@@ -18,9 +18,10 @@ class Provider(FakeDeterministicProvider):
             if request.purpose == 'context':
                 result['relation'] = 'continue'
             return ModelResponse('controlled-progress', json.dumps(result), 100, 40, 'stop')
-        if os.getenv('JARVIS_TEST_INLINE') == '1' and request.purpose in ('plan', 'context'):
+        if (os.getenv('JARVIS_TEST_INLINE') == '1' or os.getenv('JARVIS_TEST_TRANSPORT') == '1') and request.purpose in ('plan', 'context'):
             import json
             from jarvis.models.base import ModelResponse
+            if os.getenv('JARVIS_TEST_TRANSPORT') == '1':time.sleep(9)
             result = {'goal': 'conversation', 'tool': 'answer', 'arguments': {}, 'delivery': 'compose',
                       'response': None}
             if request.purpose == 'context':
@@ -53,7 +54,7 @@ class Provider(FakeDeterministicProvider):
             yield ModelDelta('Mañana hará frío. El año próximo habrá otro cuento. ¡No se ha confirmado lluvia!')
             yield ModelDelta(finish_reason='stop', prompt_tokens=100, completion_tokens=40)
             return
-        count = 20 if 'SLOW' in request.message else 3
+        count = 45 if os.getenv('JARVIS_TEST_TRANSPORT') == '1' else 20 if 'SLOW' in request.message else 3
         for n in range(count):
             time.sleep(.25)
             yield ModelDelta(f'fragmento {n}. '+(('Linea sintetica para comprobar el scroll.\n'*6) if 'LONG' in request.message else ''))
@@ -159,7 +160,7 @@ with tempfile.TemporaryDirectory() as directory:
                 return Audio(buffer.getvalue(), .4, .5 if os.getenv('JARVIS_TEST_CONTINUOUS') == '1' else 10)
         server.voice.provider=SpeechFixture()
         server.voice.english=server.voice.provider  # Explicit synthetic language-neutral audio fixture.
-    if os.getenv('JARVIS_TEST_ADAPTIVE') == '1' or os.getenv('JARVIS_TEST_PROGRESS') == '1':
+    if os.getenv('JARVIS_TEST_ADAPTIVE') == '1' or os.getenv('JARVIS_TEST_PROGRESS') == '1' or os.getenv('JARVIS_TEST_TRANSPORT') == '1':
         server.store.update_resolution({'enabled':True})
     owner=next(user['id'] for user in server.auth.users() if user['username']=='admin')
     repository=server.sessions.owned(owner)

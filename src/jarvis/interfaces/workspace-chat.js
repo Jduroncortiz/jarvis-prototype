@@ -28,7 +28,7 @@ async function mode(voice,push=false){
 q('#text-mode').onclick=()=>mode(false,true);q('#voice-mode').onclick=()=>mode(true,true);
 function route(){mode(location.hash==='#voice'||!location.hash&&location.pathname==='/conversation')}
 addEventListener('popstate',route);route();
-addEventListener('pagehide',()=>{clearTimeout(poll);window.jarvisManualVoiceCleanup?.();window.jarvisVoiceCycle?.stop();window.jarvisVoice?.stop()});
+addEventListener('pagehide',()=>{clearTimeout(poll);window.jarvisManualVoiceCleanup?.();window.jarvisVoiceCycle?.stop('navigation');window.jarvisVoice?.stop()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(poll);else if(selected&&!streaming)load(selected).catch(fail)});
 q('#message').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(144,e.target.scrollHeight)+'px'});
 })();

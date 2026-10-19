@@ -1,0 +1,10 @@
+{
+  "phase": "after",
+  "hardware": "Windows / i9-12900H, controlled provider, not GGUF",
+  "finish_reason": "stop",
+  "characters": 620,
+  "total_ms": 21255.39999999851,
+  "status_max_ms": 39.600000001490116,
+  "status_samples": 92,
+  "messages": 2
+}

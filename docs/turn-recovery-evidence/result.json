@@ -1,0 +1,125 @@
+{
+  "metrics": [
+    {
+      "mode": "automatic",
+      "provider": "controlled planning 9s / 45 deltas x 250ms",
+      "total_ms": 21768,
+      "status_probe_ms": 57.600000001490116,
+      "finish_reason": "stop",
+      "transport": [
+        {
+          "phase": "stream",
+          "reason": "stream_closed",
+          "elapsed_ms": 106
+        },
+        {
+          "phase": "history",
+          "reason": "client_get_timeout",
+          "elapsed_ms": 8001
+        }
+      ],
+      "resolution": {
+        "trace": [
+          {
+            "kind": "proposal",
+            "phase": "plan",
+            "candidate": {
+              "goal": "conversation",
+              "tool": "answer",
+              "delivery": "compose",
+              "arguments": {},
+              "unknown_argument_count": 0
+            }
+          },
+          {
+            "kind": "finish",
+            "reason": "conversation"
+          },
+          {
+            "kind": "generation_context",
+            "strategy": "native_task_roles",
+            "user_ids": [
+              2
+            ],
+            "omitted_assistant_ids": []
+          },
+          {
+            "kind": "generation_budget",
+            "timeout_seconds": 110.7361,
+            "request_remaining_seconds": 110.7361
+          },
+          {
+            "kind": "finish",
+            "reason": "conversation"
+          }
+        ],
+        "counts": {
+          "steps": 0,
+          "queries": 0,
+          "inferences": 2
+        },
+        "inference_usage": [
+          {
+            "phase": "plan",
+            "prompt_tokens": 100,
+            "provider": "controlled-inline",
+            "completion_tokens": 40,
+            "budget_kind": "protocol",
+            "truncated": false,
+            "seconds": 9.0421
+          }
+        ],
+        "response_usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 45
+        },
+        "reason": "conversation",
+        "task_status": "resolved",
+        "origin": "provider_output"
+      }
+    },
+    {
+      "mode": "disabled",
+      "provider": "controlled planning 9s / 45 deltas x 250ms",
+      "total_ms": 12527,
+      "status_probe_ms": 21.100000001490116,
+      "finish_reason": "stop",
+      "transport": [
+        {
+          "phase": "stream",
+          "reason": "stream_closed",
+          "elapsed_ms": 72
+        }
+      ],
+      "resolution": {
+        "trace": [
+          {
+            "kind": "generation_budget",
+            "timeout_seconds": 119.9205,
+            "request_remaining_seconds": 119.9205
+          },
+          {
+            "kind": "finish",
+            "reason": "conversation"
+          }
+        ],
+        "counts": {
+          "steps": 0,
+          "queries": 0,
+          "inferences": 1
+        },
+        "inference_usage": [],
+        "response_usage": {
+          "prompt_tokens": 10,
+          "completion_tokens": 45
+        },
+        "reason": "conversation",
+        "task_status": "resolved",
+        "origin": "provider_output"
+      }
+    }
+  ],
+  "watchdog": "accelerated only in test; production deadline unchanged",
+  "posts": 3,
+  "errors": []
+}
