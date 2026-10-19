@@ -90,7 +90,7 @@ class JarvisVoiceCycle {
   }
   async pause(reason = 'paused') {
     this.active = false; ++this.epoch; ++this.sequence; this.clear(); clearTimeout(this.sessionTimer);
-    this.stateTo('paused', {reason}); this.ports.cancel();
+    this.stateTo('paused', {reason}); this.ports.cancel(reason);
     const capture = this.capture; this.capture = null;
     if (capture) {
       try { await capture.close(); }
@@ -99,7 +99,7 @@ class JarvisVoiceCycle {
     return true;
   }
   async fail(error) { await this.pause('error'); this.stateTo('error', {reason: error.message || 'voice_error'}); }
-  async stop() { if (await this.pause('stopped')) this.stateTo('ready'); }
+  async stop(reason = 'stopped') { if (await this.pause(reason)) this.stateTo('ready'); }
 }
 if (typeof module !== 'undefined') module.exports = {JarvisVoiceCycle};
 else globalThis.JarvisVoiceCycle = JarvisVoiceCycle;

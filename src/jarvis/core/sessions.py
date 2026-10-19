@@ -267,12 +267,11 @@ class Sessions:
     def delete(self, identifier, owner=None):
         repository = self.owned(owner)
         repository.get(identifier)
-        if not self.slot.acquire(blocking=False):
-            raise ModelBusy("Terminar o cancelar la operación antes de eliminar.")
-        try:
+        # Serialize admission/deletion, not inference in unrelated conversations.
+        with self.lock:
+            if self.active and self.active.get('conversation') == identifier and self.active.get('owner') == owner:
+                raise ModelBusy("Cancela esta operación y espera su finalización antes de eliminar.")
             repository.delete(identifier)
-        finally:
-            self.slot.release()
 
     def reset_task(self, identifier, owner=None):
         repository = self.owned(owner)

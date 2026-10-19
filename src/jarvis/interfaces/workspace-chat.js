@@ -4,8 +4,8 @@ function historyOpen(open,focus=false){layout.dataset.historyOpen=String(open);t
 historyOpen(matchMedia('(min-width:801px)').matches);
 matchMedia('(max-width:800px)').addEventListener('change',()=>historyOpen(false));
 toggle.onclick=()=>historyOpen(layout.dataset.historyOpen!=='true',true);q('#history-close').onclick=()=>historyOpen(false,true);
-q('#list').addEventListener('click',()=>{if(matchMedia('(max-width:800px)').matches)historyOpen(false,true)});
-const newBefore=q('#new').onclick;q('#new').onclick=async()=>{await newBefore();if(matchMedia('(max-width:800px)').matches){historyOpen(false);q('#message').focus()}};
+addEventListener('jarvis-conversation-selected',()=>{if(matchMedia('(max-width:800px)').matches)historyOpen(false,true)});
+const newBefore=q('#new').onclick;q('#new').onclick=async()=>{const created=await newBefore();if(created&&matchMedia('(max-width:800px)').matches){historyOpen(false);q('#message').focus()}};
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&layout.dataset.historyOpen==='true'&&matchMedia('(max-width:800px)').matches)historyOpen(false,true);
  if(e.key==='Tab'&&layout.dataset.historyOpen==='true'&&matchMedia('(max-width:800px)').matches){const nodes=[...side.querySelectorAll('button:not(:disabled),a[href]')];const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}

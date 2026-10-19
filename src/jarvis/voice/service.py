@@ -92,6 +92,13 @@ class VoiceService:
                 return True
         return False
 
+    def cancel_conversation(self, owner, conversation):
+        with self.lock:
+            if self.active and self.active['owner'] == owner and self.active.get('conversation') == conversation:
+                self.active['cancel'].set()
+                return True
+        return False
+
     def synthesize(self, owner, body, guard):
         repository = self.sessions.owned(owner)
         locale = self.sessions.auth.languages(owner)['response'] if self.sessions.auth else 'es'
@@ -123,7 +130,7 @@ class VoiceService:
             with self.lock:
                 if self.cancelled.get((owner, identifier), 0) > time.monotonic():
                     cancel.set()
-                self.active = {'owner': owner, 'id': identifier, 'cancel': cancel}
+                self.active = {'owner': owner, 'id': identifier, 'cancel': cancel, 'conversation': body.get('conversation_id')}
             with using(locale):
                 result = provider.synthesize(text, time.monotonic()+60, guard, cancel)
             guard()

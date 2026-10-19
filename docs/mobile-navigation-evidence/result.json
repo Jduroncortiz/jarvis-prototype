@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "tap": true,
+  "normalFinished": "stop",
+  "cancelledExactly": 1,
+  "errors": []
+}
