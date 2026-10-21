@@ -107,8 +107,23 @@ La comprobación de navegador/Piper usa el fixture y entorno fijados de
 Edge/Playwright, VAD y Piper reales; micrófono de referencia pública y STT/LLM
 controlados. Se registran cuatro segmentos/turno, primer audio frente al final,
 peticiones y recursos finales. No equivale a ambos GGUF o Whisper reales.
-Resultados y revisión concreta de ejecución se añaden a la evidencia de esta
-corrección; las mediciones del 19 de octubre siguen siendo históricas.
+[Resultados y revisión concreta de ejecución](stable-speech-evidence/README.md);
+las mediciones del 19 de octubre siguen siendo históricas.
+
+Otros escenarios de Edge: fixture limpia con `JARVIS_TEST_VOICE=1`,
+`JARVIS_TEST_RECOGNITION=1`, `JARVIS_TEST_CONTINUOUS=1`, sin PERF/REAL_PIPER:
+desde `tests/browser`, `node speech_protocol.cjs` y `node voice_failure.cjs`.
+El primero altera solo un manifiesto en la respuesta de test para probar el
+consumidor; no modifica texto o permisos del servidor. No atribuir ese fallo
+inyectado al modelo ni confundir audio controlado con Piper real.
+
+Archivos de implementación: `src/jarvis/voice/{markdown,segments,service,base}.py`,
+`src/jarvis/interfaces/{account_http.py,continuous_voice.js,speech_queue.js,voice_ui.py}`
+y `config/i18n-en.json`. Regresiones:
+`tests/{test_stable_speech,test_voice_segments,test_speech_queue,test_voice}.py`,
+`tests/browser/{stable_speech_http,speech_queue,speech_protocol,voice_latency}.cjs`.
+Guía integrada enlazada en `docs/mobile-recovery-voice.md`; contrato y resultados
+en este archivo y `docs/stable-speech-evidence/`. No cambian Compose ni requisitos.
 
 ## Actualización y restauración física
 

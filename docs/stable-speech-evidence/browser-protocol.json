@@ -1,0 +1,18 @@
+{
+  "voiceOutcome": "voice_source_changed",
+  "sameCountMutation": true,
+  "textFinish": "stop",
+  "textCharacters": 270,
+  "indices": [
+    0
+  ],
+  "cancels": 0,
+  "queue": {
+    "controllers": 0,
+    "timers": 0,
+    "queued": 0,
+    "requests": 0,
+    "playing": false
+  },
+  "errors": []
+}
