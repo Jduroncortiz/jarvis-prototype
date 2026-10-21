@@ -1,0 +1,14 @@
+{
+  "textFinish": "stop",
+  "textCharacters": 39,
+  "voiceOutcome": "voice_unavailable",
+  "queue": {
+    "controllers": 0,
+    "timers": 0,
+    "queued": 0,
+    "requests": 0,
+    "playing": false
+  },
+  "cancellations": 0,
+  "errors": []
+}

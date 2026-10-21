@@ -1,0 +1,120 @@
+[
+  {
+    "file": "es-yes.wav",
+    "sha256": "c312b8a50748cce7681c75bd192e6900259e98e7e0948946a562f3c89d4e6f1a",
+    "language": "es",
+    "text": [
+      "Sí."
+    ],
+    "tts": [
+      {
+        "first_chunk_seconds": 1.2030000000013388,
+        "engine_load_seconds": 1.110000000000582,
+        "worker_seconds": 1.2030000000013388,
+        "peak_rss_kib": 139432,
+        "verify_seconds": 0.0459999999984575
+      }
+    ]
+  },
+  {
+    "file": "es-no.wav",
+    "sha256": "203cd47cf77e53dc0df7a5823027a3521f4c332b54c77a5632197fc3c1f6624c",
+    "language": "es",
+    "text": [
+      "No."
+    ],
+    "tts": [
+      {
+        "first_chunk_seconds": 1.1880000000019209,
+        "engine_load_seconds": 1.110000000000582,
+        "worker_seconds": 1.1880000000019209,
+        "peak_rss_kib": 140064,
+        "verify_seconds": 0.062000000001717126
+      }
+    ]
+  },
+  {
+    "file": "es-pause.wav",
+    "sha256": "096ff553db7de79d56a6afdde468512cc987f5a25b6e32405dc448cf04321f63",
+    "language": "es",
+    "text": [
+      "Quiero una respuesta breve",
+      "sobre el mar."
+    ],
+    "tts": [
+      {
+        "first_chunk_seconds": 1.2659999999996217,
+        "engine_load_seconds": 1.1089999999967404,
+        "worker_seconds": 1.2659999999996217,
+        "peak_rss_kib": 159616,
+        "verify_seconds": 0.046999999998661224
+      },
+      {
+        "first_chunk_seconds": 1.2340000000003783,
+        "engine_load_seconds": 1.125,
+        "worker_seconds": 1.2340000000003783,
+        "peak_rss_kib": 148064,
+        "verify_seconds": 0.06300000000192085
+      }
+    ]
+  },
+  {
+    "file": "en-yes.wav",
+    "sha256": "1ab7067b2829441d761289d0afd75e41282b42bfc43322d7ee75dda5e2ab9e2b",
+    "language": "en",
+    "text": [
+      "Yes."
+    ],
+    "tts": [
+      {
+        "first_chunk_seconds": 1.4379999999982829,
+        "engine_load_seconds": 1.3439999999973224,
+        "worker_seconds": 1.4379999999982829,
+        "peak_rss_kib": 147528,
+        "verify_seconds": 0.07800000000133878
+      }
+    ]
+  },
+  {
+    "file": "en-no.wav",
+    "sha256": "80101d4e07702c31df5abcca08009ccbbdde2f6a1c8ccbfc637173543a786ceb",
+    "language": "en",
+    "text": [
+      "No."
+    ],
+    "tts": [
+      {
+        "first_chunk_seconds": 1.4690000000009604,
+        "engine_load_seconds": 1.375,
+        "worker_seconds": 1.4690000000009604,
+        "peak_rss_kib": 147116,
+        "verify_seconds": 0.06299999999828287
+      }
+    ]
+  },
+  {
+    "file": "en-pause.wav",
+    "sha256": "0c52b5d30b19f7742cf93b1708155c75092723a7c96342a23ef47ad377640dd9",
+    "language": "en",
+    "text": [
+      "I would like a short answer",
+      "about the sea."
+    ],
+    "tts": [
+      {
+        "first_chunk_seconds": 1.5,
+        "engine_load_seconds": 1.3119999999980791,
+        "worker_seconds": 1.5,
+        "peak_rss_kib": 169660,
+        "verify_seconds": 0.06199999999807915
+      },
+      {
+        "first_chunk_seconds": 1.5159999999996217,
+        "engine_load_seconds": 1.4069999999992433,
+        "worker_seconds": 1.5159999999996217,
+        "peak_rss_kib": 154888,
+        "verify_seconds": 0.06300000000192085
+      }
+    ]
+  }
+]

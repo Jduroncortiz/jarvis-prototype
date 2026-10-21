@@ -1,5 +1,9 @@
 # Jarvis Prototype
 
+Correcciones encadenadas sobre #51: [navegación móvil, recuperación de turnos y
+voz progresiva; pruebas y guía de 12 overlays](docs/mobile-recovery-voice.md).
+PR en borrador, sin despliegue remoto; aceptación física Android/i7 pendiente.
+
 Reorganización UI/UX sobre #50: [Conversación y Ajustes por rol, pruebas y
 actualización/restauración](docs/ui-workspace.md). PR independiente en borrador;
 no modifica motores ni contratos API. Validación física de esta UI pendiente.

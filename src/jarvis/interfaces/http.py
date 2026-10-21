@@ -32,8 +32,9 @@ class JarvisHttpServer(ThreadingHTTPServer):
         self.store = self.access = self.sessions = self.auth = None
 
     def server_close(self):
-        if self.sessions is not None:
-            self.sessions.transport.close()
+        sessions=getattr(self,'sessions',None)
+        if sessions is not None:
+            sessions.transport.close()
         super().server_close()
 
 

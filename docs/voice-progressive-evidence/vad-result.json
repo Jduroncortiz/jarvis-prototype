@@ -1,0 +1,159 @@
+{
+  "hardware": "Windows/i9-12900H, synthetic Piper input, real Silero v5, not human/Whisper/GGUF",
+  "results": [
+    {
+      "name": "es-yes",
+      "sha256": "c312b8a50748cce7681c75bd192e6900259e98e7e0948946a562f3c89d4e6f1a",
+      "starts": 1,
+      "ends": [
+        {
+          "samples": 35328,
+          "seconds": 2.208,
+          "metrics": {
+            "hangover_ms": 1400,
+            "preroll_ms": 800,
+            "last_voice_frame_ms": 1344
+          }
+        }
+      ],
+      "contextClosed": true,
+      "sessions": 0,
+      "queued": 0,
+      "stt": 0,
+      "chat": 0,
+      "errors": []
+    },
+    {
+      "name": "es-no",
+      "sha256": "203cd47cf77e53dc0df7a5823027a3521f4c332b54c77a5632197fc3c1f6624c",
+      "starts": 1,
+      "ends": [
+        {
+          "samples": 35328,
+          "seconds": 2.208,
+          "metrics": {
+            "hangover_ms": 1400,
+            "preroll_ms": 800,
+            "last_voice_frame_ms": 1370.800000000745
+          }
+        }
+      ],
+      "contextClosed": true,
+      "sessions": 0,
+      "queued": 0,
+      "stt": 0,
+      "chat": 0,
+      "errors": []
+    },
+    {
+      "name": "es-pause",
+      "sha256": "096ff553db7de79d56a6afdde468512cc987f5a25b6e32405dc448cf04321f63",
+      "starts": 1,
+      "ends": [
+        {
+          "samples": 74752,
+          "seconds": 4.672,
+          "metrics": {
+            "hangover_ms": 1400,
+            "preroll_ms": 800,
+            "last_voice_frame_ms": 3823.5
+          }
+        }
+      ],
+      "contextClosed": true,
+      "sessions": 0,
+      "queued": 0,
+      "stt": 0,
+      "chat": 0,
+      "errors": []
+    },
+    {
+      "name": "en-yes",
+      "sha256": "1ab7067b2829441d761289d0afd75e41282b42bfc43322d7ee75dda5e2ab9e2b",
+      "starts": 1,
+      "ends": [
+        {
+          "samples": 38912,
+          "seconds": 2.432,
+          "metrics": {
+            "hangover_ms": 1400,
+            "preroll_ms": 800,
+            "last_voice_frame_ms": 4856.10000000149
+          }
+        }
+      ],
+      "contextClosed": true,
+      "sessions": 0,
+      "queued": 0,
+      "stt": 0,
+      "chat": 0,
+      "errors": []
+    },
+    {
+      "name": "en-no",
+      "sha256": "80101d4e07702c31df5abcca08009ccbbdde2f6a1c8ccbfc637173543a786ceb",
+      "starts": 1,
+      "ends": [
+        {
+          "samples": 36352,
+          "seconds": 2.272,
+          "metrics": {
+            "hangover_ms": 1400,
+            "preroll_ms": 800,
+            "last_voice_frame_ms": 1406.800000000745
+          }
+        }
+      ],
+      "contextClosed": true,
+      "sessions": 0,
+      "queued": 0,
+      "stt": 0,
+      "chat": 0,
+      "errors": []
+    },
+    {
+      "name": "en-pause",
+      "sha256": "0c52b5d30b19f7742cf93b1708155c75092723a7c96342a23ef47ad377640dd9",
+      "starts": 1,
+      "ends": [
+        {
+          "samples": 80384,
+          "seconds": 5.024,
+          "metrics": {
+            "hangover_ms": 1400,
+            "preroll_ms": 800,
+            "last_voice_frame_ms": 4147.900000002235
+          }
+        }
+      ],
+      "contextClosed": true,
+      "sessions": 0,
+      "queued": 0,
+      "stt": 0,
+      "chat": 0,
+      "errors": []
+    },
+    {
+      "name": "silence-default-session",
+      "sha256": "47b589098cc9e4b92774cd5b6a57ccca0713c02396bf755b2318f7e81cdc534e",
+      "defaultIdle": 0,
+      "seconds": 25,
+      "stayedListening": true,
+      "stt": 0,
+      "chat": 0,
+      "errors": []
+    },
+    {
+      "name": "noise",
+      "sha256": "fc352dcddd4bfbd288048b5928cb688e9f60bfefacbcee8dc3eb43ee081cea11",
+      "starts": 0,
+      "ends": [],
+      "contextClosed": true,
+      "sessions": 0,
+      "queued": 0,
+      "stt": 0,
+      "chat": 0,
+      "errors": []
+    }
+  ]
+}

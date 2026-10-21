@@ -1,0 +1,63 @@
+Observed locally on Windows/Python 3.13 during C development, 2026-10-19.
+Synthetic accounts/data only. No credentials, cookies, prompt or audio below.
+These failures are NOT the browser AbortSignal reported in the private MHT.
+
+Run 1: Ran 22 tests in 18.334s; FAILED (errors=2).
+Expected HTTP 403 for invalid Origin (server rejects before reading body).
+
+ERROR: test_owner_saved_response_csrf_origin_and_no_text_mutation
+Traceback (most recent call last):
+  File "tests/test_voice.py", line 57, in test_owner_saved_response_csrf_origin_and_no_text_mutation
+    self.assertEqual(self.voice(body, {**self.alice, 'Origin': 'http://evil.example'})[0], 403)
+  File "tests/test_voice.py", line 39, in voice
+    response = connection.getresponse()
+  File "C:\Python313\Lib\http\client.py", line 1430, in getresponse
+    response.begin()
+  File "C:\Python313\Lib\http\client.py", line 331, in begin
+    version, status, reason = self._read_status()
+  File "C:\Python313\Lib\http\client.py", line 292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+  File "C:\Python313\Lib\socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+ERROR: test_owner_origin_csrf_revocation_and_no_automatic_chat_or_retention
+Traceback (most recent call last):
+  File "tests/test_recognition.py", line 44, in test_owner_origin_csrf_revocation_and_no_automatic_chat_or_retention
+    self.assertEqual(self.call('/api/recognition',body,{**self.alice,'Origin':'http://evil.example'})[0],403)
+  File "tests/test_multiuser.py", line 54, in call
+    response = conn.getresponse()
+  File "C:\Python313\Lib\http\client.py", line 1430, in getresponse
+    response.begin()
+  File "C:\Python313\Lib\http\client.py", line 331, in begin
+    version, status, reason = self._read_status()
+  File "C:\Python313\Lib\http\client.py", line 292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+  File "C:\Python313\Lib\socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+Run 2: Ran 25 tests in 22.753s; FAILED (errors=1).
+Expected HTTP 401 after logout; same early-header/body transport condition.
+
+ERROR: test_cancel_isolation_busy_revocation_and_release
+Traceback (most recent call last):
+  File "tests/test_voice.py", line 139, in test_cancel_isolation_busy_revocation_and_release
+    self.assertEqual(self.voice(body, self.alice)[0], 401)
+  File "tests/test_voice.py", line 42, in voice
+    response = connection.getresponse()
+  File "C:\Python313\Lib\http\client.py", line 1430, in getresponse
+    response.begin()
+  File "C:\Python313\Lib\http\client.py", line 331, in begin
+    version, status, reason = self._read_status()
+  File "C:\Python313\Lib\http\client.py", line 292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+  File "C:\Python313\Lib\socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+Subsequent header-rejection assertions use advertised length/no body, matching
+the server's header-first contract. They still require 403/401, never accept a
+reset as authorization success. Production Origin/CSRF logic is unchanged.
+The observed full-body Windows TCP failure remains a separate diagnostic limit;
+no operating-system component is blamed without packet/process evidence.

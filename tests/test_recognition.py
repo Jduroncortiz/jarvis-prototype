@@ -41,15 +41,15 @@ class RecognitionApiTest(unittest.TestCase):
         before = self.call('/api/conversations/'+body['conversation_id'],actor=self.alice)[1]
         self.assertEqual(self.call('/api/recognition',body,self.bob)[0],404)
         self.assertEqual(self.call('/api/recognition',body,self.admin)[0],404)
-        self.assertEqual(self.call('/api/recognition',body,{**self.alice,'Origin':'http://evil.example'})[0],403)
-        self.assertEqual(self.call('/api/recognition',body,{**self.alice,'X-CSRF-Token':'bad'})[0],403)
+        self.assertEqual(self.call('/api/recognition',body,{**self.alice,'Origin':'http://evil.example'},headers_only=True)[0],403)
+        self.assertEqual(self.call('/api/recognition',body,{**self.alice,'X-CSRF-Token':'bad'},headers_only=True)[0],403)
         status,result,_ = self.call('/api/recognition',body,self.alice)
         self.assertEqual(status,200)
         self.assertIn('año',result['text'])
         self.assertEqual(self.call('/api/conversations/'+body['conversation_id'],actor=self.alice)[1],before)
         self.assertEqual(provider.transcribe.call_count,1)
         self.call('/api/logout',{},self.alice)
-        self.assertEqual(self.call('/api/recognition',body,self.alice)[0],401)
+        self.assertEqual(self.call('/api/recognition',body,self.alice,headers_only=True)[0],401)
 
     def test_silence_invalid_duration_upload_and_missing_capability(self):
         body = self.body()

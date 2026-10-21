@@ -51,6 +51,7 @@ class Piper:
             if time.monotonic() >= deadline:
                 raise VoiceError('voice_timeout', 504)
         model = verify(self.directory, manifest=self.manifest, check=budget)
+        verification_seconds = time.monotonic()-started
         child = None
         temporary = None
         try:
@@ -84,6 +85,7 @@ class Piper:
             budget()
             stats = output.with_suffix('.stats.json')
             metrics = json.loads(stats.read_text()) if stats.exists() and stats.stat().st_size < 1024 else {}
+            metrics['verify_seconds'] = verification_seconds
             return Audio(raw, time.monotonic()-started, duration, metrics)
         except (OSError, ValueError, wave.Error, EOFError):
             raise VoiceError('voice_synthesis_failed') from None

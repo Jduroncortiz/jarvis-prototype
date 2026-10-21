@@ -1,0 +1,27 @@
+Observed locally on Windows/Python 3.13, 2026-10-21. Synthetic test data only.
+First complete run: 426 tests in 313.076s; FAILED (errors=1, skipped=1).
+Expected: HTTP 403 for an invalid Origin, before reading the body.
+The following existing non-voice test was NOT changed to hide the failure.
+No model/content refusal is involved. No OS component is blamed without evidence.
+
+ERROR: test_admin_services_csrf_origin_persistence_and_user_preferences
+(test_internet_coordination.InternetApiTest)
+Traceback (most recent call last):
+  File "tests/test_internet_coordination.py", line 117, in test_admin_services_csrf_origin_persistence_and_user_preferences
+    self.assertEqual(self.call('/api/admin/services', {'weather_enabled': False}, self.admin,
+                               {'Origin': 'http://evil.example'})[0], 403)
+  File "tests/test_multiuser.py", line 54, in call
+    response = conn.getresponse()
+  File "C:\Python313\Lib\http\client.py", line 1430, in getresponse
+    response.begin()
+  File "C:\Python313\Lib\http\client.py", line 331, in begin
+    version, status, reason = self._read_status()
+  File "C:\Python313\Lib\http\client.py", line 292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+  File "C:\Python313\Lib\socket.py", line 719, in readinto
+    return self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+This is the previously documented Windows full-body/early-header rejection
+transport limitation, not proven fixed by a subsequent successful run.
+Origin/CSRF and production HTTP rejection logic remain unchanged in this correction.

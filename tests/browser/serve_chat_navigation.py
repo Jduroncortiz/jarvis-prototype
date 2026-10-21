@@ -44,6 +44,16 @@ class Provider(FakeDeterministicProvider):
         return super().generate(request)
 
     def stream(self, request):
+        if os.getenv('JARVIS_TEST_VOICE_PERF') == '1':
+            from jarvis.i18n import RESPONSE_LANGUAGE
+            sentences = (['The sea is calm today.', 'No rain has been confirmed.', 'The minimum is seven degrees Celsius.', 'The year ahead remains uncertain.']
+                         if RESPONSE_LANGUAGE.get() == 'en' else
+                         ['El mar está tranquilo.', 'No se ha confirmado lluvia.', 'La mínima es de siete grados Celsius.', 'El año próximo sigue siendo incierto.'])
+            for sentence in sentences:
+                time.sleep(1.5)
+                yield ModelDelta(sentence+' ')
+            yield ModelDelta(finish_reason='stop',prompt_tokens=100,completion_tokens=48)
+            return
         if os.getenv('JARVIS_TEST_LENGTH') == '1':
             continuation = request.message.startswith('Continúa exactamente')
             yield ModelDelta(' despacio.' if continuation else 'El mar respira')
@@ -160,6 +170,15 @@ with tempfile.TemporaryDirectory() as directory:
                 return Audio(buffer.getvalue(), .4, .5 if os.getenv('JARVIS_TEST_CONTINUOUS') == '1' else 10)
         server.voice.provider=SpeechFixture()
         server.voice.english=server.voice.provider  # Explicit synthetic language-neutral audio fixture.
+    if os.getenv('JARVIS_TEST_REAL_PIPER_DIR'):
+        from pathlib import Path
+        from jarvis.voice.piper import Piper
+        import json
+        root=Path(__file__).resolve().parents[2]
+        voices=Path(os.environ['JARVIS_TEST_REAL_PIPER_DIR']).resolve()
+        if not voices.is_relative_to(root/'.validation'):raise ValueError('Test voices must be inside .validation')
+        server.voice.provider=Piper(voices)
+        server.voice.english=Piper(voices,json.loads((root/'config/voice-en.json').read_text(encoding='utf-8')))
     if os.getenv('JARVIS_TEST_ADAPTIVE') == '1' or os.getenv('JARVIS_TEST_PROGRESS') == '1' or os.getenv('JARVIS_TEST_TRANSPORT') == '1':
         server.store.update_resolution({'enabled':True})
     owner=next(user['id'] for user in server.auth.users() if user['username']=='admin')

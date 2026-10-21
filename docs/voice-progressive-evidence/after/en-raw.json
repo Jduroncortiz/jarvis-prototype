@@ -1,0 +1,535 @@
+{
+  "phase": "after",
+  "language": "en",
+  "metrics": [
+    {
+      "utterance_id": "616d947a-eba1-4c2d-9b23-0efa6ab49890",
+      "conversation": "4103107e-757f-490e-8999-0aebd19ebdd4",
+      "audio_seconds": 6.336,
+      "vad": {
+        "hangover_ms": 1400,
+        "preroll_ms": 800,
+        "last_voice_frame_ms": 5518.5,
+        "end_delay_ms": 1481,
+        "end_event": "VAD estimate, not human ground truth"
+      },
+      "stt_client_ms": 461,
+      "stt_server_seconds": 0.2,
+      "stt_metrics": {},
+      "vad_initialization_ms": 364.6000000014901,
+      "microphone_prepare_ms": 26.799999997019768,
+      "generation_ms": 6281.60000000149,
+      "generation_first_content_ms": 1673.8000000044703,
+      "response_phases": {
+        "planning_server_ms": 0,
+        "generation_wall_ms": 6119.60000000149
+      },
+      "phases": [
+        {
+          "state": "initializing",
+          "at": 538.5,
+          "phase": "microphone"
+        },
+        {
+          "state": "listening",
+          "at": 565.3999999985099,
+          "ready": true
+        },
+        {
+          "state": "listening",
+          "at": 1718.3999999985099,
+          "speech": true
+        },
+        {
+          "state": "transcribing",
+          "at": 6999.19999999553
+        },
+        {
+          "state": "responding",
+          "at": 7463.19999999553
+        },
+        {
+          "state": "preparing_audio",
+          "at": 11037.39999999851,
+          "generation": true
+        },
+        {
+          "state": "speaking",
+          "at": 12911.60000000149,
+          "generation": true
+        },
+        {
+          "state": "preparing_audio",
+          "at": 14468.19999999553,
+          "generation": false
+        },
+        {
+          "state": "speaking",
+          "at": 14914.60000000149,
+          "generation": false
+        },
+        {
+          "state": "preparing_audio",
+          "at": 16808,
+          "generation": false
+        },
+        {
+          "state": "speaking",
+          "at": 16942.60000000149,
+          "generation": false
+        },
+        {
+          "state": "preparing_audio",
+          "at": 19297.79999999702,
+          "generation": false
+        },
+        {
+          "state": "speaking",
+          "at": 19311.89999999851,
+          "generation": false
+        },
+        {
+          "state": "preparing_audio",
+          "at": 21498.79999999702,
+          "generation": false
+        }
+      ],
+      "progressive": true,
+      "speech": {
+        "segments": [
+          {
+            "index": 0,
+            "request_ms": 1855.3000000044703,
+            "request_at": 11037.29999999702,
+            "server": {
+              "first_chunk_seconds": 1.360000000000582,
+              "engine_load_seconds": 1.2039999999979045,
+              "worker_seconds": 1.360000000000582,
+              "peak_rss_kib": 167440,
+              "verify_seconds": 0.28100000000267755
+            },
+            "duration_seconds": 1.509297052154195,
+            "playing_at": 12911.10000000149
+          },
+          {
+            "index": 1,
+            "request_ms": 1876,
+            "request_at": 13025.5,
+            "server": {
+              "first_chunk_seconds": 1.4219999999986612,
+              "engine_load_seconds": 1.25,
+              "worker_seconds": 1.4219999999986612,
+              "peak_rss_kib": 173680,
+              "verify_seconds": 0.2819999999992433
+            },
+            "duration_seconds": 1.8459863945578232,
+            "playing_at": 14914.39999999851
+          },
+          {
+            "index": 2,
+            "request_ms": 1899.6000000014901,
+            "request_at": 15029.19999999553,
+            "server": {
+              "first_chunk_seconds": 1.4369999999980791,
+              "engine_load_seconds": 1.2339999999967404,
+              "worker_seconds": 1.4369999999980791,
+              "peak_rss_kib": 183368,
+              "verify_seconds": 0.26600000000325963
+            },
+            "duration_seconds": 2.3103854875283445,
+            "playing_at": 16942.39999999851
+          },
+          {
+            "index": 3,
+            "request_ms": 1769.5,
+            "request_at": 17030.89999999851,
+            "server": {
+              "first_chunk_seconds": 1.4219999999986612,
+              "engine_load_seconds": 1.2190000000045984,
+              "worker_seconds": 1.4219999999986612,
+              "peak_rss_kib": 179388,
+              "verify_seconds": 0.17199999999866122
+            },
+            "duration_seconds": 2.136235827664399,
+            "playing_at": 19311.60000000149
+          }
+        ],
+        "first_audio_at": 12911.10000000149,
+        "outcome": "ended",
+        "played": 4,
+        "elapsed_ms": 13929.90000000596
+      },
+      "first_audio_after_tts_request_ms": 1873.8000000044703,
+      "first_audio_after_vad_end_ms": 5911.60000000149,
+      "cycle_ms": 14500.29999999702,
+      "outcome": "ended"
+    },
+    {
+      "utterance_id": "80079a9e-55a5-40e9-bf9a-0140ef6b6b1a",
+      "conversation": "4103107e-757f-490e-8999-0aebd19ebdd4",
+      "audio_seconds": 6.24,
+      "vad": {
+        "hangover_ms": 1400,
+        "preroll_ms": 800,
+        "last_voice_frame_ms": 26478,
+        "end_delay_ms": 1470.5,
+        "end_event": "VAD estimate, not human ground truth"
+      },
+      "stt_client_ms": 377.6000000014901,
+      "stt_server_seconds": 0.2,
+      "stt_metrics": {},
+      "vad_initialization_ms": 0,
+      "microphone_prepare_ms": 22.399999998509884,
+      "generation_ms": 6281.60000000149,
+      "generation_first_content_ms": 1673.5,
+      "response_phases": {
+        "planning_server_ms": 0,
+        "generation_wall_ms": 6120.80000000447
+      },
+      "phases": [
+        {
+          "state": "initializing",
+          "at": 21499.79999999702,
+          "phase": "microphone"
+        },
+        {
+          "state": "listening",
+          "at": 21522.19999999553,
+          "ready": true
+        },
+        {
+          "state": "listening",
+          "at": 22668.29999999702,
+          "speech": true
+        },
+        {
+          "state": "transcribing",
+          "at": 27948.5
+        },
+        {
+          "state": "responding",
+          "at": 28327
+        },
+        {
+          "state": "preparing_audio",
+          "at": 31889.69999999553,
+          "generation": true
+        },
+        {
+          "state": "speaking",
+          "at": 33795,
+          "generation": true
+        },
+        {
+          "state": "preparing_audio",
+          "at": 35428,
+          "generation": false
+        },
+        {
+          "state": "speaking",
+          "at": 35892.29999999702,
+          "generation": false
+        },
+        {
+          "state": "preparing_audio",
+          "at": 37778.10000000149,
+          "generation": false
+        },
+        {
+          "state": "speaking",
+          "at": 38008.60000000149,
+          "generation": false
+        },
+        {
+          "state": "preparing_audio",
+          "at": 40218.60000000149,
+          "generation": false
+        },
+        {
+          "state": "speaking",
+          "at": 40269.69999999553,
+          "generation": false
+        },
+        {
+          "state": "preparing_audio",
+          "at": 42497.79999999702,
+          "generation": false
+        }
+      ],
+      "progressive": true,
+      "speech": {
+        "segments": [
+          {
+            "index": 0,
+            "request_ms": 1891.7999999970198,
+            "request_at": 31889.60000000149,
+            "server": {
+              "first_chunk_seconds": 1.4069999999992433,
+              "engine_load_seconds": 1.25,
+              "worker_seconds": 1.4069999999992433,
+              "peak_rss_kib": 168788,
+              "verify_seconds": 0.2969999999986612
+            },
+            "duration_seconds": 1.5789569160997732,
+            "playing_at": 33794.89999999851
+          },
+          {
+            "index": 1,
+            "request_ms": 1969.3000000044703,
+            "request_at": 33907.19999999553,
+            "server": {
+              "first_chunk_seconds": 1.4530000000013388,
+              "engine_load_seconds": 1.2819999999992433,
+              "worker_seconds": 1.4530000000013388,
+              "peak_rss_kib": 173764,
+              "verify_seconds": 0.3289999999979045
+            },
+            "duration_seconds": 1.8343764172335602,
+            "playing_at": 35892.19999999553
+          },
+          {
+            "index": 2,
+            "request_ms": 1990.8999999985099,
+            "request_at": 36001.79999999702,
+            "server": {
+              "first_chunk_seconds": 1.5160000000032596,
+              "engine_load_seconds": 1.2969999999986612,
+              "worker_seconds": 1.5160000000032596,
+              "peak_rss_kib": 179784,
+              "verify_seconds": 0.23500000000058208
+            },
+            "duration_seconds": 2.159455782312925,
+            "playing_at": 38008.5
+          },
+          {
+            "index": 3,
+            "request_ms": 1790.5999999940395,
+            "request_at": 38094.60000000149,
+            "server": {
+              "first_chunk_seconds": 1.4059999999954016,
+              "engine_load_seconds": 1.2029999999940628,
+              "worker_seconds": 1.4059999999954016,
+              "peak_rss_kib": 181952,
+              "verify_seconds": 0.2190000000045984
+            },
+            "duration_seconds": 2.182675736961451,
+            "playing_at": 40269.60000000149
+          }
+        ],
+        "first_audio_at": 33794.89999999851,
+        "outcome": "ended",
+        "played": 4,
+        "elapsed_ms": 14067.89999999851
+      },
+      "first_audio_after_tts_request_ms": 1905.2999999970198,
+      "first_audio_after_vad_end_ms": 5846.39999999851,
+      "cycle_ms": 14549.60000000149,
+      "outcome": "ended"
+    }
+  ],
+  "states": [
+    {
+      "at": 113.29999999701977,
+      "state": "paused",
+      "reason": "navigation"
+    },
+    {
+      "at": 113.5,
+      "state": "ready"
+    },
+    {
+      "at": 173.60000000149012,
+      "state": "paused",
+      "reason": "stopped"
+    },
+    {
+      "at": 173.69999999552965,
+      "state": "ready"
+    },
+    {
+      "at": 173.69999999552965,
+      "state": "initializing",
+      "phase": "vad"
+    },
+    {
+      "at": 538.6000000014901,
+      "state": "initializing",
+      "phase": "microphone"
+    },
+    {
+      "at": 565.5,
+      "state": "listening",
+      "ready": true
+    },
+    {
+      "at": 1718.5,
+      "state": "listening",
+      "speech": true
+    },
+    {
+      "at": 6999.29999999702,
+      "state": "transcribing"
+    },
+    {
+      "at": 7463.19999999553,
+      "state": "responding"
+    },
+    {
+      "at": 11037.5,
+      "state": "preparing_audio",
+      "generation": true
+    },
+    {
+      "at": 12911.60000000149,
+      "state": "speaking",
+      "generation": true
+    },
+    {
+      "at": 14468.19999999553,
+      "state": "preparing_audio",
+      "generation": false
+    },
+    {
+      "at": 14914.60000000149,
+      "state": "speaking",
+      "generation": false
+    },
+    {
+      "at": 16808.10000000149,
+      "state": "preparing_audio",
+      "generation": false
+    },
+    {
+      "at": 16942.60000000149,
+      "state": "speaking",
+      "generation": false
+    },
+    {
+      "at": 19297.79999999702,
+      "state": "preparing_audio",
+      "generation": false
+    },
+    {
+      "at": 19311.89999999851,
+      "state": "speaking",
+      "generation": false
+    },
+    {
+      "at": 21498.89999999851,
+      "state": "preparing_audio",
+      "generation": false
+    },
+    {
+      "at": 21499.79999999702,
+      "state": "initializing",
+      "phase": "microphone"
+    },
+    {
+      "at": 21522.19999999553,
+      "state": "listening",
+      "ready": true
+    },
+    {
+      "at": 22668.39999999851,
+      "state": "listening",
+      "speech": true
+    },
+    {
+      "at": 27948.5,
+      "state": "transcribing"
+    },
+    {
+      "at": 28327,
+      "state": "responding"
+    },
+    {
+      "at": 31889.69999999553,
+      "state": "preparing_audio",
+      "generation": true
+    },
+    {
+      "at": 33795,
+      "state": "speaking",
+      "generation": true
+    },
+    {
+      "at": 35428,
+      "state": "preparing_audio",
+      "generation": false
+    },
+    {
+      "at": 35892.39999999851,
+      "state": "speaking",
+      "generation": false
+    },
+    {
+      "at": 37778.10000000149,
+      "state": "preparing_audio",
+      "generation": false
+    },
+    {
+      "at": 38008.69999999553,
+      "state": "speaking",
+      "generation": false
+    },
+    {
+      "at": 40218.69999999553,
+      "state": "preparing_audio",
+      "generation": false
+    },
+    {
+      "at": 40269.69999999553,
+      "state": "speaking",
+      "generation": false
+    },
+    {
+      "at": 42497.79999999702,
+      "state": "preparing_audio",
+      "generation": false
+    },
+    {
+      "at": 42498.19999999553,
+      "state": "initializing",
+      "phase": "microphone"
+    },
+    {
+      "at": 42512.89999999851,
+      "state": "listening",
+      "ready": true
+    },
+    {
+      "at": 42531.10000000149,
+      "state": "paused",
+      "reason": "paused"
+    }
+  ],
+  "microphones": [
+    {
+      "requested": 538.6999999955297,
+      "ready": 565.1999999955297,
+      "allEnded": true
+    },
+    {
+      "requested": 21499.79999999702,
+      "ready": 21522.10000000149,
+      "allEnded": true
+    },
+    {
+      "requested": 42498.19999999553,
+      "ready": 42512.69999999553,
+      "allEnded": true
+    }
+  ],
+  "queue": {
+    "controllers": 0,
+    "timers": 0,
+    "queued": 0,
+    "requests": 0,
+    "playing": false
+  },
+  "errors": [],
+  "calls": {
+    "recognition": 2,
+    "stream": 2
+  }
+}

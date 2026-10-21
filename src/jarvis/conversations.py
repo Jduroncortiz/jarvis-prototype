@@ -81,6 +81,14 @@ class Conversations:
             db.execute('INSERT INTO conversation_tasks VALUES(?,1,?) ON CONFLICT(conversation_id) DO UPDATE SET value=excluded.value',
                        (identifier, json.dumps(nfc(value), ensure_ascii=False)))
 
+    def message(self, identifier, message_id):
+        with self.store.connect() as db:
+            row = db.execute('SELECT * FROM messages WHERE conversation_id=? AND id=?', (identifier, message_id)).fetchone()
+            if not row:
+                raise ConversationNotFound('Mensaje no encontrado.')
+            evidence = db.execute('SELECT evidence FROM web_runs WHERE conversation_id=? AND request_id=?', (identifier, row['request_id'])).fetchone()
+            return {**dict(row), 'response_language':json.loads(evidence[0]).get('response_language', 'es') if evidence else 'es'}
+
     def submission(self, identifier, key, fingerprint):
         if key is None:
             return None
@@ -257,6 +265,9 @@ class OwnedConversations:
 
     def task_context(self, identifier, *args):
         return self._call('task_context', identifier, *args)
+
+    def message(self, identifier, message_id):
+        return self._call('message', identifier, message_id)
 
     def submission(self, identifier, *args):
         return self._call('submission', identifier, *args)

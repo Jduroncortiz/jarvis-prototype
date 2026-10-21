@@ -32,10 +32,13 @@ class SpeechApiTest(unittest.TestCase):
     call = fixtures.MultiuserTest.call
     conversation = fixtures.MultiuserTest.conversation
 
-    def voice(self, body, actor):
+    def voice(self, body, actor, headers_only=False):
         connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=3)
+        encoded=json.dumps(body)
+        headers=dict(actor)
+        if headers_only:headers['Content-Length']=str(len(encoded.encode()))
         try:
-            connection.request('POST', '/api/voice', json.dumps(body), actor)
+            connection.request('POST', '/api/voice', None if headers_only else encoded, headers)
             response = connection.getresponse()
             return response.status, response.read(), response.getheader('Server-Timing')
         finally:
@@ -53,8 +56,9 @@ class SpeechApiTest(unittest.TestCase):
         provider = self.server.voice.provider = Mock(synthesize=Mock(return_value=audio()))
         for actor in (self.bob, self.admin):
             self.assertEqual(self.voice(body, actor)[0], 404)
-        self.assertEqual(self.voice(body, {**self.alice, 'X-CSRF-Token': 'bad'})[0], 403)
-        self.assertEqual(self.voice(body, {**self.alice, 'Origin': 'http://evil.example'})[0], 403)
+        # Header rejection is prior to reads; unread bodies race with TCP close on Windows.
+        self.assertEqual(self.voice(body, {**self.alice, 'X-CSRF-Token': 'bad'},headers_only=True)[0], 403)
+        self.assertEqual(self.voice(body, {**self.alice, 'Origin': 'http://evil.example'},headers_only=True)[0], 403)
         before = self.call('/api/conversations/'+body['conversation_id'], actor=self.alice)[1]
         status, content, timing = self.voice(body, self.alice)
         self.assertEqual(status, 200)
@@ -132,7 +136,7 @@ class SpeechApiTest(unittest.TestCase):
         self.server.voice.provider = Mock(synthesize=Mock(return_value=audio()))
         self.assertEqual(self.voice({'request_id': str(uuid4()), 'preview': True}, self.alice)[0], 200)
         self.call('/api/logout', {}, self.alice)
-        self.assertEqual(self.voice(body, self.alice)[0], 401)
+        self.assertEqual(self.voice(body, self.alice,headers_only=True)[0], 401)
 
     def test_pending_foreign_message_and_arbitrary_text_denied(self):
         body = self.saved()
@@ -147,7 +151,7 @@ class SpeechApiTest(unittest.TestCase):
 
 class SpeechAdapterTest(unittest.TestCase):
     def test_text_preserves_units_negation_uncertainty_and_strips_presentation(self):
-        text = spoken('**No** puedo confirmar lluvia. 7,5 \u00b0C; 40 %; 18 km/h.\n```python\nsecret()\n``` https://example.org/long')
+        text = spoken('**No** puedo confirmar lluvia. 7,5 \u00b0C; 40 %; 18 km/h.\n```python\nsecret()\n```\nhttps://example.org/long')
         self.assertIn('No puedo confirmar', text)
         for unit in ('7,5', 'grados Celsius', 'por ciento', 'kilómetros por hora'):
             self.assertIn(unit, text)

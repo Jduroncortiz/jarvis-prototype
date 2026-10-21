@@ -10,8 +10,13 @@ async function login(page){await page.goto('http://127.0.0.1:8093/login');await 
   page.on('pageerror',error=>errors.push(error.message));page.on('request',request=>{if(new URL(request.url()).origin!=='http://127.0.0.1:8093')external.push(request.url())});
   await context.addInitScript(()=>{window.voiceTestTracks=[];const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async(...args)=>{const stream=await get(...args);window.voiceTestTracks.push(...stream.getTracks());return stream}});
   await login(page);await page.locator('#voice-session-start').click();
-  await page.waitForFunction(()=>document.querySelectorAll('#history .turn[data-role=user]').length>=2,{},{timeout:60000});
+  try{await page.waitForFunction(()=>document.querySelectorAll('#history .turn[data-role=user]').length>=2,{},{timeout:60000})}catch(error){
+   console.error(await page.evaluate(()=>({state:jarvisVoiceCycle.state,note:document.querySelector('#voice-session-note').textContent,metrics:document.querySelector('#voice-cycle-metrics').textContent,notice:document.querySelector('#notice').textContent,turns:document.querySelectorAll('#history .turn').length,queue:window.jarvisVoice.inspect?.()})));
+   await page.screenshot({path:'.validation/continuous-failure.png'});throw error;
+  }
   await page.waitForFunction(()=>document.querySelector('#voice-session-state').dataset.state==='speaking',{},{timeout:30000});
+  // Speaking can now start during generation: wait for two complete audio cycles.
+  await page.waitForFunction(()=>window.jarvisVoiceCycle.turn>=2,{},{timeout:30000});
   assert(await page.evaluate(()=>window.voiceTestTracks.every(track=>track.readyState==='ended')));
   const count=await page.locator('#history .turn[data-role=user]').count();assert(count>=2);
   await page.evaluate(()=>window.lastVoiceCapture=window.jarvisVoiceCycle.capture);await page.locator('#voice-session-pause').click();await page.waitForFunction(()=>!window.jarvisVoiceCycle.active&&window.lastVoiceCapture.context===null);
