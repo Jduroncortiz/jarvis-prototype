@@ -11,3 +11,4 @@ class SpeechQueueTest(unittest.TestCase):
         result=subprocess.run(['node','tests/browser/speech_queue.cjs'],cwd=root,capture_output=True,text=True,timeout=10)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertIn('5 controlled scenarios OK',result.stdout)
+        self.assertIn('6 immutable identity/pause/error scenarios OK',result.stdout)

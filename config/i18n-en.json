@@ -506,5 +506,9 @@
   "El texto cambió durante la lectura; consulta la respuesta guardada.": "The text changed during reading; check the saved response.",
   "La respuesta supera el límite de segmentos de voz; el texto completo sigue disponible.": "The response exceeds the voice segment limit; the complete text is still available.",
   "Sesión pausada al pasar a segundo plano. El texto guardado puede recuperarse.": "Session paused in the background. Saved text can be recovered.",
-  "Sesión de voz pausada.": "Voice session paused."
+  "Sesión de voz pausada.": "Voice session paused.",
+  "El texto cambió de forma incompatible; lectura detenida sin repetir audio.": "The text changed incompatibly; reading stopped without replaying audio.",
+  "Formato Markdown sin cerrar; el texto sigue disponible.": "Unclosed Markdown format; the text is still available.",
+  "Formato no admitido para voz; el texto sigue disponible.": "Unsupported speech format; the text is still available.",
+  "Contrato de segmentos incompatible; el texto sigue disponible.": "Incompatible segment contract; the text is still available."
 }

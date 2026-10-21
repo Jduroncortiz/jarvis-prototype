@@ -13,7 +13,10 @@ def complete_segments(text, final=False):
             break  # Keep the uncertain trailing sentence until another token or stop.
         prefix = text[start:end].strip()
         word = prefix.rsplit(' ', 1)[-1].casefold() if prefix else ''
-        if word in ABBREVIATIONS or not any(c.isalpha() for c in prefix):
+        if word in ABBREVIATIONS:
+            continue
+        if not any(c.isalnum() for c in prefix):
+            start = end
             continue
         if prefix:
             pieces.append(prefix)

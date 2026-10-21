@@ -271,6 +271,8 @@ class AccountRequestHandler(JarvisRequestHandler):
                 metrics={k:v for k,v in result.metrics.items() if k in ('verify_seconds','engine_load_seconds','worker_seconds','first_chunk_seconds','peak_rss_kib') and (v is None or type(v) in (int,float))}
                 self.send_header('X-Jarvis-TTS-Metrics',json.dumps(metrics))
                 self.send_header('X-Jarvis-Audio-Duration',str(result.duration_seconds))
+                if result.segment_id:
+                    self.send_header('X-Jarvis-Segment-ID', result.segment_id)
                 self.end_headers()
                 try:
                     self.wfile.write(result.content)

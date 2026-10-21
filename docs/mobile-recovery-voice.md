@@ -1,5 +1,9 @@
 # A–C: navegación, recuperación y voz local
 
+Corrección posterior de #54, desde `153b4a4`:
+[publicaciones inmutables, Markdown y validación física](stable-speech.md).
+Las mediciones anteriores conservan su revisión; no se atribuyen al nuevo código.
+
 Base #51 `e82e5cca545f24db83d7165e0262ab78c35d4418`, intacta.
 PR A #52, `codex/mobile-conversation-navigation`,
 `1a9104c6ff3fa80765167c546be88d78f060cfe4`.

@@ -14,6 +14,7 @@ class Audio:
     synthesis_seconds: float
     duration_seconds: float
     metrics: dict = field(default_factory=dict)
+    segment_id: str | None = None
 
 
 class SpeechProvider(Protocol):

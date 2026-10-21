@@ -1,9 +1,10 @@
 """Owner authorization, private preferences and a zero-wait speech queue."""
 from collections import OrderedDict
+from dataclasses import replace
+import hashlib
 import json
 import math
 import os
-import re
 import threading
 import time
 import unicodedata
@@ -15,20 +16,16 @@ from jarvis.voice.base import VoiceError
 from jarvis.voice.piper import Piper
 from jarvis.presentation import presented
 from jarvis.voice.segments import complete_segments
+from jarvis.voice.markdown import speech_markdown
 
 
 PREVIEW = 'No se ha confirmado lluvia. El 15 de octubre de 2026, mínima 7,5 grados Celsius y máxima 14 grados Celsius. Probabilidad de lluvia: 40 por ciento.'
 
 
-def spoken(text, language='es', maximum=6000):
+def spoken(text, language='es', maximum=6000, final=True):
     text = unicodedata.normalize('NFC', presented(text)[0])
     # Strip presentation, not semantic uncertainty, numbers or negations.
-    text = re.sub(r'```[\s\S]*?(?:```|$)', '', text)
-    text = re.sub(r'`[^`]*`', '', text)
-    text = re.sub(r'\[([^\]]+)\]\(https?://[^)]+\)', r'\1', text)
-    text = re.sub(r'https?://\S+', '', text)
-    text = re.sub(r'^\s*[#>*]+\s*', '', text, flags=re.M)
-    text = text.replace('**', '').replace('__', '').replace('[[', '').replace(']]', '')
+    text = speech_markdown(text, final)
     units = (' degrees Celsius', ' kilometres per hour', ' percent') if language == 'en' else (' grados Celsius', ' kilómetros por hora', ' por ciento')
     text = text.replace('\u00b0C', units[0]).replace('km/h', units[1]).replace('%', units[2])
     text = ' '.join(text.split())
@@ -54,6 +51,13 @@ class VoiceService:
         with self.store.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             db.execute('CREATE TABLE IF NOT EXISTS voice_preferences (owner_id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version=1), value TEXT NOT NULL)')
+            db.execute('''CREATE TABLE IF NOT EXISTS voice_publications (
+                owner_id TEXT NOT NULL, conversation_id TEXT NOT NULL, message_id INTEGER NOT NULL,
+                version INTEGER NOT NULL CHECK(version=1), source TEXT NOT NULL, language TEXT NOT NULL,
+                segments TEXT NOT NULL, failure TEXT, terminal INTEGER NOT NULL,
+                PRIMARY KEY(owner_id,conversation_id,message_id))''')
+            db.execute('''CREATE TRIGGER IF NOT EXISTS voice_publications_delete AFTER DELETE ON messages
+                BEGIN DELETE FROM voice_publications WHERE message_id=OLD.id; END''')
 
     def settings(self, owner, values=None):
         self.sessions.owned(owner)
@@ -101,26 +105,69 @@ class VoiceService:
         return False
 
     def _segments(self, owner, conversation, message_id):
-        if type(message_id) is not int or message_id <= 0:
+        if type(message_id) is not int or not 0 < message_id < 2**63:
             raise ValueError('Mensaje de voz inválido.')
-        message = self.sessions.owned(owner).message(conversation, message_id)
+        # The same short store lock protects source snapshots, publication and deletion.
+        with self.store.lock:
+            message = self.sessions.owned(owner).message(conversation, message_id)
+            return self._publish(owner, conversation, message_id, message)
+
+    def _publish(self, owner, conversation, message_id, message):
         if message['role'] != 'assistant':
             raise VoiceError('voice_saved_response_required', 400)
-        try:
-            text = spoken(message['content'], message['response_language'], maximum=20000)
-        except VoiceError as error:
-            if error.code != 'voice_no_readable_text':raise
-            text = ''
-        pieces = complete_segments(text, final=message['finish_reason'] == 'stop')
-        if len(pieces) > 64:
-            raise VoiceError('voice_segment_limit', 413)
-        return message, pieces
+        failure = None
+        key = (owner, conversation, message_id)
+        with self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            saved = db.execute('SELECT * FROM voice_publications WHERE owner_id=? AND conversation_id=? AND message_id=?', key).fetchone()
+            source, language = message['content'], message['response_language']
+            pieces = json.loads(saved['segments']) if saved else []
+            terminal = message['status'] != 'pending'
+            unchanged = saved and source == saved['source'] and language == saved['language'] and terminal == saved['terminal']
+            if saved:
+                failure = saved['failure']
+                if (not source.startswith(saved['source']) and not unicodedata.normalize('NFD', source).startswith(unicodedata.normalize('NFD', saved['source'])) or
+                        language != saved['language'] or saved['terminal'] and source != saved['source']):
+                    failure = 'voice_source_changed'
+            if not failure and not unchanged:
+                try:
+                    if len(source) > 65536:
+                        raise VoiceError('voice_text_limit', 413)
+                    try:
+                        text = spoken(source, language, maximum=20000, final=terminal)
+                    except VoiceError as error:
+                        if error.code != 'voice_no_readable_text':raise
+                        text = ''
+                    candidates = complete_segments(text, final=message['finish_reason'] == 'stop')
+                    if len(candidates) > 64:
+                        raise VoiceError('voice_segment_limit', 413)
+                    if any(len(piece) > 6000 for piece in candidates):
+                        raise VoiceError('voice_text_limit', 413)
+                    if candidates[:len(pieces)] != pieces:
+                        raise VoiceError('voice_source_changed', 409)
+                    pieces = candidates
+                except VoiceError as error:
+                    failure = error.code
+            # Never retain an unbounded source even if it is entirely excluded code.
+            stored_source = source if len(source) <= 65536 else ''
+            if not unchanged:
+                db.execute('''INSERT INTO voice_publications VALUES(?,?,?,1,?,?,?,?,?)
+                    ON CONFLICT(owner_id,conversation_id,message_id) DO UPDATE SET
+                    source=excluded.source,language=excluded.language,segments=excluded.segments,
+                    failure=excluded.failure,terminal=excluded.terminal''',
+                           (*key, stored_source, language, json.dumps(pieces, ensure_ascii=False), failure, terminal))
+        if failure:
+            raise VoiceError(failure, 413 if failure.endswith('_limit') else 409)
+        identities = [hashlib.sha256(json.dumps(['speech-v1', *key, language, i, text], ensure_ascii=False).encode()).hexdigest()
+                      for i, text in enumerate(pieces)]
+        return message, pieces, identities
 
     def segment_status(self, owner, conversation, message_id):
-        message, pieces = self._segments(owner, conversation, message_id)
+        message, pieces, identities = self._segments(owner, conversation, message_id)
         return {'segment_count':len(pieces), 'terminal':message['status'] != 'pending',
                 'finish_reason':message['finish_reason'], 'language':message['response_language'],
-                'source_characters':len(message['content'])}
+                'source_characters':len(message['content']), 'version':1,
+                'segments':[{'index':i, 'id':identity} for i, identity in enumerate(identities)]}
 
     def synthesize(self, owner, body, guard):
         repository = self.sessions.owned(owner)
@@ -130,14 +177,17 @@ class VoiceService:
             raise ValueError('Identificador de voz inválido.')
         if set(body) == {'request_id', 'preview'} and body['preview'] is True:
             text = 'No rain has been confirmed. On 15 October 2026, a minimum of 7.5 degrees Celsius and a maximum of 14 degrees Celsius. Chance of rain: 40 percent.' if locale == 'en' else PREVIEW
-        elif set(body) == {'request_id', 'conversation_id', 'message_id', 'segment_index'}:
+        elif set(body) in ({'request_id', 'conversation_id', 'message_id', 'segment_index'},
+                           {'request_id', 'conversation_id', 'message_id', 'segment_index', 'segment_id'}):
             index = body['segment_index']
             if type(index) is not int or not 0 <= index < 64:
                 raise ValueError('Segmento de voz inválido.')
-            message, pieces = self._segments(owner, body['conversation_id'], body['message_id'])
+            message, pieces, identities = self._segments(owner, body['conversation_id'], body['message_id'])
             if index >= len(pieces):
                 raise VoiceError('voice_segment_pending', 409)
             locale, text = message['response_language'], pieces[index]
+            if 'segment_id' in body and body['segment_id'] != identities[index]:
+                raise VoiceError('voice_source_changed', 409)
             if len(text) > 6000:
                 raise VoiceError('voice_text_limit', 413)
         elif set(body) == {'request_id', 'conversation_id', 'message_id'}:
@@ -156,6 +206,10 @@ class VoiceService:
             guard()
             if body.get('conversation_id'):
                 self.sessions.owned(owner).message(body['conversation_id'], body['message_id'])
+                if 'segment_index' in body:
+                    _, current, ids = self._segments(owner, body['conversation_id'], body['message_id'])
+                    if index >= len(current) or ids[index] != identities[index]:
+                        raise VoiceError('voice_source_changed', 409)
         check()
         provider = self.english if locale == 'en' else self.provider
         if not provider:
@@ -173,7 +227,7 @@ class VoiceService:
             check()
             if cancel.is_set():
                 raise VoiceError('voice_cancelled', 409)
-            return result
+            return replace(result, segment_id=identities[index]) if 'segment_index' in body else result
         finally:
             with self.lock:
                 self.active = None
