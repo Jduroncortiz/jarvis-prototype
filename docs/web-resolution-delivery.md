@@ -1,5 +1,11 @@
 # C: coordinación y respuesta basada en extractos
 
+**Corrección posterior del evaluador: [guía física única](web-physical-validation.md).**
+Sustituye los bloques operativos fragmentados de esta página. Los 444 tests de
+esta entrega no ejecutaban el runner completo: `off` causaba HTTP 400 y abortaba
+antes de los 20 turnos. No acreditan un corpus real completo. Usar los artefactos
+corregidos y tiempos de esquema 2; los comandos de esta página son históricos.
+
 Cadena en borrador: #54 → A (#55) → B (#56) → C.
 Base física aportada por el usuario: `bb0697ea9ced6dffcce2ad53bf8f9b1ec00ff66c`.
 El funcionamiento confirmado de esa base NO acredita esta revisión ni su rapidez.

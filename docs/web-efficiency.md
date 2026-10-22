@@ -1,5 +1,10 @@
 # Búsqueda y coordinación: entregas A, B y C
 
+**Instrucciones operativas sustituidas por la [guía física única](web-physical-validation.md).**
+Los comandos de esta página son históricos; no combinarlos con otras guías.
+El corpus original de A usaba `off` y no podía completar la tanda: usar el runner
+y corpus corregidos de #57, extraídos sin cambiar #54 como indica la guía única.
+
 [Entrega C: implementación, resultados, incidencias y aceptación pendiente](web-resolution-delivery.md).
 
 Base confirmada: #54 `bb0697ea9ced6dffcce2ad53bf8f9b1ec00ff66c`.
