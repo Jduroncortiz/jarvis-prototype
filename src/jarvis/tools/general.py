@@ -258,7 +258,7 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
     search_seconds = time.monotonic() - started
     found, failures = search['found'], list(search['errors'])+skipped
     candidates = rank_candidates(found[:5], query)
-    read, digests, workers = [], set(), []
+    read, digests, workers, attempted = [], set(), [], []
     http_budget = RequestBudget(6)
 
     def read_page(entry):
@@ -308,6 +308,7 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
                 failures.append('network_deadline_exceeded')
                 break
             batch = [candidates.pop(0) for _ in range(min(2-len(read), len(candidates)))]
+            attempted.extend(e['url'] for e in batch)
             futures = [pool.submit(read_page, e) for e in batch]
             for future in futures:
                 page, timing, error = future.result()
@@ -331,6 +332,7 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
             'engine': search.get('engine', 'Public URL reader'), 'search_seconds': round(search_seconds, 4),
             'search_cached': search.get('cached', False),
             'search_options':params, 'engines_skipped':skipped,
+            'read_attempted_urls':attempted,
             'engines_attempted':list(names) if url is None and not search.get('cached') else [],
             'timing':{'search_wall_seconds':round(search_seconds,4), 'engine_seconds':search.get('engine_seconds', {}),
                       'read_wall_seconds':round(time.monotonic()-read_started,4), 'workers':workers,
