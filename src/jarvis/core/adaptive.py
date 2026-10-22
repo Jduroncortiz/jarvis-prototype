@@ -727,7 +727,8 @@ class Resolver:
                     else:
                         self.sources.append(page)
                 self.record('result', tool=action['tool'], found=len(result.get('found', [])), read=len(result.get('read', [])),
-                            state=result.get('state'), reused=bool(cached), errors=result.get('errors', [])[:8], seconds=round(time.monotonic()-start, 4))
+                            state=result.get('state'), reused=bool(cached), errors=result.get('errors', [])[:8],
+                            timing=result.get('timing', {}), seconds=round(time.monotonic()-start, 4))
                 terminal = {'tool_quota_exceeded', 'tool_cancelled', 'blocked_destination', 'blocked_peer', 'query_budget_exceeded',
                             'ssrf_blocked', 'forbidden', 'unauthorized_destination'}
                 if terminal.intersection(result.get('errors', [])):
