@@ -182,21 +182,25 @@ class SearchContentPreferenceTest(unittest.TestCase):
     def test_searxng_worker_does_not_silently_restore_moderate_filter(self):
         spec = importlib.util.spec_from_file_location('test_search_job', 'deploy/searxng_job.py')
         job = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(job)
+        with patch.object(sys, 'path', [str(Path('deploy').resolve()), *sys.path]):
+            spec.loader.exec_module(job)
         client = Mock()
         client.__enter__ = Mock(return_value=client)
         client.__exit__ = Mock(return_value=False)
         response = client.post.return_value
         response.status_code, response.is_json = 200, True
         response.get_data.return_value = b'{"results":[]}'
+        response.headers = {'Server-Timing':'total_0_bing;dur=20'}
         upstream = SimpleNamespace(search_app=Mock(test_client=Mock(return_value=client)))
         output = io.BytesIO()
         with patch.dict(sys.modules, {'searxng_app': upstream}), \
-             patch.object(sys, 'stdin', SimpleNamespace(buffer=io.BytesIO(b'{"query":"prueba"}'))), \
+             patch.object(sys, 'stdin', SimpleNamespace(buffer=io.BytesIO(b'{"query":"prueba","language":"en-US","time_range":"day"}'))), \
              patch.object(sys, 'stdout', SimpleNamespace(buffer=output)):
             job.main()
         self.assertEqual(client.post.call_args.kwargs['data']['safesearch'], '0')
-        self.assertEqual(json.loads(output.getvalue()), {'results': []})
+        self.assertEqual(client.post.call_args.kwargs['data']['language'], 'en-US')
+        self.assertEqual(client.post.call_args.kwargs['data']['time_range'], 'day')
+        self.assertEqual(json.loads(output.getvalue()), {'results': [], 'jarvis_engine_seconds':{'bing':.02}})
         self.assertRegex(Path('config/searxng/settings.yml').read_text(), r'(?m)^  safe_search: 0$')
 
     def test_html_backend_requests_safesearch_off(self):

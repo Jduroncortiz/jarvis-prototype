@@ -140,6 +140,14 @@ los GGUF locales y binario ELF no bastan para ejecutar ambos modelos aquí.
 
 ## Actualización integrada A–C
 
+Seguimiento de B: la primera suite integrada (incluyendo C) ejecutó 442 pruebas,
+503,342 s, con dos errores de harness: import por ruta de `searxng_job.py` sin
+el directorio deploy en sys.path y fixture antigua del broker con SafeSearch=1
+y sin time_range. Se actualizaron esos dos harness al protocolo actual, sin
+alterar producción, SafeSearch=0, validación o limpieza de hijos. Sus 23 pruebas
+(`test_content_neutrality`, `test_search_broker`, `test_search_efficiency`) pasan,
+22,928 s. Este resultado focalizado no sustituye una nueva suite integrada.
+
 Sólo para el operador, sin ejecución remota del agente. Usar la guía completa
 de `docs/mobile-recovery-voice.md`, incluidos descubrimiento de los **12** archivos,
 proyecto/working_dir, `sudo`, `--env-file .env.local`, copia coordinada de SQLite/
