@@ -1,5 +1,7 @@
 # Jarvis Prototype
 
+Iteración sobre #54: [métricas, búsqueda y coordinación; referencia y límites](docs/web-efficiency.md).
+
 Correcciones encadenadas sobre #51: [navegación móvil, recuperación de turnos y
 voz progresiva; pruebas y guía de 12 overlays](docs/mobile-recovery-voice.md).
 PR en borrador, sin despliegue remoto; aceptación física Android/i7 pendiente.

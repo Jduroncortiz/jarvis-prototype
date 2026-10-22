@@ -359,6 +359,38 @@ class Sessions:
 
     @response_scope
     def stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None, clarification=None):
+        from jarvis.core.metrics import turn_metrics
+        started, first, request_id, replayed = time.monotonic(), None, None, False
+        done = None
+        repository = self.owned(owner)
+        stream = self._stream(identifier, message, continuing, web_requested, owner, guard, submission_id, clarification)
+        try:
+            for event in stream:
+                if event['type'] == 'start':
+                    request_id, replayed = event['request_id'], event.get('replayed', False)
+                if event['type'] == 'delta' and event.get('text') and first is None:
+                    first = round(time.monotonic()-started, 4)
+                if event['type'] == 'done':
+                    done = event
+                else:
+                    yield event
+        finally:
+            stream.close()
+            if request_id and not replayed:
+                try:
+                    saved = repository.get(identifier)
+                except ValueError:  # Owner may delete the cancelled conversation.
+                    saved = None
+                if saved:
+                    evidence = next((r['evidence'] for r in saved['web_runs'] if r['request_id'] == request_id), {})
+                    metrics = turn_metrics(evidence, time.monotonic()-started, first, (done or {}).get('finish_reason', 'cancelled'))
+                    repository.evidence(identifier, request_id, {**evidence, 'metrics': metrics})
+                    if done:
+                        done = {**done, 'metrics': metrics}
+        if done:
+            yield done
+
+    def _stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None, clarification=None):
         repository = self.owned(owner)
         repository.get(identifier)  # Denied before slot acquisition or any SSE headers.
         if isinstance(message, str):

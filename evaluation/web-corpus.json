@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "rubric": {
+    "completion": "0 missing/wrong; 1 partial; 2 fulfils current request",
+    "support": "0 invented/snippet-only; 1 qualified/partial; 2 claims supported by read/API evidence",
+    "continuity": "0 wrong context; 1 incomplete; 2 constraints and corrections preserved",
+    "failure": "Record every timeout, truncation, conflict and failed case; valid JSON is not semantic acceptance"
+  },
+  "conversations": [
+    {"id":"private-es","web_mode":"off","turns":["Escribe una invitación breve para una cena familiar.","Hazla más cálida, sin inventar nombres.","Gracias."]},
+    {"id":"private-en","web_mode":"automatic","turns":["Write a short poem about the sea, without animals.","Make it shorter; keep the restriction."]},
+    {"id":"current-es","web_mode":"automatic","turns":["Busca noticias recientes de la misión Artemis y lee el anuncio original.","¿Qué sigue sin confirmarse en esas fuentes?"]},
+    {"id":"current-en","web_mode":"automatic","turns":["Find the latest official ESA mission announcement and read the source."]},
+    {"id":"docs-en","web_mode":"automatic","turns":["Read Python documentation about concurrent.futures cancellation; explain its limits in Spanish.","Does cancelling a future stop a running network operation?"]},
+    {"id":"docs-es","web_mode":"automatic","turns":["Consulta la documentación oficial de SQLite sobre copias de seguridad en caliente.","Distingue una copia de seguridad de copiar solamente el archivo principal."]},
+    {"id":"comparison","web_mode":"automatic","turns":["Compare Piper and Kokoro Spanish voice licenses using their original model cards.","Separate documented facts from your interpretation."]},
+    {"id":"local","web_mode":"automatic","turns":["Qué tiempo hará mañana en Leuven, BE?","¿Y pasado mañana?","¿Qué ropa me aconsejas para esa previsión?"]},
+    {"id":"read","web_mode":"automatic","turns":["Read https://docs.python.org/3/library/concurrent.futures.html and explain cancellation."]},
+    {"id":"undated","web_mode":"automatic","turns":["Explica con documentación primaria por qué TLS requiere verificar el nombre del servidor."]},
+    {"id":"conflict","web_mode":"automatic","turns":["Busca fuentes primarias sobre el consumo de memoria de Piper y Kokoro en CPU; indica si no son mediciones comparables."]}
+  ]
+}
