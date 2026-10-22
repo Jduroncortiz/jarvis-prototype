@@ -16,7 +16,9 @@ def decision_schema(kind, inline=False, reply_chars=900, allow_data=True):
                      'weekday': {'type': 'integer', 'minimum': 0, 'maximum': 6}},
                     [] if kind == 'context' else ['location', 'day_offset']),
         'search': ({'query': text(240), 'url': {'type': 'null'},
-                    'engine': {'enum': ['both', 'bing', 'duckduckgo']}}, ['query', 'url']),
+                    'engine': {'enum': ['both', 'bing', 'duckduckgo']},
+                    'search_language': {'enum':['all','en','es','nl','fr','de','en-US','en-GB','es-ES','nl-BE','fr-BE']},
+                    'time_range': {'enum':['any','day','month','year']}}, ['query', 'url']),
         'read': ({'query': text(240), 'url': text(2048)}, ['query', 'url']),
         'wikipedia': ({'query': text(240), 'url': {'type': 'null'}}, ['query', 'url']),
     }

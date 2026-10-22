@@ -145,14 +145,14 @@ class GeneralSearchTest(unittest.TestCase):
              patch.object(general.Fetcher, 'fetch', side_effect=lambda url: {'url': url, 'text': HTML, 'media': 'text/html'}) as fetch:
             result = general_lookup('NASA Artemis', None, time.monotonic()+5, cache=cache, partition='alice')
             self.assertEqual(fetch.call_args_list[0].args[0], found[1]['url'])
-            self.assertEqual(fetch.call_count, 2)
+            self.assertEqual(fetch.call_count, 3)
             self.assertEqual(len(result['read']), 1)  # Duplicate content is not independent evidence.
             again = general_lookup('NASA Artemis', None, time.monotonic()+5, cache=cache, partition='alice')
             self.assertTrue(again['read'][0]['cached'])
-            self.assertEqual(fetch.call_count, 2)
+            self.assertEqual(fetch.call_count, 3)
             general_lookup('NASA Artemis', None, time.monotonic()+5, cache=cache, partition='bob')
             self.assertEqual(search.call_count, 2)
-            self.assertEqual(fetch.call_count, 4)
+            self.assertEqual(fetch.call_count, 6)
         self.assertEqual(result['read'][0]['status'], 'read')
         self.assertIn('fetched_at', result['read'][0])
         self.assertIn('search_seconds', result)

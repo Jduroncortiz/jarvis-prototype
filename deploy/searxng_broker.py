@@ -12,6 +12,12 @@ from urllib.parse import parse_qs
 QUERY_BUDGET = 5.4
 
 
+def search_parameters(language, time_range):
+    if language not in ('all','en','es','nl','fr','de','en-US','en-GB','es-ES','nl-BE','fr-BE') or time_range not in ('any','day','month','year'):
+        raise ValueError('invalid_search_options')
+    return {'language':language, 'time_range':time_range}
+
+
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
@@ -53,11 +59,14 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) != size:
                 raise ValueError()
             values = parse_qs(body.decode('utf-8'), strict_parsing=True, max_num_fields=8)
-            if set(values) != {'q', 'format', 'language', 'categories', 'engines', 'safesearch', 'pageno'} or any(
+            if set(values) != {'q', 'format', 'language', 'time_range', 'categories', 'engines', 'safesearch', 'pageno'} or any(
                     len(v) != 1 for v in values.values()):
                 raise ValueError()
             query = values['q'][0]
             engines = values['engines'][0]
+            params = search_parameters(values['language'][0], values['time_range'][0])
+            if any(values[k][0] != v for k,v in {'format':'json','categories':'general','safesearch':'0','pageno':'1'}.items()):
+                raise ValueError()
             if engines not in ('duckduckgo,bing', 'bing', 'duckduckgo'):
                 raise ValueError()
             if not query.strip() or len(query) > 240 or '!' in query or any(w.startswith((':', '?')) for w in query.split()):
@@ -65,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
             deadline = time.monotonic() + QUERY_BUDGET
             child = subprocess.Popen([sys.executable, '/app/searxng_job.py'], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            data, first = json.dumps({'query': query, 'engines': engines}).encode(), True
+            data, first = json.dumps({'query': query, 'engines': engines, **params}).encode(), True
             while True:
                 if time.monotonic() >= deadline:
                     raise TimeoutError()

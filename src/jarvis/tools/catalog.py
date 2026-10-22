@@ -10,7 +10,9 @@ CATALOG = {
                 'arguments': {'location': 'str|null', 'day_offset': 'int0..7', 'date?': 'ISO', 'weekday?': 'int0..6'},
                 'result': {'data': 'forecast/location/date/timezone/values/units', 'sources': 'list', 'reply': 'str'}, 'requires': ['weather', 'web_permission'], 'seconds': 20},
     'search': {'capability': 'General public web search with bounded page reading', 'limits': 'No login/JS/live inventory; CAPTCHA is not bypassed',
-               'arguments': {'query': 'str<=240', 'url': 'null', 'engine?': 'both|bing|duckduckgo'},
+               'arguments': {'query': 'str<=240', 'url': 'null', 'engine?': 'both|bing|duckduckgo',
+                             'search_language?':'all|en|es|nl|fr|de|en-US|en-GB|es-ES|nl-BE|fr-BE; source/topic/location, not response language',
+                             'time_range?':'any|day|month|year; filter hint, never proves freshness'},
                'result': {'found': 'snippets[]', 'read': 'text/date/url[]', 'errors': 'codes[]'}, 'requires': ['search', 'read', 'web_permission'], 'seconds': 20},
     'read': {'capability': 'Read public URL main content', 'limits': 'Only user or search-result URL; TLS/SSRF on each redirect; <=512KiB',
              'arguments': {'query': 'str<=240', 'url': 'authorized public URL'}, 'result': {'read': 'text/date/url[]', 'errors': 'codes[]'},
@@ -69,4 +71,6 @@ def identity(action):
             args[k] = canonical(value) if k == 'url' else ' '.join(value.casefold().split())
     if action['tool'] == 'search':
         args.setdefault('engine', 'both')
+        from jarvis.tools.search_options import options
+        args.update(options(args['query'], args.get('search_language'), args.get('time_range','any')))
     return action['tool'] + ':' + json.dumps(args, sort_keys=True, ensure_ascii=True)

@@ -8,9 +8,13 @@ import socket
 import subprocess
 import sys
 import time
+import math
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from jarvis.tools.web import Fetcher, NetworkDeadline, RESOLVE_CODE, WebError, valid_url, public_address
+from jarvis.tools.web import Fetcher, NetworkDeadline, RESOLVE_CODE, WebError, valid_url, public_address, RequestBudget
+from jarvis.tools.search_options import options
+from jarvis.tools.passages import select_passages, rank_candidates
 
 
 INTERNAL_SERVICES = frozenset(('searxng', 'jarvis-tools', 'llama-runtime', 'model-manager'))
@@ -80,7 +84,11 @@ class InternalConnection(HTTPConnection):
 
 
 class SearXNG:
-    def search(self, query, deadline, cancel=None, engine='both'):
+    def search(self, query, deadline, cancel=None, engine='both', search_language=None, time_range='any'):
+        try:
+            params = options(query, search_language, time_range)
+        except (ValueError, TypeError):
+            raise WebError('invalid_search_options') from None
         if engine not in ('both', 'bing', 'duckduckgo'):
             raise WebError('invalid_engine')
         if not isinstance(query, str) or not query.strip() or len(query) > 240 or '!' in query or any(
@@ -95,7 +103,7 @@ class SearXNG:
             address = fixed_addresses(guard.deadline, cancel)[0]
             guard.remaining()
             connection = InternalConnection(address, guard)
-            body = urlencode({'q': query, 'format': 'json', 'language': 'es', 'categories': 'general',
+            body = urlencode({'q': query, 'format': 'json', 'language': params['search_language'], 'time_range': params['time_range'], 'categories': 'general',
                               'engines': 'duckduckgo,bing' if engine == 'both' else engine, 'safesearch': 0, 'pageno': 1}).encode()
             connection.request('POST', '/search', body, {'Content-Type': 'application/x-www-form-urlencoded',
                                                        'Accept': 'application/json', 'Accept-Encoding': 'identity'})
@@ -145,10 +153,14 @@ class SearXNG:
                 seen.add(url)
                 found.append({'url': url, 'title': entry['title'][:200], 'status': 'found',
                               'snippet': str(entry.get('content', ''))[:400], 'fetched_at': timestamp(),
-                              'date': None, 'engine': 'SearXNG'})
+                              'date': None, 'engine': 'SearXNG',
+                              'engines': [e for e in entry.get('engines', []) if e in ('duckduckgo','bing')][:2]})
                 if len(found) == 5:
                     break
-            return {'found': found, 'errors': errors, 'partial': bool(errors), 'engine': 'SearXNG'}
+            timing = document.get('jarvis_engine_seconds', {})
+            timing = {k:round(v,4) for k,v in timing.items() if k in ('bing','duckduckgo') and type(v) in (int,float)
+                      and math.isfinite(v) and 0 <= v <= 10} if isinstance(timing, dict) else {}
+            return {'found': found, 'errors': errors, 'partial': bool(errors), 'engine': 'SearXNG', 'engine_seconds':timing}
         except (OSError, HTTPException, ValueError, TypeError, RecursionError) as error:
             guard.remaining()
             if isinstance(error, WebError):
@@ -180,7 +192,7 @@ def canonical(url):
     return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path or '/', urlencode(query), ''))
 
 
-def extract_main(text, deadline, cancel=None):
+def extract_main(text, deadline, cancel=None, query=''):
     child = subprocess.Popen([sys.executable, '-m', 'jarvis.tools.extract'], stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
@@ -188,6 +200,7 @@ def extract_main(text, deadline, cancel=None):
         data = text.encode('utf-8')
         if len(data) > 512 * 1024:
             raise WebError('extraction_too_large')
+        data = json.dumps({'text':text, 'query':query}).encode('utf-8')
         first = True
         while True:
             if cancel:
@@ -215,14 +228,26 @@ def extract_main(text, deadline, cancel=None):
         child.communicate()
 
 
-def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None, engine='both'):
+def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None, engine='both',
+                   search_language=None, time_range='any', health=None):
     started = time.monotonic()
-    fetcher = Fetcher(deadline, cancel=cancel)
+    try:
+        params = options(query, search_language, time_range)
+    except (ValueError, TypeError):
+        raise WebError('invalid_search_options') from None
+    skipped = []
     if url is None:
-        key = ('search', query) if engine == 'both' else ('search', query, engine)
+        names = health.available(engine) if health else (('duckduckgo','bing') if engine == 'both' else (engine,))
+        requested = ('duckduckgo','bing') if engine == 'both' else (engine,)
+        skipped = [n+':cooldown' for n in requested if n not in names]
+        effective = 'both' if len(names) == 2 else names[0] if names else None
+        key = ('search', query, effective, params['search_language'], params['time_range'], 0, 'general')
         search = cache.get(partition, key) if cache else None
         if search is None:
-            search = SearXNG().search(query, deadline, cancel) if engine == 'both' else SearXNG().search(query, deadline, cancel, engine)
+            search = SearXNG().search(query, deadline, cancel, effective, **params) if effective else {
+                'found':[], 'errors':[], 'partial':True, 'engine':'SearXNG'}
+            if health and effective:
+                health.observe(names, search['errors'])
             if cache and search['found'] and not search['errors']:
                 cache.put(partition, key, search, 120)
         else:
@@ -231,19 +256,31 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
         search = {'found': [{'url': canonical(url), 'title': 'URL solicitada', 'status': 'found',
                              'fetched_at': timestamp(), 'date': None}], 'errors': [], 'partial': False}
     search_seconds = time.monotonic() - started
-    found, failures = search['found'], list(search['errors'])
-    candidates = sorted(found, key=lambda e: not urlsplit(e['url']).hostname.endswith(('.gov', '.gov.uk', '.eu', '.int')))
-    read, digests = [], set()
-    for entry in candidates[:2]:
+    found, failures = search['found'], list(search['errors'])+skipped
+    candidates = rank_candidates(found[:5], query)
+    read, digests, workers = [], set(), []
+    http_budget = RequestBudget(6)
+
+    def read_page(entry):
         if cancel:
             cancel.check()
-        key = ('read', entry['url'])
+        key = ('read', entry['url'], query)
         page = cache.get(partition, key) if cache else None
+        timing = {'download_seconds':0, 'extract_seconds':0, 'cached':page is not None}
+        begin, stage = time.monotonic(), 'download_seconds'
         try:
             if page is None:
+                # Each worker owns its sockets/extractor, but redirects share one HTTP quota.
+                fetcher = Fetcher(min(deadline, time.monotonic()+4), cancel=cancel, budget=http_budget)
+                begin = time.monotonic()
                 response = fetcher.fetch(entry['url'])  # SSRF/DNS/TLS checked on EVERY hop.
-                main = extract_main(response['text'], deadline, cancel) if response['media'] != 'text/plain' else {
-                    'text': response['text'][:6000], 'title': entry['title'], 'date': None, 'method': 'plain-text'}
+                timing['download_seconds'] = round(time.monotonic()-begin, 4)
+                begin = time.monotonic()
+                stage = 'extract_seconds'
+                main = extract_main(response['text'], deadline, cancel, query) if response['media'] != 'text/plain' else {
+                    **select_passages(response['text'], query), 'title':entry['title'], 'date':None,
+                    'published_at':None, 'updated_at':None, 'method':'plain-text'}
+                timing['extract_seconds'] = round(time.monotonic()-begin, 4)
                 page = {**main, 'url': canonical(response['url']), 'title': main['title'] or entry['title'],
                         'status': 'read', 'fetched_at': timestamp()}
                 if url:
@@ -252,20 +289,52 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
                     cache.put(partition, key, page, 300)
             else:
                 page = {**page, 'cached': True}
-            digest = hashlib.sha256(page['text'].encode()).hexdigest()
-            if digest in digests or any(p['url'] == page['url'] for p in read):
-                failures.append('duplicate_page_content')
-                continue
-            digests.add(digest)
-            read.append(page)
+            return page, timing, None
         except WebError as error:
+            timing[stage] = round(time.monotonic()-begin,4)
             if cancel:
                 cancel.check()
-            failures.append(str(error))
+            timing['error'] = str(error)
+            return None, timing, str(error)
+
+    read_started = time.monotonic()
+    # Never enqueue more than two workers. Context manager joins all resources
+    # before this operation returns, including deadline/cancellation paths.
+    with ThreadPoolExecutor(max_workers=2, thread_name_prefix='jarvis-reader') as pool:
+        while candidates:
+            if cancel:
+                cancel.check()
+            if time.monotonic() >= deadline:
+                failures.append('network_deadline_exceeded')
+                break
+            batch = [candidates.pop(0) for _ in range(min(2-len(read), len(candidates)))]
+            futures = [pool.submit(read_page, e) for e in batch]
+            for future in futures:
+                page, timing, error = future.result()
+                workers.append(timing)
+                if error:
+                    failures.append(error)
+                    continue
+                digest = hashlib.sha256(page['text'].encode()).hexdigest()
+                if digest in digests or any(p['url'] == page['url'] for p in read):
+                    failures.append('duplicate_page_content')
+                    continue
+                digests.add(digest)
+                read.append(page)
+            if len(read) >= 2:
+                break
+    if cancel:
+        cancel.check()
     if not read and url:
         found = []  # Never expose a blocked requested URL as obtained evidence.
     return {'found': found, 'read': read, 'errors': failures, 'partial': bool(failures),
             'engine': search.get('engine', 'Public URL reader'), 'search_seconds': round(search_seconds, 4),
             'search_cached': search.get('cached', False),
+            'search_options':params, 'engines_skipped':skipped,
+            'engines_attempted':list(names) if url is None and not search.get('cached') else [],
+            'timing':{'search_wall_seconds':round(search_seconds,4), 'engine_seconds':search.get('engine_seconds', {}),
+                      'read_wall_seconds':round(time.monotonic()-read_started,4), 'workers':workers,
+                      'http_requests':6-http_budget.remaining, 'max_parallel_reads':2,
+                      'search_cached':search.get('cached',False)},
             'read_seconds': round(time.monotonic() - started - search_seconds, 4),
             'error': None if read else 'Sin páginas públicas leídas; los snippets no son evidencia.'}

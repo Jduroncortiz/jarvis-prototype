@@ -31,8 +31,8 @@ class SearchBrokerTest(unittest.TestCase):
             process = original([sys.executable, '-c', f'import time; time.sleep({delay}); print(\'{{"results":[]}}\')'], **kwargs)
             children.append(process)
             return process
-        body = urlencode({'q': 'NASA Artemis', 'format': 'json', 'language': 'es', 'categories': 'general',
-                          'engines': 'duckduckgo,bing', 'safesearch': 1, 'pageno': 1})
+        body = urlencode({'q': 'NASA Artemis', 'format': 'json', 'language': 'en', 'time_range':'day', 'categories': 'general',
+                          'engines': 'duckduckgo,bing', 'safesearch': 0, 'pageno': 1})
         try:
             with patch.object(broker.subprocess, 'Popen', side_effect=child), patch.object(broker, 'QUERY_BUDGET', .3):
                 first = HTTPConnection('127.0.0.1', server.server_port, timeout=1)
