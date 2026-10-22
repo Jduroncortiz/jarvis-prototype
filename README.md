@@ -1,6 +1,7 @@
 # Jarvis Prototype
 
 Iteración sobre #54: [métricas, búsqueda y coordinación; referencia y límites](docs/web-efficiency.md).
+[Entrega integrada C, pruebas, muestra de voz y aceptación pendiente](docs/web-resolution-delivery.md).
 
 Correcciones encadenadas sobre #51: [navegación móvil, recuperación de turnos y
 voz progresiva; pruebas y guía de 12 overlays](docs/mobile-recovery-voice.md).

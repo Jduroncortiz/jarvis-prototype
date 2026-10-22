@@ -1,5 +1,7 @@
 # Búsqueda y coordinación: entregas A, B y C
 
+[Entrega C: implementación, resultados, incidencias y aceptación pendiente](web-resolution-delivery.md).
+
 Base confirmada: #54 `bb0697ea9ced6dffcce2ad53bf8f9b1ec00ff66c`.
 El usuario confirma funcionamiento físico con lentitud elevada; no aporta
 un benchmark. No se ejecuta despliegue remoto ni se modifican PR anteriores.
