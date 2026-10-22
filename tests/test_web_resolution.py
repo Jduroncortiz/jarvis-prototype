@@ -95,6 +95,27 @@ class WebResolutionTest(unittest.TestCase):
         self.assertEqual(r.budget.request_deadline,end)
         self.assertLessEqual(r.budget.deadline,end)
 
+    def test_failed_work_returns_publication_reserve_without_extending_deadline(self):
+        end=time.monotonic()+10
+        r,_,_=resolver([],deadline=end)
+        def expired(action,deadline):
+            r.budget.work_limit=time.monotonic()-.001
+            return {'read':[],'found':[],'errors':[]}
+        r.execute=expired
+        events=list(r.run('Busca NASA',initial={'tool':'search','query':'NASA','url':None}))
+        self.assertEqual(events[-1]['state'],'failed')
+        self.assertEqual(events[-1]['resolution']['reason'],'resolution_budget')
+        self.assertIsNone(r.budget.work_limit)
+        self.assertEqual(r.budget.request_deadline,end)
+        self.assertGreater(r.budget.remaining(),0)
+
+    def test_equivalent_search_spaces_do_not_retry_a_previously_used_engine(self):
+        decision={'goal':'general',**fixture.search('  NASA   Artemis  ','bing')}
+        r,_,execute=resolver([decision],[{'read':[],'found':[],'errors':['duckduckgo:captcha']}])
+        events=list(r.run('Busca NASA Artemis',initial={'tool':'search','query':'NASA Artemis','url':None}))
+        self.assertEqual(execute.call_count,1)
+        self.assertEqual(events[-1]['resolution']['reason'],'cycle')
+
 
 class WebResolutionApiTest(unittest.TestCase):
     setUp=api.MultiuserTest.setUp

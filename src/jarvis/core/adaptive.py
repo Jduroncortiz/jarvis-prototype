@@ -356,6 +356,8 @@ class Resolver:
         self.trace.append({'kind': kind, **fields})
 
     def snapshot(self, state, reason=None):
+        if state not in ('planning', 'querying', 'evaluating', 'revising'):
+            self.budget.work_limit = None  # Publication may use its reserve, never a new request ceiling.
         if not self.task_status and self.reply is not None and state not in ('planning', 'querying', 'evaluating', 'revising'):
             self.task_status = 'error' if state == 'failed' else 'resolved'
         if self.progress and self.task_status:
@@ -761,7 +763,7 @@ class Resolver:
                     args = action['arguments']
                     filters = options(args['query'], args.get('search_language'), args.get('time_range','any'))
                     names = ('bing','duckduckgo') if args.get('engine','both') == 'both' else (args['engine'],)
-                    keys = {(args['query'].casefold().strip(), filters['search_language'], filters['time_range'], name) for name in names}
+                    keys = {(' '.join(args['query'].casefold().split()), filters['search_language'], filters['time_range'], name) for name in names}
                     if keys <= self.search_attempts:
                         self.reply = 'He detenido una consulta equivalente ya intentada; no hay evidencia nueva.'
                         self.record('finish',reason='cycle')
