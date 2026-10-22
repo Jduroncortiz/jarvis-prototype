@@ -486,13 +486,20 @@ class Resolver:
             reason = weather_check(action, result)
             return {'verdict': 'enough' if reason == 'supported' else 'retry', 'reason': reason,
                     'quotes': [], 'inference': '', 'next': None}
+        from jarvis.tools.passages import select_passages
+        from jarvis.tools.freshness import policy, accepts
+        selected = self.sources[-4:]
+        requirement = policy(message, self.goal)
         pages = [{'source': i, 'url': s['url'], 'title': str(s.get('title', ''))[:100], 'date': s.get('date'),
-                  'text': s['text'][:900]} for i, s in enumerate(self.sources[-4:])]
+                  'published_at':s.get('published_at'), 'updated_at':s.get('updated_at'), 'fetched_at':s.get('fetched_at'),
+                  'text': select_passages(s['text'], message, max(900, 3600//max(1,len(selected))))['text']}
+                 for i, s in enumerate(selected)]
         judgment = self.decider.call('evaluate', {'request': message, 'goal': self.goal,
                                     'action': action, 'untrusted_web_data': pages,
                                     'next_tools': {k:v['arguments'] for k,v in self.catalog.items() if v.get('available', True)},
                                     'available_urls': sorted(self.urls)[:8],
-                                    'errors': result.get('errors', []), 'today_utc': datetime.now(timezone.utc).date().isoformat()})
+                                    'errors': result.get('errors', []), 'freshness_requirement':requirement,
+                                    'today_utc': datetime.now(timezone.utc).date().isoformat()})
         if (not isinstance(judgment, dict) or set(judgment) != {'verdict', 'reason', 'quotes', 'inference', 'next'}
                 or judgment['verdict'] not in ('enough', 'retry', 'conflict', 'stop')
                 or judgment['reason'] not in ('supported', 'irrelevant', 'missing', 'stale', 'conflict', 'source_error')
@@ -512,18 +519,10 @@ class Resolver:
             used.append(source)
         if judgment['verdict'] == 'enough' and not quotes:
             judgment = {**judgment, 'verdict': 'retry', 'reason': 'missing'}
-        if self.goal == 'current' and any(not s.get('date') or not self.fresh(s['date']) for s in used):
+        if any(not accepts(s, requirement) for s in used):
             judgment = {**judgment, 'verdict': 'retry', 'reason': 'stale'}
         self.last['used'] = used
         return judgment
-
-    @staticmethod
-    def fresh(value):
-        try:
-            age = (datetime.now(timezone.utc).date()-date.fromisoformat(value[:10])).days
-            return 0 <= age <= 7
-        except (ValueError, TypeError):
-            return False
 
     def answer(self, judgment):
         lines = []

@@ -10,6 +10,7 @@ import time
 from jarvis.tools.web import Fetcher, WebError, lookup, wiki_lookup
 from jarvis.tools.weather import Weather
 from jarvis.tools.general import general_lookup
+from jarvis.tools.search_options import EngineHealth
 from jarvis.i18n import using, language
 
 
@@ -64,6 +65,7 @@ class Cache:
 class Engine:
     def __init__(self):
         self.cache = Cache()
+        self.engine_health = EngineHealth()
         self.weather = Weather(self.cache)
         self.lock = threading.Lock()
         self.active = {}
@@ -135,7 +137,7 @@ class Engine:
                 result = self.weather.execute(payload['arguments'], fetcher, key[0])
             elif payload['tool'] in ('search', 'read', 'wikipedia'):
                 args = payload['arguments']
-                extras = {'engine'} if payload['tool'] == 'search' else set()
+                extras = {'engine','search_language','time_range'} if payload['tool'] == 'search' else set()
                 if (not isinstance(args, dict) or set(args) - {'query', 'url'} - extras
                         or args.get('engine', 'both') not in ('both', 'bing', 'duckduckgo')):
                     raise WebError('invalid_tool_arguments')
@@ -156,7 +158,8 @@ class Engine:
                     else:
                         result = {**result, 'read': [{**s, 'cached': True} for s in result['read']]}
                 elif url is not None or os.getenv('JARVIS_SEARCH_BACKEND') == 'searxng':
-                    result = general_lookup(query, url, started + seconds, cancellation, self.cache, key[0], args.get('engine', 'both'))
+                    result = general_lookup(query, url, started + seconds, cancellation, self.cache, key[0], args.get('engine', 'both'),
+                                            args.get('search_language'), args.get('time_range','any'), self.engine_health)
                 elif os.getenv('JARVIS_SEARCH_BACKEND') == 'duckduckgo-html':
                     result = lookup(query, url, seconds, cancel=cancellation)
                 else:

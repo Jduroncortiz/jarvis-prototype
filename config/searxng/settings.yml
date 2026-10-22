@@ -8,7 +8,7 @@ search:
   formats: [json]
   autocomplete: ""
   favicon_resolver: ""
-  default_lang: es
+  default_lang: all
   safe_search: 0
   max_page: 1
 server:

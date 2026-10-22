@@ -31,12 +31,15 @@ class ToolPlan:
             if place is not None and (not isinstance(place, str) or not 2 <= len(place) <= 120):
                 raise ValueError('Ubicación inválida.')
         else:
-            extras = {'engine'} if self.tool == 'search' else set()
+            extras = {'engine','search_language','time_range'} if self.tool == 'search' else set()
             if (not {'query', 'url'} <= set(self.arguments) or set(self.arguments) - {'query', 'url'} - extras
                     or not isinstance(self.arguments['query'], str) or not 1 <= len(self.arguments['query']) <= 240):
                 raise ValueError('Argumentos web inválidos.')
             if self.arguments.get('engine', 'both') not in ('both', 'bing', 'duckduckgo'):
                 raise ValueError('Motor no autorizado.')
+            if self.tool == 'search':
+                from jarvis.tools.search_options import options
+                options(self.arguments['query'], self.arguments.get('search_language'), self.arguments.get('time_range','any'))
             if self.tool == 'read':
                 valid_url(self.arguments['url'])
             elif self.arguments['url'] is not None:

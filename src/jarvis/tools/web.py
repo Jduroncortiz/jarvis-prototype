@@ -254,11 +254,23 @@ class PinnedConnection(HTTPConnection):
             guard.remaining()
 
 
+class RequestBudget:
+    def __init__(self, requests=6):
+        self.remaining, self.lock = requests, threading.Lock()
+
+    def take(self):
+        with self.lock:
+            if self.remaining <= 0:
+                raise WebError('query_budget_exceeded')
+            self.remaining -= 1
+
+
 class Fetcher:
-    def __init__(self, deadline=None, requests=6, cancel=None):
+    def __init__(self, deadline=None, requests=6, cancel=None, budget=None):
         self.deadline = deadline if deadline is not None else time.monotonic() + 20
         self.remaining = requests
         self.cancel = cancel
+        self.budget = budget
 
     def fetch(self, url, allowed_media=("text/html", "text/plain", "application/xhtml+xml")):
         for hop in range(3):
@@ -269,6 +281,8 @@ class Fetcher:
             if self.remaining <= 0 or time.monotonic() >= self.deadline:
                 raise WebError("query_budget_exceeded")
             self.remaining -= 1
+            if self.budget:
+                self.budget.take()
             connection = PinnedConnection(host, addresses[0], 443 if parts.scheme == "https" else 80,
                                           min(3, self.deadline - time.monotonic()), parts.scheme == "https")
             response = None
