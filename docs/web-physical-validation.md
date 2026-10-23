@@ -47,6 +47,13 @@ manual 192 con ese perfil; luego el administrador puede seleccionar el otro
 perfil entre tandas. Ese cambio global es explícito del operador, nunca del
 runner. Repetir exactamente los mismos perfiles/parámetros después de actualizar.
 No comparar tandas que usen modelos distintos por accidente.
+El runner mantiene una sola sesión autenticada durante los 20 turnos. Antes de
+cada conversación independiente espera `/ready` hasta 30 s (opción
+`--readiness-wait`, 0–120 s). Registra intentos y duración en
+`sequences[].readiness_wait`, fuera de la latencia del turno. Si no recupera,
+envía cada mensaje una sola vez y conserva sus rechazos; no reintenta turnos ni
+espera entre seguimientos de la misma conversación. Usar el mismo valor en
+baseline y posterior. Readiness no prueba por sí sola que no queden recursos.
 
 ```bash
 read -r -p 'Etiqueta del perfil (15b o 4b): ' TAG
@@ -305,7 +312,7 @@ Nunca `down -v`, bootstrap de cuentas, cambio automático de modelo, descarga de
 GGUF, nueva CA o chmod recursivo del checkout/modelos. Ante discrepancias de
 overlays/env, parar y revisar las copias privadas; no sobrescribir trabajo reciente.
 
-## Esquema 2: tiempos y fallos del evaluador
+## Esquema 3: tiempos y fallos del evaluador
 
 `stream.timing` usa `time.monotonic()`. Origen inmediatamente antes de abrir la
 petición: incluye resolución, conexión, TLS, envío y espera/cola del servidor;
@@ -337,6 +344,13 @@ mal configurada se omite explícitamente, no se envía con defaults. Conserva er
 primario y errores de logout por separado. Salida 0: sin errores técnicos; 1:
 informe con fallos; 2: argumentos/corpus inválidos o salida ya existente, antes de conectarse. Ninguna
 salida acredita calidad; los scores siguen pendientes de evaluación humana.
+
+El primer `done` se conserva en `stream.terminal` y `server_result` aunque haya
+heartbeat posterior. `protocol_errors` distingue evento posterior, terminal
+duplicado/contradictorio y EOF normal sin terminal. Una interrupción de transporte
+no se etiqueta como EOF sin done. Un timeout sigue siendo fallo del servidor,
+además de cualquier anomalía de protocolo; stop con anomalía tampoco es éxito.
+No reinterpreta ni sobrescribe informes previos: repetir en un archivo nuevo.
 
 ## Comprobaciones locales de esta corrección
 

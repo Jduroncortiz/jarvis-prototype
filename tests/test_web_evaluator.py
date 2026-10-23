@@ -40,6 +40,10 @@ class ControlledProvider(FakeDeterministicProvider):
 
 class Handler(AccountRequestHandler):
     def do_GET(self):
+        if self.path == '/ready' and self.server.not_ready:
+            self.server.not_ready -= 1
+            self._send_json({'status':'recovering'},503)
+            return
         history = self.path.startswith('/api/conversations/') and self.path.count('/') == 3
         if history:
             time.sleep(.09)
@@ -67,6 +71,14 @@ class Handler(AccountRequestHandler):
             return
         if kind == 'stream':
             time.sleep(.08)
+            if self.server.sse_events is not None:
+                self._session(mutation=True); self._read_json()
+                self.send_response(200)
+                self.send_header('Content-Type','text/event-stream')
+                data=b''.join(b'data: '+json.dumps(e).encode()+b'\n\n' for e in self.server.sse_events)
+                self.send_header('Content-Length',str(len(data)))
+                self.end_headers();self.wfile.write(data)
+                return
             if self.server.transport_error:
                 self.server.transport_error=False
                 self._session(mutation=True); self._read_json()
@@ -92,6 +104,8 @@ class WebEvaluatorTest(unittest.TestCase):
         self.server.public_origin=f'https://example.test:{self.server.server_port}'
         self.server.RequestHandlerClass=Handler
         self.server.config_error=None
+        self.server.not_ready=0
+        self.server.sse_events=None
         self.server.history_error=self.server.logout_error=self.server.transport_error=False
         self.server.audit=[]
         self.server.sessions.provider=ControlledProvider()
@@ -219,3 +233,44 @@ class WebEvaluatorTest(unittest.TestCase):
             prompt.assert_not_called()
         self.assertEqual(path.read_text(encoding='utf-8'),'previous measurement')
         self.assertEqual(self.server.audit,[])
+
+    def test_terminal_protocol_over_real_authenticated_https(self):
+        client=runner.Client(self.server.public_origin,str(CERT))
+        client.csrf=client.call('/api/login',{'username':'admin','password':PASSWORD})['data']['csrf']
+        cid=client.call('/api/conversations',{})['data']['id']
+        timeout={'type':'done','finish_reason':'timeout','task_status':'incomplete'}
+        stop={'type':'done','finish_reason':'stop','task_status':'resolved'}
+        for events, expected in (([stop],[]),([timeout,{'type':'heartbeat'}],['event_after_done']),
+                                 ([{'type':'heartbeat'}],['missing_done']),([timeout,stop],['contradictory_terminal']),
+                                 ([stop,stop],['duplicate_terminal'])):
+            with self.subTest(expected=expected):
+                self.server.sse_events=events
+                reply=client.call('/api/conversations/'+cid+'/stream',{'message':'Prueba sintética.'},stream=True)
+                self.assertEqual([e['reason'] for e in reply['protocol_errors']],expected)
+                self.assertEqual(reply['terminal'],next((e for e in events if e['type']=='done'),None))
+                self.assertIsNotNone(reply['timing']['request_to_stream_end_seconds'])
+
+    def test_timeout_plus_heartbeat_remains_server_failure_with_separate_protocol_issue(self):
+        self.server.sse_events=[{'type':'done','finish_reason':'timeout','task_status':'incomplete'},{'type':'heartbeat'}]
+        code,report=self.run_corpus()
+        self.assertEqual(code,1)
+        self.assertEqual(report['attempted_streams'],20)
+        for turn in report['turns']:
+            self.assertEqual(turn['state'],'generation_failed')
+            self.assertEqual(turn['server_result']['finish_reason'],'timeout')
+            self.assertEqual([e['category'] for e in turn['errors']],['server_result','protocol'])
+            self.assertNotIn('missing_done',json.dumps(turn['errors']))
+
+    def test_readiness_wait_is_separate_bounded_and_does_not_resend(self):
+        client=runner.Client(self.server.public_origin,str(CERT))
+        self.server.not_ready=1
+        result=client.wait_ready(2)
+        self.assertEqual(result['state'],'ready')
+        self.assertEqual(len(result['attempts']),2)
+        self.assertEqual(result['attempts'][0]['http_status'],503)
+        self.assertGreaterEqual(result['seconds'],1)
+        self.server.not_ready=100
+        start=time.monotonic();result=client.wait_ready(.15)
+        self.assertLess(time.monotonic()-start,.15+.3)
+        self.assertEqual(result['state'],'budget_exhausted')
+        self.assertFalse(any(a['kind']=='stream' for a in self.server.audit))
