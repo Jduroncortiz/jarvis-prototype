@@ -7,7 +7,7 @@
     "failure": "Record every timeout, truncation, conflict and failed case; valid JSON is not semantic acceptance"
   },
   "conversations": [
-    {"id":"private-es","web_mode":"off","turns":["Escribe una invitación breve para una cena familiar.","Hazla más cálida, sin inventar nombres.","Gracias."]},
+    {"id":"private-es","web_mode":"disabled","turns":["Escribe una invitación breve para una cena familiar.","Hazla más cálida, sin inventar nombres.","Gracias."]},
     {"id":"private-en","web_mode":"automatic","turns":["Write a short poem about the sea, without animals.","Make it shorter; keep the restriction."]},
     {"id":"current-es","web_mode":"automatic","turns":["Busca noticias recientes de la misión Artemis y lee el anuncio original.","¿Qué sigue sin confirmarse en esas fuentes?"]},
     {"id":"current-en","web_mode":"automatic","turns":["Find the latest official ESA mission announcement and read the source."]},

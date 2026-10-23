@@ -61,10 +61,10 @@ class AdaptiveTest(unittest.TestCase):
         self.assertFalse(events[-1]['sufficient'])
 
     def test_failed_tool_authorized_alternative_no_captcha_evasion(self):
-        proposal = {'goal':'general', **search('NASA Artemis', 'bing')}
-        r, p, execute = self.resolver([proposal, judgment()], [{'found':[],'read':[],'errors':['duckduckgo:captcha']}, page()])
-        list(r.run('Necesito el anuncio original de Artemis', initial={'tool':'search','query':'NASA Artemis','url':None}))
+        r, p, execute = self.resolver([judgment()], [{'found':[],'read':[],'errors':['duckduckgo:captcha']}, page()])
+        list(r.run('Necesito el anuncio original de Artemis', initial={'tool':'search','arguments':{'query':'NASA Artemis','url':None,'engine':'duckduckgo'}}))
         self.assertEqual(execute.call_args_list[1].args[0]['arguments']['engine'], 'bing')
+        self.assertEqual(len(p.requests), 1)  # Technical fallback needs no revise inference.
         self.assertIn('duckduckgo:captcha', r.errors)
 
     def test_contradiction_visible_even_after_additional_check(self):
