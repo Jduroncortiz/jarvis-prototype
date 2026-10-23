@@ -90,3 +90,79 @@ esperas, anomalías SSE, tokens y tiempos por fase. No borrar aclaraciones falli
 del historial, reiniciar perfiles entre turnos o aumentar deadlines para aprobar.
 El coste de planificación del poema sigue siendo un pendiente separado; las
 mejoras ya existentes de #55–#57 se comparan, no se declaran medidas aquí.
+
+### Coste de coordinación no ocultado
+
+En la primera petición del poema no había respuesta previa: authored_route sólo
+usa su atajo de escritura cuando existe una respuesta anterior. Se entra así en
+planificación adaptativa (52,6713 s, 667/75 tokens) antes de redactar. No se cambia
+ese protocolo en este PR geográfico ni se declara optimizado. El informe no
+desglosa prefill y decodificación dentro de esa inferencia.
+
+Artemis consume 52,0141 y 56,9164 s de revise (108,9305 s, 737/59 y 791/59 tokens),
+además de 5,5237 s de herramientas. Sólo consta duckduckgo:captcha: la etiqueta
+general «DuckDuckGo + Bing» no demuestra que se ejecutasen ambos. #55 añade
+medidas, #56 corrige selección/ejecución y resultados parciales por motor, y #57
+evita revise en alternativas técnicas autorizadas o cuando ambos motores fallan.
+La optimización es condicional, no garantía de eliminar esos 108,9 s en cualquier
+fallo. Tras recrear SearXNG comprobar los intentos reales y sus errores, no sólo
+el nombre mostrado en Ajustes. No evadir CAPTCHA ni aumentar plazos para aprobar.
+
+## Resultados integrados y fallo HTTP pendiente
+
+Contenido funcional validado: integración geográfica `2c2efc4` sobre #58 corregido
+`88cdb98`; los commits posteriores sólo documentan base, análisis y resultados.
+
+- Primer ensayo: 466 pruebas, 2 fallos conversacionales y 1 omitida, 492,216 s.
+  Se corrigió en #58 la confusión entre search elegido y consulta explícita sin
+  cambiar los tests heredados. Focalizadas posteriores: 9 correctas, 6,774 s,
+  incluidas esas dos regresiones; conjunto conversación/core: 41 correctas,
+  53,599 s antes del último endurecimiento del criterio estructural.
+- Segundo ensayo completo: **468 pruebas, 465 correctas, 2 errores y 1 omitida,
+  530,075 s**. No es una suite verde. Omisión: symlink Windows sin privilegios.
+  Pasan las regresiones añadidas de evaluador, procedencia, limpieza, geocodificación
+  y seguimiento. Los dos errores siguientes no se convierten en aprobados.
+- Evaluador/guía: 10 correctas, 63,470 s. Transporte/runtime: 6 correctas,
+  18,731 s, antes de añadir el caso de fallo cleanup, que pasa en la suite completa.
+  Geografía final: 4 correctas, 1,066 s. Compose config de los 11 overlays del
+  repositorio, sintaxis Bash y git diff --check correctos. No Docker daemon.
+
+Los dos errores completos son abortos del cliente Windows al esperar un **403**
+por Origin inválido (antes de leer el cuerpo o entrar en el coordinador):
+
+```text
+test_adaptive_sessions.py:61
+  test_admin_limits_csrf_origin_validation_busy_and_persistence
+test_clarification_progress.py:197
+  test_reset_requires_csrf_and_idle_and_does_not_change_history
+Expected: response HTTP 403 for Origin http://evil.example
+test_multiuser.py:54 -> conn.getresponse()
+http/client.py:1430 -> response.begin()
+http/client.py:331 -> self._read_status()
+http/client.py:292 -> self.fp.readline(_MAXLINE + 1)
+socket.py:719 -> self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053]
+  An established connection was aborted by the software in your host machine
+```
+
+Una sola repetición focalizada de ambos: el primero pasa, el segundo vuelve a
+abortar (2 pruebas, 1 error, 3,533 s). No se repite hasta obtener verde. Se conserva
+la expectativa 403 y no se relaja Origin/CSRF ni se acepta un aborto como rechazo
+HTTP correcto. El código comprueba Origin antes de leer el cuerpo y la conexión
+puede cerrarse con cuerpo pendiente; una posible carrera de cierre es **hipótesis**,
+no causa probada sin traza TCP. No se atribuye a un GGUF, fuga o caída del runtime.
+Debe investigarse separadamente y repetir estos rechazos también en Ubuntu.
+
+Reproducción local (sin datos del informe privado):
+
+```bash
+PYTHONPATH=src:tests python3 -m unittest test_web_evaluator test_source_obligations test_weather_country_contract test_turn_transport test_runtime_pipeline
+PYTHONPATH=src:tests python3 -m unittest test_adaptive_sessions.AdaptiveApiTest.test_admin_limits_csrf_origin_validation_busy_and_persistence test_clarification_progress.ClarificationApiTest.test_reset_requires_csrf_and_idle_and_does_not_change_history
+PYTHONPATH=src:tests python3 -m unittest discover -s tests
+```
+
+En Windows usar PYTHONPATH `src;tests`. No se ha ejecutado este corpus con GGUF o
+Piper reales ni navegador real para esta corrección. WSL sólo expone distribuciones
+Docker, no un entorno de inferencia verificado; docker_engine no está disponible.
+No confundir las consultas externas reales del geocodificador con aceptación
+del sistema completo en el i7 ni resolver los fallos de calidad aumentando plazos.
