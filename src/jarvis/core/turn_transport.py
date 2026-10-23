@@ -114,9 +114,13 @@ class TurnTransport:
         yield from channel.subscribe(guard, replayed=bool(previous))
 
     def _produce(self, channel, *args):
+        terminal = None
         try:
             for event in self.sessions.stream(*args):
-                channel.publish(event)
+                if event.get('type') == 'done':
+                    terminal = event
+                else:
+                    channel.publish(event)
         except (ModelError, ValueError, InterruptedError) as error:
             channel.error = error
         except Exception as error:
@@ -125,7 +129,18 @@ class TurnTransport:
             channel.error = ModelError('Error interno del turno; recupera su estado guardado.')
         finally:
             with channel.condition:
+                # Exhaust the session generator (including cleanup) before publishing
+                # its terminal. Subscribers must never see heartbeat after done.
                 channel.done = True
+                if terminal:
+                    if channel.error:
+                        LOGGER.error('turn_cleanup_failed', extra={'error_type':type(channel.error).__name__})
+                        terminal = {**terminal, 'cleanup_failed': True}
+                        if terminal.get('finish_reason') in ('stop', 'length'):
+                            terminal = {**terminal, 'original_finish_reason':terminal['finish_reason'],
+                                        'finish_reason':'error', 'task_status':'error', 'code':'cleanup_failed'}
+                        channel.error = None  # Preserve failures, never publish a second terminal.
+                    channel.publish(terminal)
                 channel.condition.notify_all()
 
     def close(self):

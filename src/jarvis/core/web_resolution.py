@@ -8,6 +8,15 @@ WEB_GOALS = ('general','current','encyclopedia','read')
 TECHNICAL = {'captcha','blocked','timeout','engine_error','cooldown'}
 
 
+def source_requirement(message, initial=None):
+    from jarvis.tools.contracts import search_plan
+    plan = initial or search_plan(message, 'automatic')
+    if not plan or plan.get('tool') not in ('read', 'search', 'wikipedia'):
+        return None
+    args = plan.get('arguments', plan)
+    return {'kind': plan['tool'], 'url': args.get('url'), 'origin': 'user_request'}
+
+
 def recovery(action, result, seen):
     if result.get('read'):
         return None

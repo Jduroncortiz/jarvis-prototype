@@ -93,6 +93,8 @@ class RuntimePipelineTest(unittest.TestCase):
             while proxy.generation_lock.locked() and time.monotonic() < deadline:
                 time.sleep(.01)
             self.assertFalse(proxy.generation_lock.locked())
+            self.assertIsNone(proxy.active_id)
+            self.assertFalse(provider._slot.locked())
             upstream.block = False
             self.assertTrue(provider.ready())
             self.assertEqual(provider.generate(ModelRequest("second", "Hola")).text, "Hola")

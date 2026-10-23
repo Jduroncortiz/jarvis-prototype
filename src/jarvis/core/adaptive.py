@@ -321,6 +321,7 @@ class Resolver:
         self.persist_task = lambda value: None
         self.task_status = None
         self.search_attempts = set()
+        self.source_requirement = None
 
     def persist(self):
         if self.task and self.progress:
@@ -466,6 +467,8 @@ class Resolver:
         quotes = self.user_turns if continuing else self.user_turns[-1:]
         candidate['start_message_id'] = quotes[0]['message_id'] if quotes else None
         candidate['delivery_contract'] = 'data' if self.data_allowed else 'compose'
+        if self.source_requirement:
+            candidate['source_requirement'] = copy.deepcopy(self.source_requirement)
         if continuing and previous:
             candidate['corrections'] = [*previous.get('corrections', []), self.message][-4:]
             continue_identity(candidate, previous)
@@ -593,12 +596,17 @@ class Resolver:
         self.need, self.turn = message, context.get('turn', 0)
         self.message = message
         previous = context.get('task') or {}
+        from jarvis.core.web_resolution import source_requirement
+        current_source = source_requirement(message, initial)
+        self.source_requirement = current_source or previous.get('source_requirement') or source_requirement(previous.get('original_request', previous.get('need', '')))
         self.required_forecast = forecast_requirement(message, previous)
         previous_delivery = previous.get('delivery_contract') or ('data' if forecast_only(previous.get('need', '')) else 'compose')
         self.data_allowed = bool(forecast_only(message) or
                                  ((context.get('selected') or constraint_edit(message)) and previous_delivery == 'data'))
         self.user_turns = [*context.get('user_turns', []), {'message_id': context.get('message_id'), 'text': message}]
         self.task = copy.deepcopy(context.get('task')) or task(message, 'conversation', {}, self.turn)
+        if self.source_requirement:
+            self.task['source_requirement'] = copy.deepcopy(self.source_requirement)
         self.task['turn'], self.task['updated'] = self.turn, time.time()
         self.root_id = self.task['id']
         self.message_id = context.get('message_id')
@@ -649,7 +657,10 @@ class Resolver:
                 yield self.snapshot('planning')
                 action = self.proposal('plan', message, context)
             if self.relation == 'replace':
+                self.source_requirement = current_source
                 self.task = task(message, self.goal, {}, self.turn)
+                if self.source_requirement:
+                    self.task['source_requirement'] = copy.deepcopy(self.source_requirement)
                 self.root_id = self.task['id']
                 self.progress = Progress(commit=self.persist)
                 self.progress.started = self.started
@@ -720,7 +731,11 @@ class Resolver:
                     if evidence:
                         self.task = self.remember(task(self.need, 'weather', args, self.turn), previous)
                     from jarvis.core.web_resolution import owned_bundle
-                    bundle = owned_bundle(previous, message, self.goal)
+                    bundle = owned_bundle(previous, message, 'read' if self.source_requirement else self.goal)
+                    if bundle and self.source_requirement and self.source_requirement.get('url'):
+                        requested = canonical(self.source_requirement['url'])
+                        if not any(canonical(s['url']) == requested for s in bundle['sources']):
+                            bundle = None
                     if bundle and self.catalog['read'].get('available', True):
                         self.sources = bundle['sources']
                         self.urls.update(canonical(s['url']) for s in self.sources)
@@ -745,6 +760,14 @@ class Resolver:
                         self.record('revision', reason='saved_evidence_insufficient')
                         action = judgment.get('next') or self.proposal('revise',message,context,judgment['reason'])
                         continue
+                    if self.source_requirement:
+                        self.draft = None
+                        self.reply = ('No pude leer y verificar la fuente solicitada; esta consulta sigue incompleta. '
+                                      'No presentaré una explicación general como si procediera de esa página. '
+                                      'Puedes iniciar otra tarea para pedir una explicación general, identificada como no verificada con esa fuente.')
+                        self.record('finish', reason='source_requirement_unmet', origin='coordinator')
+                        yield self.snapshot('failed', 'source_requirement_unmet')
+                        return
                     self.compose(previous, evidence)
                     yield self.snapshot('api_data' if self.last.get('data') else 'no_query',
                                         'compose_with_evidence' if self.last.get('data') else 'conversation')
@@ -921,6 +944,7 @@ class Resolver:
                 isinstance(error, ModelContextExceeded) and self.stage in ('plan', 'context'))
             if (conversational_recovery and initial is None
                     and not self.required_forecast
+                    and not self.source_requirement
                     and not context.get('selected') and not self.budget.counts['steps']
                     and not ((context.get('task') or {}).get('pending') or {}).get('choices')):
                 # Failed routing is not authority to block the selected GGUF's conversation.
