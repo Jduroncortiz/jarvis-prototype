@@ -22,6 +22,13 @@ def make(decisions, results=()):
 
 
 class SourceObligationTest(unittest.TestCase):
+    def test_source_nouns_inside_authored_text_are_not_consultation_requests(self):
+        for message in ('Escribe un cuento sobre documentos mágicos.', 'Write a poem about pages and sources.'):
+            r,_,execute=make([ANSWER])
+            list(r.run(message))
+            self.assertEqual(r.outcome,'answer')
+            execute.assert_not_called()
+
     def test_failed_read_then_formally_valid_compose_cannot_erase_requirement(self):
         r,p,execute=make([ANSWER],[{'found':[],'read':[],'errors':['http_503']}])
         events=list(r.run('Read '+URL+' and explain cancellation.',initial={'tool':'read','query':'explain cancellation','url':URL},allowed_urls=[URL]))

@@ -597,7 +597,7 @@ class Resolver:
         self.message = message
         previous = context.get('task') or {}
         from jarvis.core.web_resolution import source_requirement
-        current_source = source_requirement(message, initial)
+        current_source = source_requirement(message)
         self.source_requirement = current_source or previous.get('source_requirement') or source_requirement(previous.get('original_request', previous.get('need', '')))
         self.required_forecast = forecast_requirement(message, previous)
         previous_delivery = previous.get('delivery_contract') or ('data' if forecast_only(previous.get('need', '')) else 'compose')

@@ -1,5 +1,6 @@
 """Technical recovery and owned evidence reuse; neither grants permissions."""
 import copy
+import re
 import time
 from jarvis.tools.catalog import identity
 from jarvis.tools.freshness import accepts, policy
@@ -8,10 +9,24 @@ WEB_GOALS = ('general','current','encyclopedia','read')
 TECHNICAL = {'captcha','blocked','timeout','engine_error','cooldown'}
 
 
-def source_requirement(message, initial=None):
+def source_requirement(message):
     from jarvis.tools.contracts import search_plan
-    plan = initial or search_plan(message, 'automatic')
+    from jarvis.tools.clock import normalize
+    # A chosen search action is not proof that the user requested provenance.
+    # Recognize source operations/objects, never subjects or content categories.
+    text = normalize(message).strip(' ¿¡?!.,')
+    text = re.sub(r'^(?:(?:por favor|please|puedes|podrias|can you|could you)[, ]+)+', '', text)
+    reading = re.match(r'(?:lee|leer|read|consulta|consultar|consult|browse)\b', text) or re.search(
+        r'\b(?:y|and)\s+(?:lee|leer|read|consulta|consultar|consult)\b', text)
+    searching = re.match(r'(?:busca|buscar|encuentra|find|search|look up|investiga)\b', text)
+    source_object = re.search(r'\b(?:fuentes?|sources?|paginas?|pages?|documentacion|documentation|documentos?|documents?|websites?)\b', text)
+    explicit = reading or (searching and source_object)
+    plan = search_plan(message, 'automatic')
+    if not plan and explicit:
+        plan = {'tool':'search','url':None}
     if not plan or plan.get('tool') not in ('read', 'search', 'wikipedia'):
+        return None
+    if plan['tool'] != 'read' and plan.get('intent') != 'current' and not explicit:
         return None
     args = plan.get('arguments', plan)
     return {'kind': plan['tool'], 'url': args.get('url'), 'origin': 'user_request'}

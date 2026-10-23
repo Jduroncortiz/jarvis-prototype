@@ -11,8 +11,10 @@ búsqueda explícita fallida → answer; y seguimiento de una tarea antigua con
 petición de lectura. El resultado era conversación sin fuentes. Son decisiones
 simuladas formalmente válidas, no pruebas de calidad del GGUF.
 
-La obligación de consulta procede de la ruta de solicitud del coordinador, no
-del goal propuesto por el modelo. Se persiste por tarea/propietario, conserva TTL
+La obligación de consulta procede de una operación de lectura/consulta, URL u
+objeto de procedencia en la solicitud del usuario, no de haber elegido search ni
+del goal propuesto por el modelo. Un «busca» genérico no basta; una clasificación
+errónea de texto creativo no crea una obligación de fuentes. Se persiste por tarea/propietario, conserva TTL
 y se recupera también de la petición original de tareas antiguas. Una revisión
 no la borra. Un bundle anterior sólo sirve si está vigente, corresponde a la URL
 solicitada cuando es explícita y pasa de nuevo la evaluación. HTTP, snippet o
@@ -42,6 +44,13 @@ no que un hijo reiniciado haya terminado de cargar o validado el GGUF.
   Modelo/hijo controlados: no es recarga de un GGUF real.
 - 27 pruebas de core/fuentes/recuperación correctas, 3,259 s (antes de añadir la
   regresión API). Suite integrada final se registra en el PR dependiente.
+- La primera suite completa detectó dos regresiones conversacionales: se estaba
+  interpretando cualquier acción inicial search como obligación explícita.
+  Se corrigió el criterio (operación/objeto de procedencia del mensaje, no tema
+  ni herramienta propuesta), sin cambiar ni eliminar esos tests heredados.
+  Resultado conservado: 466 pruebas, 2 fallos, 1 omitida, 492,216 s. El sustantivo
+  «documentos» dentro de una petición creativa tampoco constituye una operación
+  de lectura. La suite final debe repetirse con el criterio corregido.
 
 El informe físico de #54 muestra model_busy/unavailable posteriores; no demuestra
 una fuga. No se altera el runtime ni se añaden reinicios, reenvíos o mayores
