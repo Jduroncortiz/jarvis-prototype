@@ -1,6 +1,6 @@
 # País, nombre y continuidad meteorológica
 
-PR independiente sobre #58 (`8bbaae336b03dcc3caa16708c3dd805c5a457092`),
+PR independiente sobre #58 (`88cdb98547243a52b17d73485496c48ff7ff2a29`),
 dependiente del evaluador corregido de #57 (`e15c60e52971210f0f85d122dc7eb76ae635b887`).
 Sin merge, cierres o despliegue remoto. No cambia GGUF, muestreo, prompts,
 presupuestos, preferencias, modelos activos ni políticas de contenido.
