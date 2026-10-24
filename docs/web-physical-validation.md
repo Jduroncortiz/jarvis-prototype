@@ -2,8 +2,9 @@
 
 Esta guía sustituye las instrucciones fragmentadas de `web-efficiency.md` y
 `web-resolution-delivery.md`. **No ejecutada por el agente en el i7.** PR separados
-y en borrador; sin merge/cierres. #51–#54 intactos. Punto de partida físico:
-`bb0697ea9ced6dffcce2ad53bf8f9b1ec00ff66c` (#54).
+y en borrador; sin merge/cierres. #51–#54 intactos. Baseline físico anterior:
+`bb0697ea9ced6dffcce2ad53bf8f9b1ec00ff66c` (#54). Las capturas MHT posteriores
+no certifican una revisión: comprobar la instalada antes de una nueva tanda.
 
 ## 1. Extraer el evaluador corregido, sin actualizar Jarvis
 
@@ -28,11 +29,19 @@ Usar el SHA completo aprobado de #57 corregido o de su dependiente de producció
 
 ```bash
 set -euo pipefail
-BASE=bb0697ea9ced6dffcce2ad53bf8f9b1ec00ff66c
+read -r -p 'SHA completo realmente instalado y comprobado para esta baseline: ' BASE
+[[ "$BASE" =~ ^[0-9a-f]{40}$ ]]
 test "$(git rev-parse HEAD)" = "$BASE"
 test -z "$(git status --porcelain)"
-read -r -p 'Rama aprobada (codex/web-resolution-efficiency, codex/source-obligations-recovery o codex/weather-country-contract): ' BRANCH
-case "$BRANCH" in codex/web-resolution-efficiency|codex/source-obligations-recovery|codex/weather-country-contract) ;; *) exit 1;; esac
+sudo docker ps --format 'table {{.Names}}\t{{.Image}}'
+read -r -p 'Contenedor web actual para contrastar código (no deducirlo del MHT): ' BASE_WEB
+for FILE in src/jarvis/core/adaptive.py src/jarvis/core/sessions.py src/jarvis/core/conversation_flow.py src/jarvis/interfaces/chat_page.py src/jarvis/interfaces/workspace.css; do
+  HOST_HASH=$(sha256sum "$FILE" | cut -d ' ' -f 1)
+  LIVE_HASH=$(sudo docker exec "$BASE_WEB" python -c 'import hashlib,sys;print(hashlib.sha256(open("/app/"+sys.argv[1],"rb").read()).hexdigest())' "$FILE")
+  test "$HOST_HASH" = "$LIVE_HASH"
+done
+read -r -p 'Rama aprobada de #57, #58, #59 o UI (codex/turn-visibility-recovery): ' BRANCH
+case "$BRANCH" in codex/web-resolution-efficiency|codex/source-obligations-recovery|codex/weather-country-contract|codex/turn-visibility-recovery) ;; *) exit 1;; esac
 git fetch origin "$BRANCH"
 read -r -p 'SHA completo aprobado de esa rama: ' TARGET
 test "$(git rev-parse "origin/$BRANCH")" = "$TARGET"
@@ -41,6 +50,7 @@ umask 077
 BUNDLE=$(mktemp -d "$HOME/jarvis-web-validation.XXXXXX")
 git archive "$TARGET" scripts/evaluate_web_http.py evaluation/web-corpus.json docs/web-physical-validation.md | tar -x -C "$BUNDLE"
 printf '%s\n' "$TARGET" > "$BUNDLE/source-sha"
+printf '%s\n' "$BASE" > "$BUNDLE/baseline-sha"
 sha256sum "$BUNDLE/scripts/evaluate_web_http.py" "$BUNDLE/evaluation/web-corpus.json" > "$BUNDLE/bundle.sha256"
 test "$(git rev-parse HEAD)" = "$BASE"
 read -r -p 'Ruta absoluta al certificado público de la CA existente: ' CA
@@ -111,6 +121,7 @@ umask 077
 read -r -p 'Ruta absoluta del bundle anterior: ' BUNDLE
 read -r -p 'Ruta absoluta al certificado público de la CA existente: ' CA
 TARGET=$(cat "$BUNDLE/source-sha")
+BASE=$(cat "$BUNDLE/baseline-sha")
 sha256sum --check "$BUNDLE/bundle.sha256"
 sudo docker ps --format 'table {{.Names}}\t{{.Image}}'
 read -r -p 'Contenedor jarvis-web real: ' WEB
@@ -119,7 +130,7 @@ PROJECT=$(sudo docker inspect "$WEB" --format '{{index .Config.Labels "com.docke
 mapfile -t FILES < <(sudo docker inspect "$WEB" --format '{{json .Config.Labels}}' | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)["com.docker.compose.project.config_files"].split(",")))')
 test -n "$WORK"; test -n "$PROJECT"; test "${#FILES[@]}" -eq 12
 cd "$WORK"
-test "$(git rev-parse HEAD)" = bb0697ea9ced6dffcce2ad53bf8f9b1ec00ff66c
+test "$(git rev-parse HEAD)" = "$BASE"
 test -z "$(git status --porcelain)"
 ENV_FILE="$WORK/.env.local"; test -r "$ENV_FILE"
 DC=(sudo docker compose --project-directory "$WORK" --project-name "$PROJECT" --env-file "$ENV_FILE")

@@ -16,4 +16,8 @@ dialog{border:1px solid var(--line);border-radius:6px;padding:24px;max-width:600
 #library-space{min-height:24px}.model-row details pre,.library-operation pre,#info-diagnostic,#system-diagnostic{max-height:240px;overflow:auto;scrollbar-gutter:stable}
 #info-capabilities,#info-audio{min-height:48px}
 #info-model,#account-identity{min-height:48px}
+.conversation-layout #transcript{flex:1 1 96px;min-height:96px}
+.conversation-layout #voice-pane{max-height:min(24%,160px);flex-shrink:1;min-height:0}
+.conversation-layout .composer{max-height:45%;min-height:88px;flex-shrink:1;overflow:auto}
+.resource-provenance{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:800px){.conversation-layout[data-history-open=auto] aside{display:none}}

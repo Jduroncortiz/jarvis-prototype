@@ -510,5 +510,10 @@
   "El texto cambió de forma incompatible; lectura detenida sin repetir audio.": "The text changed incompatibly; reading stopped without replaying audio.",
   "Formato Markdown sin cerrar; el texto sigue disponible.": "Unclosed Markdown format; the text is still available.",
   "Formato no admitido para voz; el texto sigue disponible.": "Unsupported speech format; the text is still available.",
-  "Contrato de segmentos incompatible; el texto sigue disponible.": "Incompatible segment contract; the text is still available."
+  "Contrato de segmentos incompatible; el texto sigue disponible.": "Incompatible segment contract; the text is still available.",
+  "Enlace propuesto por el modelo, sin verificar": "Link proposed by the model, unverified",
+  "Enlace de búsqueda generado; no es un recurso localizado": "Generated search link; not a located resource",
+  "URL encontrada; no implica lectura": "URL found; does not imply reading",
+  "Página leída; pertinencia sin confirmar": "Page read; relevance unconfirmed",
+  "Fuente utilizada; no es verificación independiente": "Source used; not independent verification"
 }

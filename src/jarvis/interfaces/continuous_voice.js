@@ -24,6 +24,7 @@ const cycle=new JarvisVoiceCycle({
   if(conversation!==selected||busy||streaming)throw Error('conversation_changed');
   const storage='jarvis-send:'+conversation;if(sessionStorage.getItem(storage))throw Error('submission_unconfirmed');
   sessionStorage.setItem(storage,id);q('#message').value=text;
+  window.jarvisInputOrigin={conversation,transcription:text,recognition_request_id:id};
   const started=performance.now();observation={conversation,id,done:null,first:null,generation:null,progress};
   try{automaticSend=true;submission=send();automaticSend=false;await submission;const item=[...turns.values()].find(item=>item.role==='assistant'&&item.el.dataset.submissionId===id);
    return {item,finish_reason:observation.done?.finish_reason||item?.lastDiagnostic?.finish_reason,first_content_ms:observation.first==null?null:observation.first-started,
@@ -37,7 +38,7 @@ const cycle=new JarvisVoiceCycle({
 const lockBefore=lock;lock=function(value){lockBefore(value);buttons()};
 const sendBefore=send;send=async function(...args){if(cycle.active&&!automaticSend)await cycle.pause('manual');return sendBefore(...args)};
 addEventListener('jarvis-turn-event',e=>{const p=e.detail.event;if(observation&&observation.conversation===e.detail.conversation){if(p.type==='delta'&&observation.first===null)observation.first=performance.now();if(p.type==='generation'&&observation.generation===null)observation.generation=performance.now();if(p.type==='done')observation.done=p;observation.progress?.({...p,item:running?.live?.assistant})}});
-const loadBefore=load;load=async function(id){if(id!==selected)await cycle.stop('navigation');return loadBefore(id)};
+const loadBefore=load;load=async function(id,token=++epoch){if(id!==selected)await cycle.stop('navigation');if(token!==epoch)return false;return loadBefore(id,token)};
 q('#voice-session-start').onclick=async()=>{if(!selected||busy||viewWorking)return;window.jarvisVoice?.unlock();if(sessionStorage.getItem('jarvis-send:'+selected)){q('#voice-session-note').textContent='Hay un envío sin confirmar; recupera el turno antes de iniciar voz.';return}await cycle.start(selected)};
 q('#voice-session-pause').onclick=()=>cycle.pause();
 q('#voice-session-stop').onclick=()=>cycle.stop();
