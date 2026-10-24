@@ -7,6 +7,19 @@ y en borrador; sin merge/cierres. #51–#54 intactos. Punto de partida físico:
 
 ## 1. Extraer el evaluador corregido, sin actualizar Jarvis
 
+### Terminal persistente antes de las tandas
+
+En la sesión SSH del i7, ejecutar `command -v tmux`. Si no está instalado,
+el operador puede instalarlo con `sudo apt-get install tmux` (no es una
+dependencia de Jarvis). Entrar con `tmux new -As jarvis-validation` y ejecutar
+los bloques siguientes **dentro**. Para desconectar sin interrumpir: Ctrl+B,
+después D. Tras reconectar por SSH: `tmux attach -t jarvis-validation`.
+Anotar las rutas BUNDLE/BACKUP y la CA; no guardar contraseñas en comandos o
+transcripciones. `sudo -v` puede solicitarse de nuevo: tmux no preserva permisos
+sudo indefinidamente. Una desconexión SSH no equivale a cancelar el runner.
+Si el servidor reinicia, tmux tampoco conserva procesos: recuperar los archivos
+ya escritos y comenzar una tanda nueva, sin sobrescribir la evidencia anterior.
+
 En el i7, desde el checkout real de Jarvis. Se necesita Python 3 estándar, Git,
 tar y la CA pública existente; no instalar paquetes ni descargar modelos.
 `git fetch` sólo obtiene objetos/refs: no cambia checkout ni reinicia servicios.

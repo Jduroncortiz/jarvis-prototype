@@ -389,7 +389,7 @@ class AccountRequestHandler(JarvisRequestHandler):
                             raise ValueError("Mensaje no vacío y máximo 4 KiB requerido.")
                     self._stream(self.server.sessions.transport.stream(parts[2], body.get("message"), body.get("continue", False),
                                                             body.get("web_requested", False), owner, lambda: self._guard(token),
-                                                            body.get('submission_id'), body.get('clarification')))
+                                                            body.get('submission_id'), body.get('clarification'), body.get('input')))
                 else:
                     raise ConversationNotFound("Conversación no encontrada.")
             else:

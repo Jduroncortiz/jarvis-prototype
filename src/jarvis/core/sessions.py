@@ -163,6 +163,17 @@ class Sessions:
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
+        if not saved and conversation.get('messages'):
+            # Re-enter planning with bounded owned context, not an inherited tool
+            # choice or an assistant claim treated as established evidence.
+            users = [m for m in conversation['messages'] if m['role']=='user'][-4:]
+            observed = conversation.get('web_runs', [])[-1]['evidence'].get('observed_at', conversation['created']) if conversation.get('web_runs') else conversation['created']
+            if users and time.time()-observed < 1800:
+                start = conversation.get('web_runs', [])[-1]['evidence'].get('route', {}).get('start_message_id') if conversation.get('web_runs') else None
+                rows = [m for m in users if start is None or m['id']>=start]
+                if rows:
+                    saved = task(rows[0]['content'], 'conversation', {}, turn)
+                    saved.update(start_message_id=rows[0]['id'], original_request=rows[0]['content'])
         if saved and 'original_request' not in saved:
             # Upgrade older task summaries from the owned, literal message, never a schema example.
             requests = [m['content'] for m in conversation['messages'] if m['role'] == 'user']
@@ -176,7 +187,8 @@ class Sessions:
         import re
         from jarvis.tools.general import canonical
         urls = []
-        for url in re.findall(r'https?://[^\s]+', message):
+        from jarvis.core.request_frame import frame
+        for url in re.findall(r'https?://[^\s]+', frame(message).authority):
             try:
                 urls.append(canonical(url.rstrip('.,;!?)')))
             except ValueError:
@@ -230,6 +242,9 @@ class Sessions:
         if saved and (not complete or active.get('selected_action')):
             context['task'] = saved
             context['user_turns'] = user_turns(conversation, saved)
+            last = next((m for m in reversed(conversation['messages']) if m['role']=='assistant'), None)
+            if last:
+                context['recent_reply'] = last['content'][:600]
         if active.get('selected_action'):
             context['selected'] = True
         return resolver, resolver.run(message, context, initial, urls, initial.get('intent') if initial else None)
@@ -358,12 +373,12 @@ class Sessions:
         return turns, min(desired, available), notice
 
     @response_scope
-    def stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None, clarification=None):
+    def stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None, clarification=None, input_metadata=None):
         from jarvis.core.metrics import turn_metrics
         started, first, request_id, replayed = time.monotonic(), None, None, False
         done = None
         repository = self.owned(owner)
-        stream = self._stream(identifier, message, continuing, web_requested, owner, guard, submission_id, clarification)
+        stream = self._stream(identifier, message, continuing, web_requested, owner, guard, submission_id, clarification, input_metadata)
         try:
             for event in stream:
                 if event['type'] == 'start':
@@ -390,12 +405,15 @@ class Sessions:
         if done:
             yield done
 
-    def _stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None, clarification=None):
+    def _stream(self, identifier, message, continuing=False, web_requested=False, owner=None, guard=None, submission_id=None, clarification=None, input_metadata=None):
         repository = self.owned(owner)
         repository.get(identifier)  # Denied before slot acquisition or any SSE headers.
         if isinstance(message, str):
             message = unicodedata.normalize('NFC', message)
         fields = [message.strip() if isinstance(message, str) else message, continuing, web_requested]
+        from jarvis.core.input_origin import validate
+        input_metadata=validate(input_metadata)
+        if input_metadata is not None:fields.append(input_metadata)
         if clarification is not None:
             fields.append(clarification)
         fingerprint = hashlib.sha256(json.dumps(fields, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
@@ -464,7 +482,13 @@ class Sessions:
             user_message, assistant = repository.begin_turn(identifier, message.strip(), request_id, submission_id, fingerprint)
             active['user_message_id'] = user_message
             navigation = {**self.browsing(options["web_mode"]), "state": "no_query", "found": [], "read": [], "error": None,
-                          'response_language': RESPONSE_LANGUAGE.get()}
+                          'response_language': RESPONSE_LANGUAGE.get(),
+                          'observed_at':time.time(),
+                          **({'input':{'kind':'voice','origin':'client_reported','original_transcription':input_metadata['transcription'],
+                                       'recognition_request_id':input_metadata['recognition_request_id'], 'submitted_text':message}}
+                             if input_metadata else {}),
+                          'permission':{'allowed':options['web_mode']=='automatic' or options['web_mode']=='requested' and web_requested,
+                                        'explicit_request':web_requested}}
             repository.evidence(identifier, request_id, navigation)
             yield {"type": "start", "request_id": request_id, "conversation_id": identifier,
                    "user_message_id": user_message, "assistant_message_id": assistant, "message": message.strip()}
@@ -494,7 +518,7 @@ class Sessions:
             initial = active.get('selected_action') or weather or search_plan(message, options['web_mode'], web_requested, subject)
             native_reason = (authored_route(message, conversation, initial, chosen)
                              if not continuing and not local and not unavailable else None)
-            if continuing and authored_route(message, conversation):
+            if continuing and conversation['messages'] and resumable(conversation['messages'][-1]):
                 native_reason = 'resume_authored_response'
             if native_reason:
                 # A new writing request is not an adaptive retry. Keep the owned

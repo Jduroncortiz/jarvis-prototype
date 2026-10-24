@@ -72,6 +72,11 @@ class Conversations:
                                    db.execute("SELECT * FROM summaries WHERE conversation_id=? ORDER BY id", (identifier,))]
             result["web_runs"] = [{"request_id": row["request_id"], "evidence": json.loads(row["evidence"])} for row in
                                   db.execute("SELECT * FROM web_runs WHERE conversation_id=? ORDER BY id", (identifier,))]
+            from jarvis.core.resource_provenance import links
+            evidence = {r['request_id']:r['evidence'] for r in result['web_runs']}
+            for message in result['messages']:
+                if message['role']=='assistant':
+                    message['resource_links'] = links(message['display_content'], evidence.get(message['request_id'],{}))
             saved = db.execute('SELECT value FROM conversation_tasks WHERE conversation_id=?', (identifier,)).fetchone()
             result['task_context'] = json.loads(saved[0]) if saved else None
             return nfc(result)

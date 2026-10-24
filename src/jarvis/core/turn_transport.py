@@ -80,11 +80,15 @@ class TurnTransport:
         self.channels = OrderedDict()
         self.closed = False
 
-    def stream(self, conversation, message, continuing, web_requested, owner, guard, submission_id, clarification):
+    def stream(self, conversation, message, continuing, web_requested, owner, guard, submission_id, clarification, input_metadata=None):
         repository = self.sessions.owned(owner)
         repository.get(conversation)
+        from jarvis.core.input_origin import validate
+        input_metadata=validate(input_metadata)
         # Fingerprint includes every proposal field; never reuse another payload.
-        digest = hashlib.sha256(json.dumps(nfc([message, continuing, web_requested, clarification]),
+        payload=[message, continuing, web_requested, clarification]
+        if input_metadata is not None:payload.append(input_metadata)
+        digest = hashlib.sha256(json.dumps(nfc(payload),
                                          sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         key = (owner, conversation, submission_id or str(uuid4()))
         with self.lock:
@@ -106,8 +110,9 @@ class TurnTransport:
                 while len(self.channels) > 16:
                     self.channels.popitem(last=False)
                 context = contextvars.copy_context()
-                channel.thread = threading.Thread(target=lambda: context.run(self._produce, channel,
-                    conversation, message, continuing, web_requested, owner, guard, submission_id, clarification),
+                args=(conversation, message, continuing, web_requested, owner, guard, submission_id, clarification)
+                if input_metadata is not None:args+= (input_metadata,)
+                channel.thread = threading.Thread(target=lambda: context.run(self._produce, channel, *args),
                     name='jarvis-turn', daemon=True)
                 channel.thread.start()
         # Closing this iterator releases only the subscriber, never the worker.

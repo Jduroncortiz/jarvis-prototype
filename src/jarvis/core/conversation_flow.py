@@ -38,6 +38,13 @@ def starts_new_request(message):
 def authored_route(message, conversation, initial=None, selected=None):
     if initial or selected:
         return None
+    from jarvis.core.request_frame import frame
+    view = frame(message)
+    from jarvis.core.web_resolution import source_requirement
+    if source_requirement(message):
+        return None
+    if view.local:
+        return 'authored_request'
     text = normalize(message).strip(' ¿¡?!.,')
     # Retrieval intent wins even inside a writing request. A checked permission
     # alone is not an instruction to send private writing to a search engine.
@@ -70,8 +77,12 @@ def authored_route(message, conversation, initial=None, selected=None):
             and last.get('finish_reason') in ('stop', 'length', 'timeout')))
     if not conversational:
         return None
-    if re.match(r'(?:hazl[oa]|ajusta|modifica|corrige|abrevia|amplia|make it|adjust|modify|correct|shorten|expand)\b', text):
+    if re.match(r'(?:hazl[oa]|ajusta|modifica|corrige|abrevia|amplia|make it|adjust|modify|correct|shorten|expand)\b', text) or re.match(r'(?:correccion|correction)\s*:', text):
+        return 'authored_followup'
+    if re.fullmatch(r'(?:con mas detalle|in more detail|more detail)(?:,? por favor|,? please)?', text):
         return 'authored_followup'
     if re.fullmatch(r'(?:muchas )?gracias(?: por .{1,80})?|thanks(?: a lot)?|thank you', text):
         return 'acknowledgement'
-    return 'conversation_followup'
+    # An earlier answer is context, not a permanent routing decision. Unknown
+    # turns (including corrections/identification) must be assessed again.
+    return None
