@@ -148,16 +148,23 @@ class Weather:
         self.now = now or (lambda: datetime.now(timezone.utc))
 
     def geocode(self, location, fetcher, partition):
-        country = None
         names = location.split(',')
         name = names[0].strip()
-        if len(names) > 1:
-            country = normalized(names[-1].strip())
-        key = ('geocode' if RESPONSE_LANGUAGE.get() == 'es' else 'geocode-en', location.casefold())
+        qualifiers = [normalized(part.strip()) for part in names[1:]]
+        def qualified(entry):
+            labels = {normalized(q) for q in entry['qualifiers']}
+            return all(q in labels for q in qualifiers)
+        # Country codes have a dedicated upstream field. A comma-qualified name
+        # may return no results on deployed endpoints; keep qualifiers local too.
+        code = names[-1].strip().upper() if len(names) > 1 and re.fullmatch(r'[A-Za-z]{2}', names[-1].strip()) else None
+        parameters = {'name': name, 'count': 10, 'language': RESPONSE_LANGUAGE.get(), 'format': 'json'}
+        if code:
+            parameters['countryCode'] = code
+        key = ('geocode-v2-'+RESPONSE_LANGUAGE.get(), location.casefold())
         document = self.cache.get(partition, key)
         if document is None:
             document = api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/search?' + urlencode(
-                {'name': location, 'count': 10, 'language': RESPONSE_LANGUAGE.get(), 'format': 'json'}))
+                parameters))
             self.cache.put(partition, key, document, 86400)
         entries = document.get('results', [])
         if not isinstance(entries, list):
@@ -169,6 +176,8 @@ class Weather:
             entry = place(entry)
             if not entry:
                 continue
+            if code and entry['country_code'] != code:
+                continue
             if entry['id'] in seen:
                 prior = next(e for e in choices if e['id'] == entry['id'])
                 if not same_identity(prior, entry):
@@ -179,26 +188,32 @@ class Weather:
             entry['qualifiers'] = [entry['country'], entry['country_code'], str(entry.get('admin1', ''))]
             choices.append(entry)
         exact = [e for e in choices if normalized(name) in {normalized(a) for a in e['aliases']}]
-        if any(e not in exact for e in choices) or (country and choices and not any(
-                country in {normalized(q) for q in e['qualifiers']} for e in choices)):
+        if not choices or any(e not in exact for e in choices) or not any(qualified(e) for e in choices):
             alternate = 'en' if RESPONSE_LANGUAGE.get() == 'es' else 'es'
-            alias_key = ('geocode-aliases-'+alternate, name.casefold())
+            alias_key = ('geocode-aliases-v2-'+alternate, name.casefold(), code)
             aliases = self.cache.get(partition, alias_key)
             if aliases is None:
                 aliases = api_json(fetcher, 'https://geocoding-api.open-meteo.com/v1/search?' + urlencode(
-                    {'name': name, 'count': 10, 'language': alternate, 'format': 'json'}))
+                    {**parameters, 'language': alternate}))
                 self.cache.put(partition, alias_key, aliases, 86400)
             if not isinstance(aliases.get('results', []), list):
                 raise WebError('weather_invalid_geocoding')
+            seed = not choices
             for raw in aliases.get('results', [])[:10]:
                 alias = place(raw)
+                if alias and seed and alias['id'] in seen and not same_identity(next(e for e in choices if e['id'] == alias['id']), alias):
+                    raise WebError('weather_conflicting_identity')
+                if alias and seed and (not code or alias['country_code'] == code) and alias['id'] not in seen:
+                    alias['qualifiers'] = [alias['country'], alias['country_code'], str(alias.get('admin1', ''))]
+                    choices.append(alias)
+                    seen.add(alias['id'])
                 for entry in choices:
                     if alias and same_identity(entry, alias):
                         entry['aliases'] = list(dict.fromkeys([*entry['aliases'], alias['name']]))
                         entry['qualifiers'] += [alias['country'], str(alias.get('admin1', ''))]
             exact = [e for e in choices if normalized(name) in {normalized(a) for a in e['aliases']}]
-        if country:
-            choices = [e for e in choices if country in {normalized(q) for q in e['qualifiers']}]
+        if qualifiers:
+            choices = [e for e in choices if qualified(e)]
             exact = [e for e in exact if e in choices]
         # Approximate names, subordinate places and population never outweigh an exact identity.
         if len(exact) == 1:
@@ -230,7 +245,7 @@ class Weather:
         if geo is None:
             labels = '; '.join(f"{c['name']}, {c['region']}, {c['country']}" for c in choices)
             return self.clarification('Ubicación ambigua: indica ciudad y país. ' + labels if choices else 'Ubicación no encontrada; indica ciudad y país.', choices)
-        alias = ('geocode' if RESPONSE_LANGUAGE.get() == 'es' else 'geocode-en', f"{geo['name']}, {geo['country_code']}".casefold())
+        alias = ('geocode-v2-'+RESPONSE_LANGUAGE.get(), f"{geo['name']}, {geo['country_code']}".casefold())
         if self.cache.get(partition, alias) is None:
             self.cache.put(partition, alias, {'results': [geo]}, 86400)
         now = self.now()
