@@ -104,12 +104,14 @@ class AdaptiveTest(unittest.TestCase):
         r, _, execute = self.resolver([{'goal':'general', **search(' NASA   ARTEMIS ')}],
                                       [{'found':page()['found'],'read':[],'errors':[]}])
         events = list(r.run('Busca NASA', initial={'tool':'search','query':'NASA Artemis','url':None}))
-        self.assertEqual(events[-1]['resolution']['reason'], 'cycle')
+        # Both authorized engines were selected and no page was read: the
+        # technical stop now precedes an unnecessary model-generated cycle.
+        self.assertEqual(events[-1]['resolution']['reason'], 'no_search_content')
         self.assertEqual(execute.call_count, 1)
         r, p, execute = self.resolver([], [{'found':[],'read':[],'errors':[]}], inferences=0)
         events = list(r.run('Busca NASA', initial={'tool':'search','query':'NASA','url':None}))
-        self.assertEqual(events[-1]['resolution']['reason'], 'resolution_budget')
-        self.assertIn('presupuesto', r.reply)
+        self.assertEqual(events[-1]['resolution']['reason'], 'no_search_content')
+        self.assertEqual(p.requests, [])  # No inference needed to stop an empty search.
 
     def test_unsupported_quotes_and_stale_dates_do_not_become_facts(self):
         r, _, _ = self.resolver([judgment(quote='Cifra inventada no contenida en ninguna pagina')], [page()])

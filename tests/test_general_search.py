@@ -94,6 +94,24 @@ class GeneralSearchTest(unittest.TestCase):
         self.assertEqual(parse_qs(server.last_body.decode())['engines'], ['bing'])
         with self.assertRaises(WebError):
             SearXNG().search('NASA Artemis', time.monotonic()+2, engine='https://public.example')
+
+    def test_actual_engine_metadata_and_mismatch_do_not_relabel_errors(self):
+        server,dns,wire=self.server()
+        server.document['jarvis_engines']={'requested':['bing'],'selected':['bing'],'dispatched':['bing']}
+        server.document['unresponsive_engines']=[['bing','CAPTCHA']]
+        with dns,wire:
+            result=SearXNG().search('NASA Artemis',time.monotonic()+2,engine='bing')
+            self.assertEqual(result['engines_requested'],['bing'])
+            self.assertEqual(result['engines_selected'],['bing'])
+            self.assertEqual(result['engines_attempted'],['bing'])
+            self.assertEqual(result['engine_observation'],'upstream_dispatch')
+            server.document['jarvis_engines']['selected']=['bing','duckduckgo']
+            server.document['unresponsive_engines']=[['duckduckgo','CAPTCHA']]
+            result=SearXNG().search('NASA Artemis',time.monotonic()+2,engine='bing')
+        self.assertEqual(result['found'],[])
+        self.assertIn('search_engine_selection_mismatch',result['errors'])
+        self.assertIn('duckduckgo:captcha',result['errors'])
+        self.assertNotIn('bing:captcha',result['errors'])
     def test_total_deadline_slow_headers_body_second_query_and_cleanup(self):
         for phase in ('headers', 'body'):
             server, dns, wire = self.server(phase)

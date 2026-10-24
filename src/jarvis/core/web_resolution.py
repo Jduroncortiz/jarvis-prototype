@@ -43,15 +43,6 @@ def recovery(action, result, seen):
         return None
     errors = [e for e in result.get('errors', []) if isinstance(e,str)]
     failed = {e.split(':')[0] for e in errors if e.split(':')[0] in ('bing','duckduckgo') and e.split(':')[-1] in TECHNICAL}
-    if action['tool'] == 'search':
-        requested = action['arguments'].get('engine','both')
-        if requested in failed and requested != 'both':
-            other = 'bing' if requested == 'duckduckgo' else 'duckduckgo'
-            candidate = {'tool':'search','arguments':{**action['arguments'],'engine':other}}
-            if other not in failed and identity(candidate) not in seen:
-                return candidate
-        if {'bing','duckduckgo'} <= failed:
-            return 'engines_unavailable'
     if errors:
         for entry in result.get('found', [])[:5]:
             if not isinstance(entry,dict) or not isinstance(entry.get('url'),str):
@@ -61,6 +52,15 @@ def recovery(action, result, seen):
             candidate = {'tool':'read','arguments':{'query':action['arguments']['query'],'url':entry['url']}}
             if identity(candidate) not in seen and entry['url'] != action['arguments'].get('url'):
                 return candidate
+    if action['tool'] == 'search':
+        requested = action['arguments'].get('engine','both')
+        attempted = set(result.get('engines_selected', [])) | set(result.get('engines_attempted', []))
+        attempted.update(('bing','duckduckgo') if requested == 'both' else (requested,))
+        for other in ('bing','duckduckgo'):
+            candidate = {'tool':'search','arguments':{**action['arguments'],'engine':other}}
+            if other not in attempted and identity(candidate) not in seen:
+                return candidate
+        return 'engines_unavailable' if failed else 'no_search_content'
     return None
 
 

@@ -163,6 +163,11 @@ class Sessions:
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
+        from jarvis.core.conversation_flow import greeting
+        if (saved and saved.get('hypothesis') == 'conversation' and not saved.get('pending')
+                and greeting(saved.get('original_request', saved.get('need', '')))):
+            # Upgrade old greeting tasks too; a greeting has no unresolved work.
+            saved = None
         if not saved and not conversation.get('task_context') and conversation.get('messages'):
             # Re-enter planning with bounded owned context, not an inherited tool
             # choice or an assistant claim treated as established evidence.
@@ -171,7 +176,8 @@ class Sessions:
             if users and time.time()-observed < 1800:
                 start = conversation.get('web_runs', [])[-1]['evidence'].get('route', {}).get('start_message_id') if conversation.get('web_runs') else None
                 rows = [m for m in users if start is None or m['id']>=start]
-                if rows:
+                last_route = (conversation.get('web_runs') or [{}])[-1].get('evidence', {}).get('route', {})
+                if rows and last_route.get('reason') != 'greeting':
                     saved = task(rows[0]['content'], 'conversation', {}, turn)
                     saved.update(start_message_id=rows[0]['id'], original_request=rows[0]['content'])
         if saved and 'original_request' not in saved:

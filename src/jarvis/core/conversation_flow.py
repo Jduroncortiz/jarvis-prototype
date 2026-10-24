@@ -35,6 +35,12 @@ def starts_new_request(message):
     return bool(re.match(r'(?:escribe|redacta|inventa|crea|propon|traduce|explica|write|draft|invent|create|propose|translate|explain)\s+\S', rest))
 
 
+def greeting(message):
+    """Only a complete greeting, never a prefix of a substantive request."""
+    text = normalize(message).strip(' ¿¡?!.,')
+    return bool(re.fullmatch(r'hola|buenos dias|buenas tardes|buenas noches|hello|hi|hey|good morning|good afternoon|good evening', text))
+
+
 def authored_route(message, conversation, initial=None, selected=None):
     if initial or selected:
         return None
@@ -54,6 +60,8 @@ def authored_route(message, conversation, initial=None, selected=None):
     text = re.sub(r'^(?:(?:ahora|now|por favor|please)[, :]+)+', '', text)
     authored = bool(re.match(r'(?:escribe|redacta|inventa|crea|propon|traduce|reescribe|write|draft|invent|create|propose|translate|rewrite)\b', text))
     pending = (conversation.get('task_context') or {}).get('pending')
+    if greeting(message) and not pending:
+        return 'greeting'
     new_request = starts_new_request(message)
     if pending and not new_request:
         return None

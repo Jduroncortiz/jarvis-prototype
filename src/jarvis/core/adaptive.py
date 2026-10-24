@@ -737,8 +737,9 @@ class Resolver:
                     yield self.snapshot('no_progress' if blocked else 'clarification', blocked or 'clarification')
                     return
                 candidate = self.remember(task(self.need, self.goal, action['arguments'], self.turn), context.get('task'))
-                if self.task is None or self.relation == 'replace':
-                    self.task = candidate
+                # Keep the current validated objective even on failed tools.
+                # remember() preserves task identity/original request separately.
+                self.task = candidate
                 if action['tool'] == 'answer':
                     self.task = candidate
                     previous = context.get('task') if self.relation == 'continue' else None
@@ -857,6 +858,10 @@ class Resolver:
                         self.sources.append(page)
                 self.record('result', tool=action['tool'], found=len(result.get('found', [])), read=len(result.get('read', [])),
                             state=result.get('state'), reused=bool(cached), errors=result.get('errors', [])[:8],
+                            engines_requested=result.get('engines_requested', []),
+                            engines_selected=result.get('engines_selected', []),
+                            engines_dispatched=result.get('engines_attempted', []),
+                            engine_observation=result.get('engine_observation', 'unavailable'),
                             timing=result.get('timing', {}), seconds=round(time.monotonic()-start, 4))
                 terminal = {'tool_quota_exceeded', 'tool_cancelled', 'blocked_destination', 'blocked_peer', 'query_budget_exceeded',
                             'ssrf_blocked', 'forbidden', 'unauthorized_destination'}
@@ -919,7 +924,9 @@ class Resolver:
                 from jarvis.core.web_resolution import recovery
                 technical = recovery(action,result,self.seen)
                 if isinstance(technical,str):
-                    self.reply = 'Los motores autorizados no están disponibles; no pude obtener evidencia. No se ha eludido ningún bloqueo.'
+                    self.reply = ('Los motores autorizados no están disponibles; no pude obtener evidencia. No se ha eludido ningún bloqueo.'
+                        if technical == 'engines_unavailable' else
+                        'La búsqueda no obtuvo páginas legibles con los motores autorizados; no pude verificar la respuesta.')
                     self.record('finish',reason=technical)
                     yield self.snapshot('failed',technical)
                     return
