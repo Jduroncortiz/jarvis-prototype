@@ -7,6 +7,8 @@ for(const dialog of document.querySelectorAll('dialog')){
  let opener=null;dialog.addEventListener('workspace-open',e=>{opener=e.detail;dialog.showModal()});
  dialog.querySelector('[data-close-dialog]')?.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>opener?.focus());
 }
-const viewport=()=>document.documentElement.style.setProperty('--visual-height',(window.visualViewport?.height||innerHeight)+'px');
-viewport();window.visualViewport?.addEventListener('resize',viewport);addEventListener('resize',viewport);
+let viewportFrame=null;
+const viewport=()=>{if(viewportFrame!==null)return;viewportFrame=requestAnimationFrame(()=>{viewportFrame=null;const height=window.visualViewport?.height||innerHeight;if(Number.isFinite(height)&&height>0)document.documentElement.style.setProperty('--visual-height',height+'px');if(typeof follow==='function')follow()})};
+viewport();window.visualViewport?.addEventListener('resize',viewport);addEventListener('resize',viewport);addEventListener('pageshow',viewport);addEventListener('orientationchange',viewport);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)viewport()});
 })();

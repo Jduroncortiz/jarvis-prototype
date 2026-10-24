@@ -22,6 +22,7 @@ async function mode(voice,push=false){
  if(!voice){await window.jarvisVoiceCycle?.stop('navigation');await window.jarvisManualVoiceCleanup?.();await window.jarvisVoice?.stop()}
  if(token!==modeToken)return;
  q('#voice-pane').hidden=!voice;q('#text-mode').setAttribute('aria-pressed',String(!voice));q('#voice-mode').setAttribute('aria-pressed',String(voice));
+ requestAnimationFrame(follow);
  if(push)history.pushState(null,'',voice?'/conversation':'/');
  if(voice){try{await ensureVoice();if(token!==modeToken){await window.jarvisVoiceCycle?.stop();await window.jarvisManualVoiceCleanup?.()}}catch(e){q('#voice-session-note').textContent=window.jarvisI18n?.t(e.message)||e.message}}
 }
@@ -29,6 +30,8 @@ q('#text-mode').onclick=()=>mode(false,true);q('#voice-mode').onclick=()=>mode(t
 function route(){mode(location.hash==='#voice'||!location.hash&&location.pathname==='/conversation')}
 addEventListener('popstate',route);route();
 addEventListener('pagehide',()=>{clearTimeout(poll);window.jarvisManualVoiceCleanup?.();window.jarvisVoiceCycle?.stop('navigation');window.jarvisVoice?.stop()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(poll);else if(selected&&!streaming)load(selected).catch(fail)});
+function recoverView(){if(selected&&viewTarget===selected&&!document.hidden)load(selected).catch(fail)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(poll);window.jarvisVoice?.stop()}else recoverView()});
+addEventListener('pageshow',e=>{if(e.persisted)recoverView()});
 q('#message').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(144,e.target.scrollHeight)+'px'});
 })();

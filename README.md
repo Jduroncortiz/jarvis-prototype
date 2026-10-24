@@ -4,6 +4,8 @@ Antes de medir #54 o actualizar #55–#57: [guía física única, runner corregi
 tiempos y restauración](docs/web-physical-validation.md).
 [Procedencia de fuentes, cierre tras limpieza y recuperación: alcance y pruebas](docs/source-obligations-recovery.md).
 [País y nombre geográfico: contrato, consultas externas y seguimiento](docs/weather-country-contract.md).
+[Cometido y procedencia por turno](docs/turn-intent-recovery.md);
+[recuperación visible y voz, pruebas y guía física](docs/turn-visibility-recovery.md).
 
 Iteración sobre #54: [métricas, búsqueda y coordinación; referencia y límites](docs/web-efficiency.md).
 [Entrega integrada C, pruebas, muestra de voz y aceptación pendiente](docs/web-resolution-delivery.md).
