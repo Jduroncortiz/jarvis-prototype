@@ -4,6 +4,26 @@ import re
 from jarvis.tools.clock import normalize
 
 
+_POLITE = r'^(?:(?:por favor|please|puedes|podrias|can you|could you)[, ]+)+'
+
+
+def _resource_delivery(instruction):
+    """Require a delivery/localization act with a resource as its direct object."""
+    instruction = re.sub(_POLITE, '', instruction)
+    action = (r'(?:da(?:me|nos)|dar(?:me|nos)|comparte|compartir|pasa(?:me|nos)?|'
+              r'envia(?:me|nos)?|proporciona(?:me|nos)?|facilita(?:me|nos)?|'
+              r'muestra(?:me|nos)?|busca(?:me|nos)?|encuentra(?:me|nos)?|localiza|'
+              r'(?:give|send|share|provide|show|find|locate|get)(?:\s+(?:me|us))?)')
+    determiner = r'(?:(?:un|una|unos|el|la|los|las|su|sus|ese|esa|este|esta|a|an|the|its|that|this|some|their)\s+){0,2}'
+    qualifier = r'(?:(?:direct|official|public|working|download)\s+){0,2}'
+    request = re.compile(r'(?:^|[.;!?]\s+|\b(?:y|and)\s+)(?:(?:por favor|please)\s+)?'
+                         + action + r'\s+' + determiner + qualifier
+                         + r'(?P<object>enlaces?|vinculos?|links?|urls?)\b')
+    # A relational complement identifies a relationship, not a URL to locate.
+    return any(m['object'].startswith('url') or not re.match(r'\s+(?:entre|between)\b', instruction[m.end():])
+               for m in request.finditer(instruction))
+
+
 @dataclass(frozen=True)
 class RequestFrame:
     authority: str
@@ -14,7 +34,7 @@ class RequestFrame:
 
 def frame(message):
     text = normalize(message).strip(' ¿¡?!.,')
-    text = re.sub(r'^(?:(?:por favor|please|puedes|podrias|can you|could you)[, ]+)+', '', text)
+    text = re.sub(_POLITE, '', text)
     operation = re.match(r'(?:lee|leer|read|traduce|traducir|translate|resume|summarize|summarise|reescribe|rewrite|corrige|correct|analiza|analyze|analyse)\b', text)
     authority, supplied = message, False
     if operation:
@@ -33,5 +53,5 @@ def frame(message):
     provenance = provenance or (re.search(r'\b(?:consulta|consultar|consult|search|busca|browse|look up)\b|\b(?:y|and)\s+(?:lee|read)\b', instruction) and re.search(source,instruction))
     external = bool(re.search(r'https?://', instruction) or provenance or not supplied and re.search(source, instruction))
     local = bool(operation and (supplied or re.search(r'\b(?:este texto|this text|texto anterior|previous text|en voz alta|aloud|read me|leeme|mi conversacion|our conversation)\b', text)) and not external)
-    resource = bool(re.search(r'\b(?:enlace|vinculo|link|url)\b', instruction) and not local)
+    resource = bool(not local and _resource_delivery(instruction))
     return RequestFrame(authority, local, supplied, resource)

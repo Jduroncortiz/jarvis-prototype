@@ -92,3 +92,46 @@ La guía física única conserva sudo, --env-file .env.local y el orden de los 1
 overlays. Baseline y posterior usan una sesión del runner por tanda y el mismo
 readiness-wait, con ambos perfiles/auto/manual 192. Mantener errores, esperas,
 consultas, tokens y latencias por fase; no atribuir simulaciones a GGUF/i7.
+
+## Regresión: recurso solicitado frente a tema del texto
+
+Sobre #58 `2194eae914f0d3a46b0874886f4ee861c822e926` se reprodujo una regresión:
+la mera presencia de enlace/vínculo/link/URL activaba resource y obligaba a usar
+fuentes externas, incluso con una decisión answer válida. Los cuatro ejemplos
+públicos del usuario fallaban antes de generar. No era una negativa del GGUF.
+
+Ahora resource requiere una acción de entrega/localización cuyo objeto directo
+sea el enlace/URL; no se busca ese sustantivo por todo el tema de la petición.
+Se reconocen determinantes, formas de cortesía y calificadores de recurso
+acotados. Un complemento relacional entre/between no se convierte en una URL.
+No hay excepciones para química, bodas, sueño, memoria o música, ni un nuevo
+clasificador LLM obligatorio. Es una gramática conservadora, no comprensión
+semántica universal. Los demás turnos conservan su enrutamiento portable.
+
+«Dame un enlace de YouTube a esa canción» sigue exigiendo evidencia de recurso;
+una decisión answer no la borra. La obligación de documentación primaria y la
+autorización de red siguen separadas del tema y del permiso de navegar. Texto
+aportado, traducción y órdenes/URLs citadas conservan su ámbito de datos, también
+con navegación automática o una casilla marcada. No cambian la procedencia de
+URLs, la generación, los prompts, el muestreo, los modelos, la UI, la voz, los
+presupuestos ni controles SSRF/TLS/CSRF/propiedad. No hay migración de estado.
+
+Reproducción en la base, sólo añadiendo `tests/test_resource_request.py`: seis
+métodos, 12 subcasos fallidos en 12,474 s (cuatro contrato/resolver, cuatro API,
+cuatro variantes de objeto/tema). Tras corregir: 20 métodos correctos en 20,905 s:
+
+```bash
+PYTHONPATH=src:tests python3 -m unittest test_resource_request test_turn_request_contract test_source_obligations -q
+```
+
+Windows usa `src;tests`. Proveedor/herramientas controlados, pero HTTP, cookies,
+CSRF y SQLite reales de prueba. Cada ejemplo alcanza una generación, cero pasos
+y cero consultas; no se añade otra inferencia de clasificación. Las traducciones
+y lectura local probadas no invocan planificación. Bob y administrador no pueden
+leer el historial de Alice. Los tests no puntúan calidad del contenido generado.
+La suite integrada, navegación/voz y propagación a #59/#60 se informan en los PR.
+GGUF/Piper e i7 reales siguen pendientes; no se ha desplegado remotamente.
+
+Actualización/restauración: misma guía única, tmux, sudo, dotenv y 12 overlays en
+orden. No cambian imágenes base, modelos, CA, secretos o rutas por este arreglo;
+no restaurar SQLite antigua para deshacer una modificación del clasificador.
