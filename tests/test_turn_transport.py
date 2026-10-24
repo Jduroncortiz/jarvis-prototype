@@ -8,6 +8,9 @@ from uuid import uuid4
 import test_multiuser as fixtures
 from jarvis.models.base import ModelDelta
 from jarvis.core.turn_transport import TurnChannel
+from jarvis.core.turn_transport import TurnTransport
+from unittest.mock import Mock
+from jarvis.models.errors import ModelTimeout
 
 
 class TurnTransportTest(unittest.TestCase):
@@ -72,3 +75,74 @@ class TurnTransportTest(unittest.TestCase):
         self.assertLessEqual(len(channel.events),256)
         self.assertLessEqual(channel.bytes,262144)
         self.assertEqual(list(channel.subscribe(lambda:None)),[{'type':'reconcile','reason':'subscriber_lag'}])
+
+    def test_http_timeout_cleanup_then_next_turn_no_duplicate_message(self):
+        cid=self.conversation(self.alice)
+        provider=self.server.sessions.provider
+        calls=[];released=threading.Event()
+        def stream(request):
+            calls.append(request.request_id)
+            if len(calls)==1:
+                yield ModelDelta('Parcial sintético.')
+                raise ModelTimeout('controlled')
+            yield ModelDelta('Siguiente turno sintético.')
+            yield ModelDelta(finish_reason='stop',prompt_tokens=8,completion_tokens=4)
+        with patch.object(provider,'stream',stream),patch.object(provider,'cancel',side_effect=lambda request_id:released.set()):
+            _,events,_=self.call('/api/conversations/'+cid+'/stream',{'message':'Solicitud sintética uno'},self.alice)
+            terminal=[e for e in events if e['type']=='done']
+            self.assertEqual(len(terminal),1)
+            self.assertEqual(terminal[0]['finish_reason'],'timeout')
+            self.assertEqual(events[-1]['type'],'done')
+            self.assertTrue(released.is_set())
+            self.assertIsNone(self.server.sessions.active)
+            self.assertFalse(self.server.sessions.slot.locked())
+            self.assertEqual(self.call('/ready')[0],200)
+            _,second,_=self.call('/api/conversations/'+cid+'/stream',{'message':'Solicitud sintética dos'},self.alice)
+            self.assertEqual(second[-1]['finish_reason'],'stop')
+            self.assertEqual(len(calls),2)
+            self.assertEqual(len(self.call('/api/conversations/'+cid,actor=self.alice)[1]['messages']),4)
+
+
+class CleanupPublicationTest(unittest.TestCase):
+    def test_cleanup_failure_is_not_a_success_or_second_terminal(self):
+        sessions=Mock(active=None)
+        def stream(*args):
+            yield {'type':'done','finish_reason':'stop','task_status':'resolved'}
+            raise ValueError('controlled cleanup')
+        sessions.stream=stream
+        transport=TurnTransport(sessions)
+        try:
+            events=list(transport.stream('c','uno',False,False,'alice',None,'one',None))
+            self.assertEqual(len(events),1)
+            self.assertEqual(events[0]['finish_reason'],'error')
+            self.assertEqual(events[0]['code'],'cleanup_failed')
+        finally:transport.close()
+
+    def test_terminal_waits_for_cleanup_not_model_readiness_and_workers_finish(self):
+        started,release,cleaned=threading.Event(),threading.Event(),threading.Event()
+        sessions=Mock(active=None)
+        def stream(*args):
+            try:
+                yield {'type':'start'}
+                yield {'type':'done','finish_reason':'timeout','task_status':'error'}
+            finally:
+                started.set()
+                release.wait(4)
+                cleaned.set()
+        sessions.stream=stream
+        transport=TurnTransport(sessions);events=[]
+        reader=threading.Thread(target=lambda:events.extend(transport.stream('c','uno',False,False,'alice',None,'one',None)))
+        reader.start()
+        try:
+            self.assertTrue(started.wait(1))
+            channel=list(transport.channels.values())[0][1]
+            time.sleep(2.1)  # Cross the real subscriber heartbeat interval.
+            self.assertFalse(any(e['type']=='done' for _,e in channel.events))
+            self.assertFalse(channel.done)
+        finally:
+            release.set();reader.join(2);transport.close()
+        self.assertTrue(cleaned.is_set())
+        self.assertFalse(reader.is_alive())
+        self.assertFalse(channel.thread.is_alive())
+        self.assertEqual(events[-1]['type'],'done')
+        self.assertEqual(sum(e['type']=='done' for e in events),1)

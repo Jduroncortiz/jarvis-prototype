@@ -7,10 +7,23 @@ y en borrador; sin merge/cierres. #51–#54 intactos. Punto de partida físico:
 
 ## 1. Extraer el evaluador corregido, sin actualizar Jarvis
 
+### Terminal persistente antes de las tandas
+
+En la sesión SSH del i7, ejecutar `command -v tmux`. Si no está instalado,
+el operador puede instalarlo con `sudo apt-get install tmux` (no es una
+dependencia de Jarvis). Entrar con `tmux new -As jarvis-validation` y ejecutar
+los bloques siguientes **dentro**. Para desconectar sin interrumpir: Ctrl+B,
+después D. Tras reconectar por SSH: `tmux attach -t jarvis-validation`.
+Anotar las rutas BUNDLE/BACKUP y la CA; no guardar contraseñas en comandos o
+transcripciones. `sudo -v` puede solicitarse de nuevo: tmux no preserva permisos
+sudo indefinidamente. Una desconexión SSH no equivale a cancelar el runner.
+Si el servidor reinicia, tmux tampoco conserva procesos: recuperar los archivos
+ya escritos y comenzar una tanda nueva, sin sobrescribir la evidencia anterior.
+
 En el i7, desde el checkout real de Jarvis. Se necesita Python 3 estándar, Git,
 tar y la CA pública existente; no instalar paquetes ni descargar modelos.
 `git fetch` sólo obtiene objetos/refs: no cambia checkout ni reinicia servicios.
-Usar el SHA completo publicado en el PR #57 **con esta corrección**, no e47d66d
+Usar el SHA completo aprobado de #57 corregido o de su dependiente de producción, no e47d66d
 (ese evaluador falla con `web_mode=off`).
 
 ```bash
@@ -18,9 +31,11 @@ set -euo pipefail
 BASE=bb0697ea9ced6dffcce2ad53bf8f9b1ec00ff66c
 test "$(git rev-parse HEAD)" = "$BASE"
 test -z "$(git status --porcelain)"
-git fetch origin codex/web-resolution-efficiency
-read -r -p 'SHA completo aprobado de #57 corregido: ' TARGET
-test "$(git rev-parse origin/codex/web-resolution-efficiency)" = "$TARGET"
+read -r -p 'Rama aprobada (codex/web-resolution-efficiency, codex/source-obligations-recovery o codex/weather-country-contract): ' BRANCH
+case "$BRANCH" in codex/web-resolution-efficiency|codex/source-obligations-recovery|codex/weather-country-contract) ;; *) exit 1;; esac
+git fetch origin "$BRANCH"
+read -r -p 'SHA completo aprobado de esa rama: ' TARGET
+test "$(git rev-parse "origin/$BRANCH")" = "$TARGET"
 git merge-base --is-ancestor e47d66d5ef008696b3442fbabf98b1906a90cf65 "$TARGET"
 umask 077
 BUNDLE=$(mktemp -d "$HOME/jarvis-web-validation.XXXXXX")

@@ -80,11 +80,15 @@ class TurnTransport:
         self.channels = OrderedDict()
         self.closed = False
 
-    def stream(self, conversation, message, continuing, web_requested, owner, guard, submission_id, clarification):
+    def stream(self, conversation, message, continuing, web_requested, owner, guard, submission_id, clarification, input_metadata=None):
         repository = self.sessions.owned(owner)
         repository.get(conversation)
+        from jarvis.core.input_origin import validate
+        input_metadata=validate(input_metadata)
         # Fingerprint includes every proposal field; never reuse another payload.
-        digest = hashlib.sha256(json.dumps(nfc([message, continuing, web_requested, clarification]),
+        payload=[message, continuing, web_requested, clarification]
+        if input_metadata is not None:payload.append(input_metadata)
+        digest = hashlib.sha256(json.dumps(nfc(payload),
                                          sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         key = (owner, conversation, submission_id or str(uuid4()))
         with self.lock:
@@ -106,17 +110,22 @@ class TurnTransport:
                 while len(self.channels) > 16:
                     self.channels.popitem(last=False)
                 context = contextvars.copy_context()
-                channel.thread = threading.Thread(target=lambda: context.run(self._produce, channel,
-                    conversation, message, continuing, web_requested, owner, guard, submission_id, clarification),
+                args=(conversation, message, continuing, web_requested, owner, guard, submission_id, clarification)
+                if input_metadata is not None:args+= (input_metadata,)
+                channel.thread = threading.Thread(target=lambda: context.run(self._produce, channel, *args),
                     name='jarvis-turn', daemon=True)
                 channel.thread.start()
         # Closing this iterator releases only the subscriber, never the worker.
         yield from channel.subscribe(guard, replayed=bool(previous))
 
     def _produce(self, channel, *args):
+        terminal = None
         try:
             for event in self.sessions.stream(*args):
-                channel.publish(event)
+                if event.get('type') == 'done':
+                    terminal = event
+                else:
+                    channel.publish(event)
         except (ModelError, ValueError, InterruptedError) as error:
             channel.error = error
         except Exception as error:
@@ -125,7 +134,18 @@ class TurnTransport:
             channel.error = ModelError('Error interno del turno; recupera su estado guardado.')
         finally:
             with channel.condition:
+                # Exhaust the session generator (including cleanup) before publishing
+                # its terminal. Subscribers must never see heartbeat after done.
                 channel.done = True
+                if terminal:
+                    if channel.error:
+                        LOGGER.error('turn_cleanup_failed', extra={'error_type':type(channel.error).__name__})
+                        terminal = {**terminal, 'cleanup_failed': True}
+                        if terminal.get('finish_reason') in ('stop', 'length'):
+                            terminal = {**terminal, 'original_finish_reason':terminal['finish_reason'],
+                                        'finish_reason':'error', 'task_status':'error', 'code':'cleanup_failed'}
+                        channel.error = None  # Preserve failures, never publish a second terminal.
+                    channel.publish(terminal)
                 channel.condition.notify_all()
 
     def close(self):

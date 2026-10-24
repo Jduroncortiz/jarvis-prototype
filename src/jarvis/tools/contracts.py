@@ -50,6 +50,11 @@ class ToolPlan:
 def search_plan(message, mode, requested=False, previous=None):
     if mode == 'disabled' or (mode == 'requested' and not requested):
         return None
+    from jarvis.core.request_frame import frame
+    view = frame(message)
+    if view.local:
+        return None
+    message = view.authority
     text = normalize(message).strip(' ?!\u00bf\u00a1.,')
     direct = re.search(r'https?://[^\s]+', message)
     # Intent + object/temporal scope, not a lone "actual" or "internet" keyword.
