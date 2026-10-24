@@ -70,6 +70,18 @@ corrigió sin recuperar el atajo indiscriminado conversation_followup. La suite
 integrada y los abortos Windows se registran separadamente, no se deducen de este
 resultado. No se han ejecutado ambos GGUF ni Piper reales para esta corrección.
 
+El primer ensayo integrado recorrió 475 pruebas en 395,663 s: 472 correctas,
+un fallo, un error y una omitida. El fallo de caducidad mostraba dos inferencias
+en vez de una: no se debe reconstruir contexto cuando existe una tarea caducada.
+Corregido el sembrado y repetidas 47 focalizadas, incluida esa regresión heredada:
+correctas en 34,959 s. Se conserva el resultado fallido, no se cambia su expectativa.
+El error fue WinError 10053 al esperar **HTTP 503** en
+`test_multiuser.MigrationTest.test_unmigrated_http_is_unavailable_without_mutating_history`
+(`test_multiuser.py:353 → HTTPConnection.getresponse → _read_status → socket.recv_into`).
+Es un aborto HTTP Windows adicional a los 403/Origin documentados anteriormente;
+no prueba un fallo de migración, ni cuenta como rechazo HTTP correcto. No se relajan
+autenticación, Origin o CSRF. La siguiente suite completa se informa por separado.
+
 La UI debe verificar rectángulos, hit testing y altura del historial, además del
 DOM, durante selección, Texto/Voz, viewport, segundo plano, recarga y atrás/adelante.
 Conservar instantánea válida, ignorar respuestas antiguas por identidad y recuperar

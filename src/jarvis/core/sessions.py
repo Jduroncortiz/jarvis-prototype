@@ -163,7 +163,7 @@ class Sessions:
         permitted = options['web_mode'] == 'automatic' or (options['web_mode'] == 'requested' and web_requested)
         turn = sum(m['role'] == 'user' for m in conversation['messages'])
         saved = current(conversation.get('task_context'), turn)
-        if not saved and conversation.get('messages'):
+        if not saved and not conversation.get('task_context') and conversation.get('messages'):
             # Re-enter planning with bounded owned context, not an inherited tool
             # choice or an assistant claim treated as established evidence.
             users = [m for m in conversation['messages'] if m['role']=='user'][-4:]
