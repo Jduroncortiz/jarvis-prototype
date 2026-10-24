@@ -10,10 +10,18 @@ _POLITE = r'^(?:(?:por favor|please|puedes|podrias|can you|could you)[, ]+)+'
 def _resource_delivery(instruction):
     """Require a delivery/localization act with a resource as its direct object."""
     instruction = re.sub(_POLITE, '', instruction)
-    action = (r'(?:da(?:me|nos)|dar(?:me|nos)|comparte|compartir|pasa(?:me|nos)?|'
-              r'envia(?:me|nos)?|proporciona(?:me|nos)?|facilita(?:me|nos)?|'
-              r'muestra(?:me|nos)?|busca(?:me|nos)?|encuentra(?:me|nos)?|localiza|'
-              r'(?:give|send|share|provide|show|find|locate|get)(?:\s+(?:me|us))?)')
+    direct_es = (r'(?:da(?:me|nos)|dar(?:me|nos)|comparte|compartir|pasa(?:me|nos)?|'
+                 r'envia(?:me|nos)?|proporciona(?:me|nos)?|facilita(?:me|nos)?|'
+                 r'muestra(?:me|nos)?|busca(?:me|nos)?|encuentra(?:me|nos)?|localiza)')
+    direct_en = r'(?:give|send|share|provide|show|find|locate|get)(?:\s+(?:me|us))?'
+    # Indirect requests retain the delivery verb and its direct object. Do not
+    # strip a wish wrapper and search the remaining topic for resource nouns.
+    wish_es = r'(?:(?:me|nos)\s+gustaria|quisiera(?:mos)?|querria(?:mos)?)'
+    subjunctive = (r'(?:di(?:era|ese)|comparti(?:era|ese)|'
+                   r'(?:envia|proporciona|facilita|mostra|busca|encontra|localiza)(?:ra|se))s?')
+    indirect_es = wish_es + r'\s+(?:que\s+(?:me|nos)\s+' + subjunctive + r'|recibir|obtener)'
+    indirect_en = r'(?:i|we)\s+(?:would\s+like|want)\s+you\s+to\s+' + direct_en
+    action = '(?:' + '|'.join((direct_es, direct_en, indirect_es, indirect_en)) + ')'
     determiner = r'(?:(?:un|una|unos|el|la|los|las|su|sus|ese|esa|este|esta|a|an|the|its|that|this|some|their)\s+){0,2}'
     qualifier = r'(?:(?:direct|official|public|working|download)\s+){0,2}'
     request = re.compile(r'(?:^|[.;!?]\s+|\b(?:y|and)\s+)(?:(?:por favor|please)\s+)?'
