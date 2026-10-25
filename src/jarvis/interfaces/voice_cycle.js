@@ -1,4 +1,13 @@
 /* Half-duplex lifecycle. No transcript is submitted until VAD ends a full turn. */
+function responseFailure(response) {
+  if (response?.finish_reason === 'stop') return null;
+  const terminal=response?.finish_reason, reason=response?.resolution_reason||response?.code;
+  const origin=terminal==='timeout'?'coordinator':
+    ['engines_unavailable','no_search_content'].includes(reason)?'search':'coordinator';
+  const code=terminal==='timeout'?'coordinator_timeout':terminal==='cancelled'?'response_cancelled':
+    origin==='search'?'search_failed':reason==='source_requirement_unmet'?'evidence_missing':'response_incomplete';
+  return {origin,code,phase:response?.failure_phase||'resolution',finish_reason:terminal||'unknown',reason:reason||null};
+}
 class JarvisVoiceCycle {
   constructor(ports, limits = {}) {
     this.ports = ports;
@@ -52,7 +61,7 @@ class JarvisVoiceCycle {
   }
   async resolve(audio, vad, epoch, conversation) {
     const key = this.ports.identifier(), ended = performance.now();
-    const inflight=this.inflight={key,ended,reported:false,conversation};
+    const inflight=this.inflight={key,ended,reported:false,conversation,metrics:{},phase:'recognition'};
     try {
       await this.capture.pause();
       if (!(audio instanceof Float32Array) || audio.length < 6400 || audio.length > 480000) throw Error('audio_limit');
@@ -61,9 +70,10 @@ class JarvisVoiceCycle {
       const transcript = await this.ports.transcribe(audio, key, conversation);
       if (!this.current(epoch, conversation)) return;
       const sttMs = performance.now() - sttStart;
+      inflight.metrics={stt_client_ms:sttMs,stt_server_seconds:transcript.transcription_seconds,stt_metrics:transcript.metrics||{}};
       if (typeof transcript.text !== 'string' || !transcript.text.trim()) throw Error('no_speech');
       this.ports.transcript(transcript.text.normalize('NFC'));
-      this.stateTo('responding'); const generationStart = performance.now();
+      inflight.phase='coordinator';this.stateTo('responding'); const generationStart = performance.now();
       let progressive=null,generationComplete=false;
       const response = await this.ports.submit(transcript.text.normalize('NFC'), key, conversation, event=>{
         if(event.type==='start'&&this.ports.progressive&&!progressive&&this.current(epoch,conversation)){
@@ -73,7 +83,10 @@ class JarvisVoiceCycle {
       generationComplete=true;
       if (!this.current(epoch, conversation)) return;
       const generationMs = performance.now() - generationStart;
-      if (!response || response.finish_reason !== 'stop') throw Error('response_incomplete');
+      inflight.metrics={...inflight.metrics,generation_ms:generationMs,response_phases:response?.phases||null};
+      const failure=responseFailure(response);
+      if(failure)throw Object.assign(Error(failure.code),{failure});
+      inflight.phase='tts';
       if(!progressive)this.stateTo('speaking');else if(this.state!=='speaking')this.stateTo('preparing_audio');
       const speech = await (progressive||this.ports.speak(response.item));
       if (!this.current(epoch, conversation)) return;
@@ -88,7 +101,13 @@ class JarvisVoiceCycle {
         cycle_ms: performance.now() - ended, outcome: speech?.outcome});
       if (speech?.outcome !== 'ended') throw Error(speech?.outcome || 'audio_failed');
       this.turn++; await this.listen();
-    } catch (error) { if (this.current(epoch, conversation)){if(!inflight.reported){inflight.reported=true;this.ports.metrics({utterance_id:key,conversation,outcome:error.message||'voice_error',phase:this.state,cycle_ms:performance.now()-ended,phases:this.trace})}await this.fail(error)} }
+    } catch (error) { if (this.current(epoch, conversation)){
+      error.failure??={origin:inflight.phase,phase:inflight.phase,code:error.message||'voice_error'};
+      if(!inflight.reported){inflight.reported=true;this.ports.metrics({utterance_id:key,conversation,...inflight.metrics,
+        stt_metrics:inflight.phase==='recognition'?error.metrics||{}:inflight.metrics.stt_metrics,
+        outcome:error.message||'voice_error',failure:error.failure,phase:this.state,cycle_ms:performance.now()-ended,phases:this.trace})}
+      await this.fail(error)
+    } }
   }
   async interrupt() {
     if (!this.active) return;
@@ -97,7 +116,8 @@ class JarvisVoiceCycle {
     await this.start(conversation);
   }
   async pause(reason = 'paused') {
-    if(this.active&&this.inflight&&!this.inflight.reported){this.inflight.reported=true;this.ports.metrics({utterance_id:this.inflight.key,conversation:this.inflight.conversation,outcome:reason,phase:this.state,cycle_ms:performance.now()-this.inflight.ended,phases:this.trace})}
+    if(this.active&&this.inflight&&!this.inflight.reported){this.inflight.reported=true;this.ports.metrics({utterance_id:this.inflight.key,conversation:this.inflight.conversation,...this.inflight.metrics,outcome:reason,
+      failure:{origin:'lifecycle',phase:this.state,code:reason},phase:this.state,cycle_ms:performance.now()-this.inflight.ended,phases:this.trace})}
     this.active = false; ++this.epoch; ++this.sequence; this.clear(); clearTimeout(this.sessionTimer);
     const capture = this.capture; this.capture = null;
     this.stateTo('paused', {reason});
@@ -106,8 +126,8 @@ class JarvisVoiceCycle {
     try{await cleanup;return true}catch(error){this.stateTo('error',{reason:error.message||'capture_cleanup_failed'});return false}
     finally{if(this.cleanup===cleanup)this.cleanup=null}
   }
-  async fail(error) { await this.pause('error'); this.stateTo('error', {reason: error.message || 'voice_error'}); }
+  async fail(error) { await this.pause('error'); this.stateTo('error', {reason: error.message || 'voice_error',failure:error.failure}); }
   async stop(reason = 'stopped') { if (await this.pause(reason)) this.stateTo('ready'); }
 }
-if (typeof module !== 'undefined') module.exports = {JarvisVoiceCycle};
+if (typeof module !== 'undefined') module.exports = {JarvisVoiceCycle,responseFailure};
 else globalThis.JarvisVoiceCycle = JarvisVoiceCycle;

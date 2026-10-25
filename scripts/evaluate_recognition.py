@@ -81,7 +81,8 @@ def main():
                            word_errors=distance(words(case['text']),words(result.text)),reference_words=len(words(case['text'])),
                            exact_words=words(case['text'])==words(result.text))
             except Exception as error:
-                row.update(error=getattr(error,'code',type(error).__name__),elapsed_seconds=time.monotonic()-started)
+                row.update(error=getattr(error,'code',type(error).__name__),elapsed_seconds=time.monotonic()-started,
+                           metrics=getattr(error,'metrics',{}))
             results.append(row)
             print(json.dumps({k:row[k] for k in ('case','model','transcription_seconds','error') if k in row}),flush=True)
     report={'machine':platform.platform(),'processor':platform.processor(),'corpus':corpus,

@@ -14,6 +14,11 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 class VoiceCycleTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'),'Node.js required')
+    def test_failure_origins_do_not_reclassify_successful_stt(self):
+        result=subprocess.run(['node',str(ROOT/'tests/browser/voice_origins.cjs')],cwd=ROOT,capture_output=True,text=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     @unittest.skipUnless(shutil.which('node'),'Node.js required for the browser-neutral FSM')
     def test_state_machine_controlled_scenarios(self):
         result=subprocess.run(['node',str(ROOT/'tests/browser/voice_cycle.cjs')],cwd=ROOT,capture_output=True,text=True,timeout=10)

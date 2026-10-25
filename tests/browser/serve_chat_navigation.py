@@ -10,6 +10,16 @@ from jarvis.state import StateStore
 
 class Provider(FakeDeterministicProvider):
     def generate(self, request):
+        if os.getenv('JARVIS_TEST_SEARCH_ORIGINS') == '1' and request.purpose in ('plan','context','evaluate'):
+            import json
+            from jarvis.models.base import ModelResponse
+            if request.purpose=='evaluate':
+                result={'verdict':'enough','reason':'supported','quotes':[{'source':0,'quote':'Contenido público controlado.'}],'inference':'','next':None}
+            else:
+                query='TIMEOUT' if 'TIMEOUT' in request.message else 'VALID' if 'VALID' in request.message else 'EMPTY'
+                result={'goal':'general','tool':'search','arguments':{'query':query,'url':None,'engine':'bing'}}
+                if request.purpose=='context': result['relation']='replace'
+            return ModelResponse('controlled-origins',json.dumps(result),120,40,'stop')
         if os.getenv('JARVIS_TEST_PROGRESS') == '1' and request.purpose in ('plan', 'context'):
             import json
             from jarvis.models.base import ModelResponse
@@ -80,6 +90,16 @@ class Tools:
                 'errors':['bing:captcha'] if 'PARTIAL' in plan['query'] else [],'partial':'PARTIAL' in plan['query']}
 
     def execute(self, plan, deadline, request_id, owner, place_id=None):
+        if os.getenv('JARVIS_TEST_SEARCH_ORIGINS') == '1':
+            time.sleep(.5)
+            if plan['arguments'].get('query')=='TIMEOUT':
+                from jarvis.models.errors import ModelTimeout
+                raise ModelTimeout('Controlled coordinator deadline')
+            if plan['arguments'].get('query')=='VALID':
+                return {'found':[{'url':'https://example.org/public','title':'Fuente pública'}],
+                        'read':[{'url':'https://example.org/public','title':'Fuente pública','text':'Contenido público controlado.',
+                                 'status':'read'}],'errors':[]}
+            return {'found':[],'read':[],'errors':[plan['arguments'].get('engine','bing')+':captcha']}
         if os.getenv('JARVIS_TEST_CHOICES') == '1' and plan['tool'] == 'weather':
             if place_id is None:
                 from test_place_clarifications import OPTIONS
@@ -179,7 +199,7 @@ with tempfile.TemporaryDirectory() as directory:
         if not voices.is_relative_to(root/'.validation'):raise ValueError('Test voices must be inside .validation')
         server.voice.provider=Piper(voices)
         server.voice.english=Piper(voices,json.loads((root/'config/voice-en.json').read_text(encoding='utf-8')))
-    if os.getenv('JARVIS_TEST_ADAPTIVE') == '1' or os.getenv('JARVIS_TEST_PROGRESS') == '1' or os.getenv('JARVIS_TEST_TRANSPORT') == '1':
+    if any(os.getenv(name)=='1' for name in ('JARVIS_TEST_ADAPTIVE','JARVIS_TEST_PROGRESS','JARVIS_TEST_TRANSPORT','JARVIS_TEST_SEARCH_ORIGINS')):
         server.store.update_resolution({'enabled':True})
     owner=next(user['id'] for user in server.auth.users() if user['username']=='admin')
     repository=server.sessions.owned(owner)

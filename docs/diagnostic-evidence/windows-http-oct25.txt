@@ -1,0 +1,60 @@
+Local controlled suite before final freeze: 498 tests / 470.803 s.
+493 passed, 3 transport errors, 2 skipped. NOT a green suite.
+No credentials, prompts or private transcripts in this evidence.
+
+ERROR: test_timeout_resume_authorization_reload_and_idempotency
+(test_conversation_completion.CompletionApiTest)
+Expected: HTTP 403, foreign Origin; observed: abort before response headers.
+Traceback (most recent call last):
+  tests/test_conversation_completion.py:199
+    self.assertEqual(self.call(path,body,self.alice,{'Origin':'http://evil.example'})[0],403)
+  tests/test_multiuser.py:54
+    response = conn.getresponse()
+  C:/Python313/Lib/http/client.py:1430, in getresponse
+    response.begin()
+  C:/Python313/Lib/http/client.py:331, in begin
+    version, status, reason = self._read_status()
+  C:/Python313/Lib/http/client.py:292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+  C:/Python313/Lib/socket.py:719, in readinto
+    return self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+ERROR: test_admin_services_csrf_origin_persistence_and_user_preferences
+(test_internet_coordination.InternetApiTest)
+Expected: HTTP 403, foreign Origin; observed: abort before response headers.
+Traceback (most recent call last):
+  tests/test_internet_coordination.py:117
+    self.assertEqual(self.call('/api/admin/services', {'weather_enabled': False}, self.admin,
+                              {'Origin': 'http://evil.example'})[0], 403)
+  tests/test_multiuser.py:54
+    response = conn.getresponse()
+  C:/Python313/Lib/http/client.py:1430, in getresponse
+    response.begin()
+  C:/Python313/Lib/http/client.py:331, in begin
+    version, status, reason = self._read_status()
+  C:/Python313/Lib/http/client.py:292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+  C:/Python313/Lib/socket.py:719, in readinto
+    return self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+ERROR: test_unmigrated_http_is_unavailable_without_mutating_history
+(test_multiuser.MigrationTest)
+Expected: HTTP 503, migration not bootstrapped; observed: abort before headers.
+Traceback (most recent call last):
+  tests/test_multiuser.py:353
+    response = conn.getresponse()
+  C:/Python313/Lib/http/client.py:1430, in getresponse
+    response.begin()
+  C:/Python313/Lib/http/client.py:331, in begin
+    version, status, reason = self._read_status()
+  C:/Python313/Lib/http/client.py:292, in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+  C:/Python313/Lib/socket.py:719, in readinto
+    return self._sock.recv_into(b)
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+
+Same three tests on Linux Docker: 3 passed / 4.391 s, no rule changed.
+This does NOT diagnose or resolve Windows aborts. Origin, CSRF, migration
+rejection, assertion status and deadlines remain unchanged. No automatic retries.

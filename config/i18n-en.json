@@ -515,5 +515,14 @@
   "Enlace de búsqueda generado; no es un recurso localizado": "Generated search link; not a located resource",
   "URL encontrada; no implica lectura": "URL found; does not imply reading",
   "Página leída; pertinencia sin confirmar": "Page read; relevance unconfirmed",
-  "Fuente utilizada; no es verificación independiente": "Source used; not independent verification"
+  "Fuente utilizada; no es verificación independiente": "Source used; not independent verification",
+  "Sesión detenida": "Session stopped",
+  "La consulta externa no obtuvo evidencia suficiente. No es un fallo de reconocimiento; el texto guardado sigue disponible.": "The external query did not obtain enough evidence. This is not a recognition failure; saved text is still available.",
+  "El coordinador agotó el plazo de respuesta. No es un fallo de reconocimiento; el texto guardado sigue disponible.": "The coordinator exhausted the response deadline. This is not a recognition failure; saved text is still available.",
+  "La respuesta fue cancelada; el texto guardado sigue disponible.": "The response was cancelled; saved text is still available.",
+  "Falló el reconocimiento de voz; no se ha enviado un mensaje.": "Speech recognition failed; no message was submitted.",
+  "El reconocimiento agotó su plazo; no se ha enviado un mensaje.": "Recognition exhausted its deadline; no message was submitted.",
+  "No se obtuvo la fuente requerida. La resolución está incompleta; el texto guardado sigue disponible.": "The required source was not obtained. Resolution is incomplete; saved text is still available.",
+  "Los motores autorizados no están disponibles; no pude obtener evidencia. No se ha eludido ningún bloqueo.": "The authorized search engines are unavailable; I could not obtain evidence. No block was bypassed.",
+  "La búsqueda no obtuvo páginas legibles con los motores autorizados; no pude verificar la respuesta.": "The search did not obtain readable pages from the authorized engines; I could not verify the answer."
 }

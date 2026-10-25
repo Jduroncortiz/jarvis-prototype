@@ -89,7 +89,10 @@ class AccountRequestHandler(JarvisRequestHandler):
         else:
             status = 400
         locale = getattr(self, 'ui_language', self.headers.get('X-Jarvis-Language', 'es'))
-        self._send_json({"error": translate(str(error), locale), "code": getattr(error, "code", "request_error")}, status)
+        body = {"error": translate(str(error), locale), "code": getattr(error, "code", "request_error")}
+        if isinstance(error, RecognitionError) and error.metrics:
+            body['metrics'] = error.metrics
+        self._send_json(body, status)
 
     def do_GET(self):
         if self.path in ('/workspace.js','/workspace-chat.js','/workspace-settings.js'):
