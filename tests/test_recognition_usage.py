@@ -15,6 +15,57 @@ import test_recognition as fixtures
 
 
 class UsageTest(unittest.TestCase):
+    @unittest.skipUnless(sys.platform=='linux','Linux waitid owns the final sample')
+    def test_cancellation_does_not_use_popen_kill_implicit_poll_reap(self):
+        child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(20)'])
+        usage=ChildUsage(child)
+        try:
+            with patch.object(child,'kill',side_effect=AssertionError('implicit_poll_reaps_before_sample')):
+                usage.reap()
+        finally:
+            usage.reap()
+        self.assertTrue(usage.document()['child_cpu_final'])
+        self.assertEqual(usage.document()['signal'],9)
+
+    def test_available_zero_is_distinct_from_missing_sample(self):
+        child=subprocess.Popen([sys.executable,'-c','pass'])
+        usage=ChildUsage(child)
+        def zero():
+            usage.cpu=(0.0,0.0)
+            return True
+        try:
+            with patch.object(usage,'sample',side_effect=zero):
+                while usage.poll() is None:time.sleep(.01)
+        finally:usage.reap()
+        self.assertEqual(usage.document()['child_cpu_seconds'],0.0)
+        self.assertNotEqual(usage.document()['child_cpu_sample_status'],'unavailable')
+
+    def test_unavailable_sample_is_not_zero_or_falsely_final(self):
+        child=subprocess.Popen([sys.executable,'-c','pass'])
+        usage=ChildUsage(child)
+        try:
+            with patch.object(usage,'sample',return_value=False):
+                while usage.poll() is None: time.sleep(.01)
+        finally: usage.reap()
+        row=usage.document()
+        self.assertIsNone(row['child_cpu_seconds'])
+        self.assertFalse(row['child_cpu_final'])
+        self.assertEqual(row['child_cpu_sample_status'],'unavailable')
+
+    def test_already_reaped_child_stops_wall_clock_without_inventing_final_sample(self):
+        child=subprocess.Popen([sys.executable,'-c','pass'])
+        usage=ChildUsage(child)
+        child.wait()  # Reproduce an external poll/reap, not an attributed CPU cause.
+        usage.poll()
+        first=usage.document()
+        time.sleep(.03)
+        usage.reap()
+        second=usage.document()
+        self.assertEqual(first['child_wall_seconds'],second['child_wall_seconds'])
+        self.assertFalse(second['child_cpu_final'])
+        self.assertIsNone(second['child_cpu_seconds'])
+        self.assertEqual(second['child_cpu_sample_reason'],'child_already_reaped')
+
     def test_child_wall_exit_and_no_global_cpu_attribution(self):
         child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(.1)'])
         usage=ChildUsage(child)

@@ -1,0 +1,258 @@
+{
+  "kind": "Exact synthetic independent-review cases, authenticated HTTP API with controlled provider/tools/evaluator; NOT GGUF or i7",
+  "source_url": "https://docs.python.org/3/",
+  "literal_page": "The official Python documentation describes generators and asyncio.",
+  "proposals": {
+    "answer": {
+      "goal": "general",
+      "tool": "answer",
+      "arguments": {},
+      "delivery": "compose",
+      "response": null
+    },
+    "search_es": {
+      "goal": "general",
+      "tool": "search",
+      "arguments": {
+        "query": "manual oficial Python generadores",
+        "url": null
+      }
+    },
+    "search_en": {
+      "goal": "general",
+      "tool": "search",
+      "arguments": {
+        "query": "Python asyncio documentation",
+        "url": null
+      }
+    }
+  },
+  "runs": [
+    {
+      "source_revision": "44164a77d304a9ec42d58d506352f8cd964650ea",
+      "log_sha256": "7e8013cc2d7773c9010b8ecd1bc2da4281107ab39afdb30b145758759992b00e",
+      "cases": [
+        {
+          "language": "es",
+          "proposal": "answer",
+          "request": "Dame un enlace al manual oficial de Python que explique sus generadores.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "resolved",
+          "pending_field": null,
+          "queries": 1,
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python que explique sus generadores",
+                "url": null
+              }
+            }
+          ]
+        },
+        {
+          "language": "es",
+          "proposal": "search",
+          "request": "Dame un enlace al manual oficial de Python que explique sus generadores.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "resolved",
+          "pending_field": null,
+          "queries": 1,
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial Python generadores",
+                "url": null
+              }
+            }
+          ]
+        },
+        {
+          "language": "en",
+          "proposal": "answer",
+          "request": "Give me a link to the official Python documentation that explains asyncio.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "resolved",
+          "pending_field": null,
+          "queries": 1,
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "the official Python documentation that explains asyncio",
+                "url": null
+              }
+            }
+          ]
+        },
+        {
+          "language": "en",
+          "proposal": "search",
+          "request": "Give me a link to the official Python documentation that explains asyncio.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "resolved",
+          "pending_field": null,
+          "queries": 1,
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Python asyncio documentation",
+                "url": null
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "source_revision": "87ded26bf861e026a6c411c1655ace63325d7210",
+      "log_sha256": "6dba76a7f5607753f06f57a73b5dce1121abff6ba218bf6f65f8913550df08a0",
+      "cases": [
+        {
+          "language": "es",
+          "proposal": "answer",
+          "request": "Dame un enlace al manual oficial de Python que explique sus generadores.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "needs_clarification",
+          "pending_field": "resource.reference",
+          "queries": 0,
+          "actions": []
+        },
+        {
+          "language": "es",
+          "proposal": "search",
+          "request": "Dame un enlace al manual oficial de Python que explique sus generadores.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "needs_clarification",
+          "pending_field": "resource.reference",
+          "queries": 0,
+          "actions": []
+        },
+        {
+          "language": "en",
+          "proposal": "answer",
+          "request": "Give me a link to the official Python documentation that explains asyncio.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "needs_clarification",
+          "pending_field": "resource.reference",
+          "queries": 0,
+          "actions": []
+        },
+        {
+          "language": "en",
+          "proposal": "search",
+          "request": "Give me a link to the official Python documentation that explains asyncio.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "needs_clarification",
+          "pending_field": "resource.reference",
+          "queries": 0,
+          "actions": []
+        }
+      ]
+    },
+    {
+      "source_revision": "aa735b913d03b16e8ed408a6a218c3da364463b0",
+      "log_sha256": "38ef5c1e5635ea120bc0ba8bc2a78b28a9906ae4f0cdbdb482be1c785ad10c37",
+      "cases": [
+        {
+          "language": "es",
+          "proposal": "answer",
+          "request": "Dame un enlace al manual oficial de Python que explique sus generadores.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "resolved",
+          "pending_field": null,
+          "queries": 1,
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Dame un enlace al manual oficial de Python que explique sus generadores.",
+                "url": null
+              }
+            }
+          ]
+        },
+        {
+          "language": "es",
+          "proposal": "search",
+          "request": "Dame un enlace al manual oficial de Python que explique sus generadores.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "resolved",
+          "pending_field": null,
+          "queries": 1,
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Dame un enlace al manual oficial de Python que explique sus generadores.",
+                "url": null
+              }
+            }
+          ]
+        },
+        {
+          "language": "en",
+          "proposal": "answer",
+          "request": "Give me a link to the official Python documentation that explains asyncio.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "resolved",
+          "pending_field": null,
+          "queries": 1,
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Give me a link to the official Python documentation that explains asyncio.",
+                "url": null
+              }
+            }
+          ]
+        },
+        {
+          "language": "en",
+          "proposal": "search",
+          "request": "Give me a link to the official Python documentation that explains asyncio.",
+          "http_status": 200,
+          "finish_reason": "stop",
+          "task_status": "resolved",
+          "pending_field": null,
+          "queries": 1,
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Give me a link to the official Python documentation that explains asyncio.",
+                "url": null
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "validation": {
+    "suite_tests": 531,
+    "suite_passed": 528,
+    "suite_skipped": 3,
+    "suite_seconds": 439.629,
+    "new_focused_tests": 8,
+    "new_focused_seconds": 8.509,
+    "new_source_hashes": {
+      "request_frame": "3562031f2340e7b956665adc389a22b3b24887cac7ac025ed774a18294a4acfd",
+      "web_resolution": "692f56e7ad5137e336f880016b1a899418a65055d2bde0ed23f9c1d0817ab19e"
+    }
+  }
+}

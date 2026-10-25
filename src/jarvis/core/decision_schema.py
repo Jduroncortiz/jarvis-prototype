@@ -3,6 +3,27 @@ from jarvis.tools.catalog import GOALS
 
 
 def decision_schema(kind, inline=False, reply_chars=900, allow_data=True):
+    if kind == 'evaluate':
+        actions = []
+        for variant in decision_schema('plan')['oneOf']:
+            fields = variant['properties']
+            if fields['tool']['const'] in ('answer', 'clarify'):
+                continue
+            actions.append({'type':'object', 'properties':{k:fields[k] for k in ('tool','arguments')},
+                            'required':['tool','arguments'], 'additionalProperties':False})
+        fields = {
+            'verdict': {'enum':['enough','retry','conflict','stop']},
+            'reason': {'enum':['supported','irrelevant','missing','stale','conflict','source_error']},
+            'quotes': {'type':'array', 'maxItems':3, 'items':{
+                'type':'object', 'properties':{
+                    'source':{'type':'integer','minimum':0,'maximum':3},
+                    'quote':{'type':'string','minLength':8,'maxLength':240},
+                    'claim':{'type':'string','minLength':1,'maxLength':320}},
+                'required':['source','quote'], 'additionalProperties':False}},
+            'inference': {'type':'string','maxLength':320},
+            'next': {'oneOf':[{'type':'null'}, *actions]},
+        }
+        return {'type':'object','properties':fields,'required':list(fields),'additionalProperties':False}
     if kind not in ('plan', 'revise', 'context'):
         return None
     text = lambda maximum: {'type': 'string', 'minLength': 1, 'maxLength': maximum}

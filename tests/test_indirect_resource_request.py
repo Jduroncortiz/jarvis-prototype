@@ -40,10 +40,11 @@ class IndirectResourceContractTest(unittest.TestCase):
                 self.assertTrue(frame(message).resource)
                 self.assertEqual(source_requirement(message),
                     {'kind':'search','url':None,'origin':'user_request','resource':True})
-                resolver,provider,tools=make([ANSWER]);events=list(resolver.run(message))
-                self.assertEqual(events[-1]['resolution']['reason'],'source_requirement_unmet')
+                resolver,provider,tools=make([ANSWER],[{'found':[],'read':[],'errors':['bing:captcha','duckduckgo:blocked']}]);events=list(resolver.run(message))
+                self.assertEqual(events[-1]['resolution']['reason'],
+                                 'engines_unavailable' if message == INDIRECT[2] else 'clarification')
                 self.assertIsNone(resolver.composition)
-                tools.assert_not_called()
+                self.assertEqual(tools.call_count,1 if message == INDIRECT[2] else 0)
                 self.assertEqual(len(provider.requests),1)
 
     def test_indirect_wrapper_does_not_turn_a_topic_into_a_resource(self):

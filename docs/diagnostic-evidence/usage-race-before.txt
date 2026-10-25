@@ -1,0 +1,37 @@
+Controlled NEW regressions against ChildUsage from #62 d1cdb03.
+Linux Docker, Python3.12. These are NOT the user's two original failures.
+The four original tests pass here; their reported external failures remain
+unreproduced without the environment/tracebacks. No cause inferred from SIGKILL.
+
+test_already_reaped_child_stops_wall_clock_without_inventing_final_sample (test_recognition_usage.UsageTest.test_already_reaped_child_stops_wall_clock_without_inventing_final_sample) ... FAIL
+test_cancellation_does_not_use_popen_kill_implicit_poll_reap (test_recognition_usage.UsageTest.test_cancellation_does_not_use_popen_kill_implicit_poll_reap) ... FAIL
+
+======================================================================
+FAIL: test_already_reaped_child_stops_wall_clock_without_inventing_final_sample (test_recognition_usage.UsageTest.test_already_reaped_child_stops_wall_clock_without_inventing_final_sample)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/repo/tests/test_recognition_usage.py", line 64, in test_already_reaped_child_stops_wall_clock_without_inventing_final_sample
+    self.assertEqual(first['child_wall_seconds'],second['child_wall_seconds'])
+AssertionError: 0.0458 != 0.0759
+
+======================================================================
+FAIL: test_cancellation_does_not_use_popen_kill_implicit_poll_reap (test_recognition_usage.UsageTest.test_cancellation_does_not_use_popen_kill_implicit_poll_reap)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/repo/tests/test_recognition_usage.py", line 24, in test_cancellation_does_not_use_popen_kill_implicit_poll_reap
+    usage.reap()
+  File "<string>", line 61, in reap
+  File "/usr/lib/python3.12/unittest/mock.py", line 1134, in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/mock.py", line 1138, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/mock.py", line 1193, in _execute_mock_call
+    raise effect
+AssertionError: implicit_poll_reaps_before_sample
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.173s
+
+FAILED (failures=2)

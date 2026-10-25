@@ -52,10 +52,13 @@ class ResourceRequestTest(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertTrue(frame(message).resource)
                 self.assertIsNotNone(source_requirement(message))
-                r,_,execute=make([ANSWER]);events=list(r.run(message))
-                self.assertEqual(events[-1]['resolution']['reason'],'source_requirement_unmet')
+                r,_,execute=make([ANSWER], [{'found':[],'read':[],'errors':['bing:captcha','duckduckgo:blocked']}]);events=list(r.run(message))
+                self.assertEqual(events[-1]['resolution']['reason'],
+                                 'engines_unavailable' if message == RESOURCES[-1] else 'clarification')
                 self.assertIsNone(r.composition)
-                execute.assert_not_called()
+                self.assertEqual(execute.call_count,1 if message == RESOURCES[-1] else 0)
+                if message != RESOURCES[-1]:
+                    self.assertEqual(r.task['pending']['field'],'resource.reference')
         for message in ('Give me a poem about the link between colours and sound.',
                         'Dame una explicación del vínculo entre dos conceptos.',
                         'Explica el vínculo entre lenguaje y memoria.',

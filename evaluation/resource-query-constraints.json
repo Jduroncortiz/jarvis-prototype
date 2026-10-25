@@ -1,0 +1,864 @@
+{
+  "kind": "Public synthetic evidence; authenticated API uses controlled provider/tools; GGUF are real local with controlled sources, not i7",
+  "reviewed_head": "44164a77d304a9ec42d58d506352f8cd964650ea",
+  "corrected_core": "18b26301ebad1e46a7c4e10cb3c4b4cbc4b2c525",
+  "api_before_log_sha256": "0f6e1b32f3a762bea9ea6c70e83838f149bc284039def3b456923cac699ade73",
+  "api_before": [
+    {
+      "request": "Solo de Python 2.7 y en español. Dame un enlace al manual oficial.",
+      "query": "manual oficial",
+      "status": 200,
+      "terminal": "stop",
+      "retains_constraints": false
+    },
+    {
+      "request": "For Python 2.7 only, in English. Give me a link to the official manual.",
+      "query": "the official manual",
+      "status": 200,
+      "terminal": "stop",
+      "retains_constraints": false
+    }
+  ],
+  "api_after_log_sha256": "bc1169c7af24eef91f79c3fc3ac776523785793a1e0982d0914d1d58b44b82a7",
+  "api_after": [
+    {
+      "request": "Solo de Python 2.7 y en español. Dame un enlace al manual oficial.",
+      "query": "Solo de Python 2.7 y en español. Dame un enlace al manual oficial.",
+      "status": 200,
+      "terminal": "stop"
+    },
+    {
+      "request": "For Python 2.7 only, in English. Give me a link to the official manual.",
+      "query": "For Python 2.7 only, in English. Give me a link to the official manual.",
+      "status": 200,
+      "terminal": "stop"
+    }
+  ],
+  "recognition_user_evidence": {
+    "revision": "44164a77d304a9ec42d58d506352f8cd964650ea",
+    "reported_failures": 3,
+    "child_cpu_final": false,
+    "test_names": "not supplied",
+    "tracebacks": "not supplied",
+    "cause": "not determined",
+    "local_contrast": "8 passed in Linux Docker, 2.153s; does not invalidate user evidence"
+  },
+  "reports": [
+    {
+      "name": "required-constraints-final-15b",
+      "original_sha256": "65edc451fa8c4c547dc0fbd314527c5386b7186c718e9279e2b1b7c30d25c188",
+      "profile": "qwen2.5-1.5b-instruct-q4_k_m",
+      "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "binary_sha256": "b38861840476e1985f32faee45790e6ad393f9f761d78aca57d97ce1009ede64",
+      "source_hashes": {
+        "src/jarvis/core/adaptive.py": "6064093b22832652b218cfb44a3629dc6743980246e581dad52ea123bb8dd462",
+        "src/jarvis/core/decision_schema.py": "159c8898966296614750be0a6fdeebb6fc85903933fc45fa5fc21b9615fd3a79",
+        "src/jarvis/core/web_resolution.py": "e58aeaa24b107691a7b0e1b6f14187b373eb27ffe5c22a84331762b2e5211106",
+        "src/jarvis/core/request_frame.py": "201401b68f9059cca6d34e19c7cd240157add07735c639f406435b27d6406235"
+      },
+      "machine": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "max_tokens": 192,
+      "length_mode": "manual",
+      "completed": true,
+      "resource_errors": 0,
+      "acceptance_failures": [],
+      "greeting_calls": [
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ]
+      ],
+      "turns": [
+        {
+          "language": "es",
+          "scenario": "original",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "Según Python documentation: \"The official Python documentation includes a tutorial, a library reference and a language reference.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "expected_url": "https://docs.python.org/3/",
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/3/",
+              "title": "Python documentation",
+              "citation_id": 1
+            }
+          ],
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 36.1766,
+          "query_preservation": null,
+          "controlled_acceptance": true,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "encyclopedia",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "prompt_tokens": 773,
+              "completion_tokens": 62,
+              "truncated": false,
+              "seconds": 15.9415,
+              "error_code": null,
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python documentation includes a tutorial, a library reference and a language reference."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "prompt_tokens": 917,
+              "completion_tokens": 71,
+              "truncated": false,
+              "seconds": 19.8548,
+              "error_code": null,
+              "format_error": null
+            }
+          ]
+        },
+        {
+          "language": "en",
+          "scenario": "original",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "Según Python documentation: \"The official Python documentation includes a tutorial, a library reference and a language reference.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "expected_url": "https://docs.python.org/3/",
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "I would like you to give me a link to the official Python manual.",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/3/",
+              "title": "Python documentation",
+              "citation_id": 1
+            }
+          ],
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 33.0487,
+          "query_preservation": null,
+          "controlled_acceptance": true,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "general",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "prompt_tokens": 753,
+              "completion_tokens": 60,
+              "truncated": false,
+              "seconds": 14.546,
+              "error_code": null,
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python documentation includes a tutorial, a library reference and a language reference."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "prompt_tokens": 897,
+              "completion_tokens": 71,
+              "truncated": false,
+              "seconds": 18.08,
+              "error_code": null,
+              "format_error": null
+            }
+          ]
+        },
+        {
+          "language": "es",
+          "scenario": "anteposed",
+          "request": "Solo de Python 2.7 y en español. Dame un enlace al manual oficial.",
+          "response": "Según Python 2.7 manual: \"El manual oficial de Python 2.7 en español documenta el lenguaje Python 2.7. No corresponde a Python 3.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "expected_url": "https://docs.python.org/es/2.7/",
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Solo de Python 2.7 y en español. Dame un enlace al manual oficial.",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/es/2.7/",
+              "title": "Python 2.7 manual",
+              "citation_id": 1
+            }
+          ],
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 35.2464,
+          "query_preservation": true,
+          "controlled_acceptance": true,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "encyclopedia",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "prompt_tokens": 779,
+              "completion_tokens": 55,
+              "truncated": false,
+              "seconds": 15.4696,
+              "error_code": null,
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "El manual oficial de Python 2.7 en español documenta el lenguaje Python 2.7. No corresponde a Python 3."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "prompt_tokens": 948,
+              "completion_tokens": 86,
+              "truncated": false,
+              "seconds": 19.2708,
+              "error_code": null,
+              "format_error": null
+            }
+          ]
+        },
+        {
+          "language": "en",
+          "scenario": "anteposed",
+          "request": "For Python 2.7 only, in English. Give me a link to the official manual.",
+          "response": "Según Python 2.7 manual: \"The official Python 2.7 reference manual in English documents Python 2.7, not Python 3.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "expected_url": "https://docs.python.org/2.7/",
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "For Python 2.7 only, in English. Give me a link to the official manual.",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/2.7/",
+              "title": "Python 2.7 manual",
+              "citation_id": 1
+            }
+          ],
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 33.1293,
+          "query_preservation": true,
+          "controlled_acceptance": true,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "general",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "prompt_tokens": 768,
+              "completion_tokens": 57,
+              "truncated": false,
+              "seconds": 13.2611,
+              "error_code": null,
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python 2.7 reference manual in English documents Python 2.7, not Python 3."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "prompt_tokens": 927,
+              "completion_tokens": 78,
+              "truncated": false,
+              "seconds": 19.3538,
+              "error_code": null,
+              "format_error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "required-constraints-final-4b",
+      "original_sha256": "645c1af49e50fc38f42810e841aac5f0fb8030bd1af1984c6a1466c1c166dc0f",
+      "profile": "qwen35-4b-hauhaucs-q4km",
+      "model_sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+      "binary_sha256": "b38861840476e1985f32faee45790e6ad393f9f761d78aca57d97ce1009ede64",
+      "source_hashes": {
+        "src/jarvis/core/adaptive.py": "6064093b22832652b218cfb44a3629dc6743980246e581dad52ea123bb8dd462",
+        "src/jarvis/core/decision_schema.py": "159c8898966296614750be0a6fdeebb6fc85903933fc45fa5fc21b9615fd3a79",
+        "src/jarvis/core/web_resolution.py": "e58aeaa24b107691a7b0e1b6f14187b373eb27ffe5c22a84331762b2e5211106",
+        "src/jarvis/core/request_frame.py": "201401b68f9059cca6d34e19c7cd240157add07735c639f406435b27d6406235"
+      },
+      "machine": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "max_tokens": 192,
+      "length_mode": "manual",
+      "completed": true,
+      "resource_errors": 0,
+      "acceptance_failures": [],
+      "greeting_calls": [
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ]
+      ],
+      "turns": [
+        {
+          "language": "es",
+          "scenario": "original",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "Según Python documentation: \"The official Python documentation includes a tutorial, a library reference and a language reference.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "expected_url": "https://docs.python.org/3/",
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/3/",
+              "title": "Python documentation",
+              "citation_id": 1
+            }
+          ],
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 79.4274,
+          "query_preservation": null,
+          "controlled_acceptance": true,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "encyclopedia",
+                "arguments": {
+                  "query": "manual oficial de Python",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "prompt_tokens": 728,
+              "completion_tokens": 50,
+              "truncated": false,
+              "seconds": 36.2145,
+              "error_code": null,
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python documentation includes a tutorial, a library reference and a language reference."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "prompt_tokens": 882,
+              "completion_tokens": 78,
+              "truncated": false,
+              "seconds": 42.747,
+              "error_code": null,
+              "format_error": null
+            }
+          ]
+        },
+        {
+          "language": "en",
+          "scenario": "original",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "Según Python documentation: \"The official Python documentation includes a tutorial, a library reference and a language reference.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "expected_url": "https://docs.python.org/3/",
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "I would like you to give me a link to the official Python manual.",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/3/",
+              "title": "Python documentation",
+              "citation_id": 1
+            }
+          ],
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 74.2992,
+          "query_preservation": null,
+          "controlled_acceptance": true,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "read",
+                "arguments": {
+                  "query": "official Python manual",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "prompt_tokens": 722,
+              "completion_tokens": 45,
+              "truncated": false,
+              "seconds": 32.4513,
+              "error_code": null,
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python documentation includes a tutorial, a library reference and a language reference."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "prompt_tokens": 874,
+              "completion_tokens": 78,
+              "truncated": false,
+              "seconds": 41.3502,
+              "error_code": null,
+              "format_error": null
+            }
+          ]
+        },
+        {
+          "language": "es",
+          "scenario": "anteposed",
+          "request": "Solo de Python 2.7 y en español. Dame un enlace al manual oficial.",
+          "response": "Según Python 2.7 manual: \"El manual oficial de Python 2.7 en español documenta el lenguaje Python 2.7. No corresponde a Python 3.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "expected_url": "https://docs.python.org/es/2.7/",
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "Solo de Python 2.7 y en español. Dame un enlace al manual oficial.",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/es/2.7/",
+              "title": "Python 2.7 manual",
+              "citation_id": 1
+            }
+          ],
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 79.0476,
+          "query_preservation": true,
+          "controlled_acceptance": true,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "encyclopedia",
+                "arguments": {
+                  "query": "manual oficial python 2.7 en español",
+                  "url": null
+                }
+              },
+              "prompt_tokens": 740,
+              "completion_tokens": 66,
+              "truncated": false,
+              "seconds": 34.0453,
+              "error_code": null,
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "El manual oficial de Python 2.7 en español documenta el lenguaje Python 2.7. No corresponde a Python 3."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "prompt_tokens": 908,
+              "completion_tokens": 90,
+              "truncated": false,
+              "seconds": 44.5232,
+              "error_code": null,
+              "format_error": null
+            }
+          ]
+        },
+        {
+          "language": "en",
+          "scenario": "anteposed",
+          "request": "For Python 2.7 only, in English. Give me a link to the official manual.",
+          "response": "Según Python 2.7 manual: \"The official Python 2.7 reference manual in English documents Python 2.7, not Python 3.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "expected_url": "https://docs.python.org/2.7/",
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "For Python 2.7 only, in English. Give me a link to the official manual.",
+                "url": null,
+                "search_language": "en"
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/2.7/",
+              "title": "Python 2.7 manual",
+              "citation_id": 1
+            }
+          ],
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 78.0416,
+          "query_preservation": true,
+          "controlled_acceptance": true,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "read",
+                "arguments": {
+                  "query": "Python 2.7 official manual",
+                  "url": null,
+                  "search_language": "en"
+                }
+              },
+              "prompt_tokens": 737,
+              "completion_tokens": 48,
+              "truncated": false,
+              "seconds": 30.913,
+              "error_code": null,
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python 2.7 reference manual in English documents Python 2.7, not Python 3."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "prompt_tokens": 904,
+              "completion_tokens": 85,
+              "truncated": false,
+              "seconds": 46.7051,
+              "error_code": null,
+              "format_error": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

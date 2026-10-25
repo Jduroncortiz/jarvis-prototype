@@ -41,7 +41,7 @@ class CurrentTurnTest(unittest.TestCase):
             self.assertEqual(payload['response_format'], {'type': 'json_object', 'schema': schema})
             self.assertNotIn('response_format', p._payload(ModelRequest('test', 'Hola')))
             self.assertNotIn('tools', payload)
-        self.assertIsNone(decision_schema('evaluate'))
+        self.assertIsInstance(decision_schema('evaluate'), dict)
 
     def run_cycle(self, message, prior, proposal, execute=None, **kwargs):
         provider = Decisions([proposal])

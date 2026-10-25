@@ -2,6 +2,7 @@
 import copy
 import re
 import time
+import unicodedata
 from jarvis.tools.catalog import identity
 from jarvis.tools.freshness import accepts, policy
 
@@ -66,6 +67,35 @@ def recovery(action, result, seen, required=False):
                 return candidate
         return 'engines_unavailable' if failed else 'no_search_content'
     return None
+
+
+def required_action(requirement, message, reference=None):
+    """Repair a non-executing answer, not permissions or an already attempted lookup."""
+    from jarvis.core.request_frame import frame, needs_resource_reference
+    view = frame(message)
+    if view.local:
+        return None
+    from jarvis.i18n import RESPONSE_LANGUAGE
+    def clarify(field, spanish, english):
+        return {'tool':'clarify','arguments':{'field':field,
+                'question':english if RESPONSE_LANGUAGE.get()=='en' else spanish}}
+    # Only whitespace/NFC is changed. A noun or sentence boundary cannot tell
+    # us which surrounding words are constraints rather than politeness.
+    query = ' '.join(unicodedata.normalize('NFC',view.authority).split())
+    if requirement.get('resource') and needs_resource_reference(view.authority):
+        if not isinstance(reference,str) or not reference.strip():
+            return clarify('resource.reference',
+                '¿A qué recurso o tema te refieres? Indica la entidad y las restricciones necesarias.',
+                'Which resource or topic do you mean? Specify the entity and necessary constraints.')
+        # One server-owned resource scope, never the full history or an
+        # assistant/model guess. Keep the current literal instruction last.
+        query = reference+' '+query
+    if not 1 <= len(query) <= 240:
+        return clarify('resource.query_length',
+            '¿Puedes dividir la consulta o reformularla en hasta 240 caracteres conservando sus restricciones?',
+            'Can you split or rephrase the query within 240 characters while preserving its constraints?')
+    url = requirement.get('url')
+    return {'tool':'read' if url else 'search','arguments':{'query':query,'url':url}}
 
 
 def owned_bundle(previous, request, goal, now=None):
