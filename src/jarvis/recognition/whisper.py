@@ -15,6 +15,7 @@ import wave
 from jarvis.i18n import RESPONSE_LANGUAGE
 
 from jarvis.recognition.base import RecognitionError, Transcript
+from jarvis.recognition.usage import ChildUsage, THREADS
 
 MANIFEST = Path(__file__).resolve().parents[3] / 'config' / 'recognition.json'
 MAX_AUDIO_BYTES = 960128
@@ -88,7 +89,7 @@ class Whisper:
                 raise RecognitionError('recognition_timeout', 504)
         model = self.verify(budget)
         verification_seconds = time.monotonic()-started
-        child, peak = None, 0
+        child, usage = None, None
         try:
             with tempfile.TemporaryDirectory(prefix='jarvis-recognition-') as temporary:
                 directory = Path(temporary)
@@ -99,18 +100,14 @@ class Whisper:
                 budget()
                 command = [sys.executable, '-m', 'jarvis.recognition.worker', str(self.binary),
                     '--model', str(model), '--file', str(source), '--output-file', str(output),
-                    '--output-json', '--language', RESPONSE_LANGUAGE.get(), '--threads', '2', '--processors', '1',
+                    '--output-json', '--language', RESPONSE_LANGUAGE.get(), '--threads', str(THREADS), '--processors', '1',
                     '--no-gpu', '--no-prints', '--no-timestamps', '--no-fallback']
                 child = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                usage = ChildUsage(child)
                 try:
-                    while child.poll() is None:
+                    while usage.poll() is None:
                         budget()
-                        try:
-                            status = Path(f'/proc/{child.pid}/status').read_text()
-                            peak = max(peak, next(int(line.split()[1]) for line in status.splitlines() if line.startswith('VmHWM:')))
-                        except (OSError, StopIteration, ValueError):
-                            pass
                         time.sleep(.02)
                     budget()
                     if child.returncode:
@@ -130,10 +127,12 @@ class Whisper:
                         raise RecognitionError('recognition_invalid_result')
                     budget()
                     return Transcript(text, time.monotonic()-started, duration,
-                                      {'model':self.model, 'verify_seconds':verification_seconds, 'sampled_peak_rss_kib':peak or None})
+                                      {'model':self.model, 'verify_seconds':verification_seconds, **usage.document()})
                 finally:
-                    if child.poll() is None:
-                        child.kill()
-                    child.wait()  # Reap before TemporaryDirectory removes the WAV.
+                    usage.reap()  # Sample/reap before removing the WAV, also on cancellation.
+        except RecognitionError as error:
+            if usage:
+                error.metrics.update({'model':self.model,'verify_seconds':verification_seconds,**usage.document()})
+            raise
         except (OSError, ValueError, wave.Error, EOFError):
-            raise RecognitionError('recognition_failed') from None
+            raise RecognitionError('recognition_failed', metrics=usage.document() if usage else {}) from None
