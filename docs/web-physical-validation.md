@@ -40,8 +40,8 @@ for FILE in src/jarvis/core/adaptive.py src/jarvis/core/sessions.py src/jarvis/c
   LIVE_HASH=$(sudo docker exec "$BASE_WEB" python -c 'import hashlib,sys;print(hashlib.sha256(open("/app/"+sys.argv[1],"rb").read()).hexdigest())' "$FILE")
   test "$HOST_HASH" = "$LIVE_HASH"
 done
-read -r -p 'Rama aprobada de #57, #58, #59 o UI (codex/turn-visibility-recovery): ' BRANCH
-case "$BRANCH" in codex/web-resolution-efficiency|codex/source-obligations-recovery|codex/weather-country-contract|codex/turn-visibility-recovery|codex/search-engine-task-recovery|codex/voice-failure-child-metrics) ;; *) exit 1;; esac
+read -r -p 'Rama aprobada de la integración y sus correcciones: ' BRANCH
+case "$BRANCH" in codex/web-resolution-efficiency|codex/source-obligations-recovery|codex/weather-country-contract|codex/turn-visibility-recovery|codex/search-engine-task-recovery|codex/voice-failure-child-metrics|codex/coordinator-evaluation-reliability) ;; *) exit 1;; esac
 git fetch origin "$BRANCH"
 read -r -p 'SHA completo aprobado de esa rama: ' TARGET
 test "$(git rev-parse "origin/$BRANCH")" = "$TARGET"

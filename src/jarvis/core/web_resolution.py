@@ -68,6 +68,27 @@ def recovery(action, result, seen, required=False):
     return None
 
 
+def required_action(requirement, message):
+    """Repair a non-executing answer, not permissions or an already attempted lookup."""
+    from jarvis.core.request_frame import frame
+    view = frame(message)
+    if view.local:
+        return None
+    query = view.authority.strip(' ¿¡?!.,')
+    if requirement.get('resource'):
+        # The act/object has already been validated by RequestFrame. Keep its
+        # entire complement, including entity, date and other restrictions.
+        noun = re.search(r'\b(?:enlaces?|vínculos?|links?|urls?)\b', query, re.I)
+        if noun:
+            query = query[noun.end():].strip(' :')
+            query = re.sub(r'^(?:al?|de|to|for)\s+', '', query, flags=re.I)
+    query = ' '.join(query.split())
+    if not 1 <= len(query) <= 240:
+        return None  # No silent loss of constraints.
+    url = requirement.get('url')
+    return {'tool':'read' if url else 'search','arguments':{'query':query,'url':url}}
+
+
 def owned_bundle(previous, request, goal, now=None):
     now = time.time() if now is None else now
     bundle = (previous or {}).get('web_evidence')

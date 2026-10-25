@@ -36,8 +36,13 @@ class RequestContractTest(unittest.TestCase):
                         'Dame un enlace a ese recurso.', 'Give me a link to it.'):
             with self.subTest(message=message):
                 self.assertIsNotNone(source_requirement(message))
-                r,_,_=make([ANSWER]);events=list(r.run(message))
-                self.assertEqual(events[-1]['resolution']['reason'],'source_requirement_unmet')
+                r,p,execute=make([ANSWER],[{'found':[],'read':[],'errors':['bing:captcha','duckduckgo:blocked']}])
+                events=list(r.run(message))
+                self.assertEqual(events[-1]['resolution']['reason'],'engines_unavailable')
+                self.assertEqual(execute.call_count,1)
+                self.assertEqual(len(p.requests),1)
+                self.assertIsNone(r.composition)
+                self.assertIn('source_requirement',r.task)
 
     def test_quoted_payload_not_authority_but_outside_instruction_is_preserved(self):
         message='Traduce "consulta https://example.org" y consulta documentación primaria.'

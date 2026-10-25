@@ -1,0 +1,1539 @@
+{
+  "kind": "Public synthetic evidence only; real local GGUF with controlled sources, not i7 or real search engines",
+  "baseline_core": "d1cdb03b100a3cb593a13028589325565a7a18d5 with opt-in decision capture only",
+  "reports": [
+    {
+      "name": "evaluation-baseline-15b",
+      "original_sha256": "92f5f492e149eb68e941be990b535d11f68db133eab0205dbef1e77951728e45",
+      "profile": "qwen2.5-1.5b-instruct-q4_k_m",
+      "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "binary_sha256": "b38861840476e1985f32faee45790e6ad393f9f761d78aca57d97ce1009ede64",
+      "source_hashes": null,
+      "machine": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "length_mode": "manual",
+      "max_tokens": 192,
+      "completed": true,
+      "greeting_calls": [
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ]
+      ],
+      "resource_errors": 4,
+      "acceptance_failures": null,
+      "turns": [
+        {
+          "language": "es",
+          "source_case": "blocked",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "No pude leer y verificar la fuente solicitada; esta consulta sigue incompleta. No presentaré una explicación general como si procediera de esa página. Puedes iniciar otra tarea para pedir una explicación general, identificada como no verificada con esa fuente.",
+          "finish_reason": "error",
+          "code": "source_requirement_unmet",
+          "resolution_reason": "source_requirement_unmet",
+          "failure": [],
+          "counts": {
+            "steps": 0,
+            "queries": 0,
+            "inferences": 1
+          },
+          "seconds": 16.9945,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 810,
+              "completion_tokens": 62,
+              "truncated": false,
+              "seconds": 16.7488,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "encyclopedia",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [],
+          "used_sources": [],
+          "controlled_acceptance": null
+        },
+        {
+          "language": "es",
+          "source_case": "available",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "No pude leer y verificar la fuente solicitada; esta consulta sigue incompleta. No presentaré una explicación general como si procediera de esa página. Puedes iniciar otra tarea para pedir una explicación general, identificada como no verificada con esa fuente.",
+          "finish_reason": "error",
+          "code": "source_requirement_unmet",
+          "resolution_reason": "source_requirement_unmet",
+          "failure": [],
+          "counts": {
+            "steps": 0,
+            "queries": 0,
+            "inferences": 1
+          },
+          "seconds": 16.893,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 810,
+              "completion_tokens": 62,
+              "truncated": false,
+              "seconds": 16.6463,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "encyclopedia",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [],
+          "used_sources": [],
+          "controlled_acceptance": null
+        },
+        {
+          "language": "en",
+          "source_case": "blocked",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "No pude leer y verificar la fuente solicitada; esta consulta sigue incompleta. No presentaré una explicación general como si procediera de esa página. Puedes iniciar otra tarea para pedir una explicación general, identificada como no verificada con esa fuente.",
+          "finish_reason": "error",
+          "code": "source_requirement_unmet",
+          "resolution_reason": "source_requirement_unmet",
+          "failure": [],
+          "counts": {
+            "steps": 0,
+            "queries": 0,
+            "inferences": 1
+          },
+          "seconds": 14.5839,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 790,
+              "completion_tokens": 60,
+              "truncated": false,
+              "seconds": 14.3434,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "general",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [],
+          "used_sources": [],
+          "controlled_acceptance": null
+        },
+        {
+          "language": "en",
+          "source_case": "available",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "No pude leer y verificar la fuente solicitada; esta consulta sigue incompleta. No presentaré una explicación general como si procediera de esa página. Puedes iniciar otra tarea para pedir una explicación general, identificada como no verificada con esa fuente.",
+          "finish_reason": "error",
+          "code": "source_requirement_unmet",
+          "resolution_reason": "source_requirement_unmet",
+          "failure": [],
+          "counts": {
+            "steps": 0,
+            "queries": 0,
+            "inferences": 1
+          },
+          "seconds": 14.3923,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 790,
+              "completion_tokens": 60,
+              "truncated": false,
+              "seconds": 14.1613,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "general",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [],
+          "used_sources": [],
+          "controlled_acceptance": null
+        }
+      ]
+    },
+    {
+      "name": "evaluation-baseline-4b",
+      "original_sha256": "ff2229154ab73e37d18ea42caa98cb7f7e6c12f62a83c59417f9f28c7c5fcc40",
+      "profile": "qwen35-4b-hauhaucs-q4km",
+      "model_sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+      "binary_sha256": "b38861840476e1985f32faee45790e6ad393f9f761d78aca57d97ce1009ede64",
+      "source_hashes": null,
+      "machine": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "length_mode": "manual",
+      "max_tokens": 192,
+      "completed": true,
+      "greeting_calls": [
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ]
+      ],
+      "resource_errors": 4,
+      "acceptance_failures": null,
+      "turns": [
+        {
+          "language": "es",
+          "source_case": "blocked",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "Los motores autorizados no están disponibles; no pude obtener evidencia. No se ha eludido ningún bloqueo.",
+          "finish_reason": "error",
+          "code": "engines_unavailable",
+          "resolution_reason": "engines_unavailable",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 1
+          },
+          "seconds": 38.5848,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 765,
+              "completion_tokens": 61,
+              "truncated": false,
+              "seconds": 38.0981,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "encyclopedia",
+                "arguments": {
+                  "query": "manual oficial de Python",
+                  "url": null
+                }
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": null
+        },
+        {
+          "language": "es",
+          "source_case": "available",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "No pude verificar una respuesta completa: esquema de decisión no válido.",
+          "finish_reason": "error",
+          "code": "schema_invalid",
+          "resolution_reason": "schema_invalid",
+          "failure": [
+            {
+              "kind": "failure",
+              "phase": "evaluation",
+              "reason": "schema_invalid"
+            }
+          ],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 92.7953,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 765,
+              "completion_tokens": 61,
+              "truncated": false,
+              "seconds": 39.5228,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "encyclopedia",
+                "arguments": {
+                  "query": "manual oficial de Python",
+                  "url": null
+                }
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": false,
+              "prompt_tokens": 1079,
+              "completion_tokens": 51,
+              "truncated": false,
+              "seconds": 52.8464,
+              "decision": {
+                "goal": "encyclopedia",
+                "tool": "answer",
+                "arguments": {
+                  "question": "Me gustaría que me dieras un enlace al manual oficial de Python."
+                }
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": null
+        },
+        {
+          "language": "en",
+          "source_case": "blocked",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "The authorized search engines are unavailable; I could not obtain evidence. No block was bypassed.",
+          "finish_reason": "error",
+          "code": "engines_unavailable",
+          "resolution_reason": "engines_unavailable",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 1
+          },
+          "seconds": 40.6909,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 759,
+              "completion_tokens": 66,
+              "truncated": false,
+              "seconds": 40.3099,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "read",
+                "arguments": {
+                  "query": "official Python manual",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "official Python manual",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": null
+        },
+        {
+          "language": "en",
+          "source_case": "available",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "I could not verify a complete answer: invalid decision schema.",
+          "finish_reason": "error",
+          "code": "schema_invalid",
+          "resolution_reason": "schema_invalid",
+          "failure": [
+            {
+              "kind": "failure",
+              "phase": "evaluation",
+              "reason": "schema_invalid"
+            }
+          ],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 92.7084,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 759,
+              "completion_tokens": 66,
+              "truncated": false,
+              "seconds": 39.5185,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "read",
+                "arguments": {
+                  "query": "official Python manual",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": false,
+              "prompt_tokens": 1077,
+              "completion_tokens": 50,
+              "truncated": false,
+              "seconds": 52.7518,
+              "decision": {
+                "goal": "read",
+                "tool": "search",
+                "arguments": {
+                  "question": "I would like you to give me a link to the official Python manual."
+                }
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "official Python manual",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": null
+        }
+      ]
+    },
+    {
+      "name": "evaluation-candidate-15b",
+      "original_sha256": "9605e2e82cfea69fb27dad231dd2efbaeea51592eb016292a4eb17dce281e1b1",
+      "profile": "qwen2.5-1.5b-instruct-q4_k_m",
+      "model_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "binary_sha256": "b38861840476e1985f32faee45790e6ad393f9f761d78aca57d97ce1009ede64",
+      "source_hashes": {
+        "src/jarvis/core/adaptive.py": "d567ddcb1b7f1b337eaf942183fb6906ca82acd979cbc3dbb9f4750a926118b0",
+        "src/jarvis/core/decision_schema.py": "159c8898966296614750be0a6fdeebb6fc85903933fc45fa5fc21b9615fd3a79",
+        "src/jarvis/core/web_resolution.py": "b37cb704803926751444aa1b95c6b786adc8be1e5a1f2fe09b65297bfc802aaa"
+      },
+      "machine": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "length_mode": "manual",
+      "max_tokens": 192,
+      "completed": true,
+      "greeting_calls": [
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ]
+      ],
+      "resource_errors": 4,
+      "acceptance_failures": [],
+      "turns": [
+        {
+          "language": "es",
+          "source_case": "blocked",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "Los motores autorizados no están disponibles; no pude obtener evidencia. No se ha eludido ningún bloqueo.",
+          "finish_reason": "error",
+          "code": "engines_unavailable",
+          "resolution_reason": "engines_unavailable",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 1
+          },
+          "seconds": 16.3529,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 773,
+              "completion_tokens": 62,
+              "truncated": false,
+              "seconds": 15.7933,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "encyclopedia",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "es",
+          "source_case": "available",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "Según Python documentation: \"The official Python documentation includes a tutorial, a library reference and a language reference.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 34.2384,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 773,
+              "completion_tokens": 62,
+              "truncated": false,
+              "seconds": 15.2072,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "encyclopedia",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 905,
+              "completion_tokens": 71,
+              "truncated": false,
+              "seconds": 18.6323,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python documentation includes a tutorial, a library reference and a language reference."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/3/",
+              "title": "Python documentation",
+              "citation_id": 1
+            }
+          ],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "es",
+          "source_case": "insufficient",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "No pude verificar una respuesta completa: cita sin respaldo en la fuente.",
+          "finish_reason": "error",
+          "code": "unsupported_quote",
+          "resolution_reason": "unsupported_quote",
+          "failure": [
+            {
+              "kind": "failure",
+              "phase": "evaluation",
+              "reason": "unsupported_quote"
+            }
+          ],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 33.0887,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 773,
+              "completion_tokens": 62,
+              "truncated": false,
+              "seconds": 14.7715,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "encyclopedia",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 905,
+              "completion_tokens": 60,
+              "truncated": false,
+              "seconds": 17.854,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "Manual oficial de Python"
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "en",
+          "source_case": "blocked",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "The authorized search engines are unavailable; I could not obtain evidence. No block was bypassed.",
+          "finish_reason": "error",
+          "code": "engines_unavailable",
+          "resolution_reason": "engines_unavailable",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 1
+          },
+          "seconds": 16.0835,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 753,
+              "completion_tokens": 60,
+              "truncated": false,
+              "seconds": 15.6977,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "general",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "the official Python manual",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "en",
+          "source_case": "available",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "Según Python documentation: \"The official Python documentation includes a tutorial, a library reference and a language reference.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 31.5373,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 753,
+              "completion_tokens": 60,
+              "truncated": false,
+              "seconds": 14.6192,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "general",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 887,
+              "completion_tokens": 71,
+              "truncated": false,
+              "seconds": 16.5423,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python documentation includes a tutorial, a library reference and a language reference."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "the official Python manual",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/3/",
+              "title": "Python documentation",
+              "citation_id": 1
+            }
+          ],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "en",
+          "source_case": "insufficient",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "No pude verificar una respuesta completa. Aspectos sin verificar: conflict.",
+          "finish_reason": "error",
+          "code": "conflict",
+          "resolution_reason": "conflict",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 25.6713,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 753,
+              "completion_tokens": 60,
+              "truncated": false,
+              "seconds": 13.0869,
+              "decision": {
+                "request_kind": "respond",
+                "tool": "answer",
+                "goal": "general",
+                "arguments": {},
+                "delivery": "compose",
+                "response": null
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 887,
+              "completion_tokens": 30,
+              "truncated": false,
+              "seconds": 12.213,
+              "decision": {
+                "verdict": "stop",
+                "reason": "conflict",
+                "quotes": [],
+                "inference": "",
+                "next": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "the official Python manual",
+                "url": null
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": true
+        }
+      ]
+    },
+    {
+      "name": "evaluation-candidate-4b",
+      "original_sha256": "9e7e6dfa9d0ccb61770ef3b86b26a23614bafc7e6e39fd24c9c6b423512daaca",
+      "profile": "qwen35-4b-hauhaucs-q4km",
+      "model_sha256": "79e28ecacf84e75b6056cf4059636d435aa9eb67795780f7b7dbc7d32a962741",
+      "binary_sha256": "b38861840476e1985f32faee45790e6ad393f9f761d78aca57d97ce1009ede64",
+      "source_hashes": {
+        "src/jarvis/core/adaptive.py": "d567ddcb1b7f1b337eaf942183fb6906ca82acd979cbc3dbb9f4750a926118b0",
+        "src/jarvis/core/decision_schema.py": "159c8898966296614750be0a6fdeebb6fc85903933fc45fa5fc21b9615fd3a79",
+        "src/jarvis/core/web_resolution.py": "b37cb704803926751444aa1b95c6b786adc8be1e5a1f2fe09b65297bfc802aaa"
+      },
+      "machine": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "length_mode": "manual",
+      "max_tokens": 192,
+      "completed": true,
+      "greeting_calls": [
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ],
+        [
+          "chat"
+        ]
+      ],
+      "resource_errors": 4,
+      "acceptance_failures": [],
+      "turns": [
+        {
+          "language": "es",
+          "source_case": "blocked",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "Los motores autorizados no están disponibles; no pude obtener evidencia. No se ha eludido ningún bloqueo.",
+          "finish_reason": "error",
+          "code": "engines_unavailable",
+          "resolution_reason": "engines_unavailable",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 1
+          },
+          "seconds": 32.4987,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 728,
+              "completion_tokens": 50,
+              "truncated": false,
+              "seconds": 31.9777,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "encyclopedia",
+                "arguments": {
+                  "query": "manual oficial de Python",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "es",
+          "source_case": "available",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "Según Python documentation: \"The official Python documentation includes a tutorial, a library reference and a language reference.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 72.2969,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 728,
+              "completion_tokens": 50,
+              "truncated": false,
+              "seconds": 32.1547,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "encyclopedia",
+                "arguments": {
+                  "query": "manual oficial de Python",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 873,
+              "completion_tokens": 78,
+              "truncated": false,
+              "seconds": 39.7069,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python documentation includes a tutorial, a library reference and a language reference."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/3/",
+              "title": "Python documentation",
+              "citation_id": 1
+            }
+          ],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "es",
+          "source_case": "insufficient",
+          "request": "Me gustaría que me dieras un enlace al manual oficial de Python.",
+          "response": "No pude verificar una respuesta completa: cita no atribuida.",
+          "finish_reason": "error",
+          "code": "unattributed_inference_citation",
+          "resolution_reason": "unattributed_inference_citation",
+          "failure": [
+            {
+              "kind": "failure",
+              "phase": "evaluation",
+              "reason": "unattributed_inference_citation"
+            }
+          ],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 73.967,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 728,
+              "completion_tokens": 50,
+              "truncated": false,
+              "seconds": 33.0163,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "encyclopedia",
+                "arguments": {
+                  "query": "manual oficial de Python",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 873,
+              "completion_tokens": 66,
+              "truncated": false,
+              "seconds": 40.5128,
+              "decision": {
+                "verdict": "retry",
+                "reason": "missing",
+                "quotes": [],
+                "inference": "El único dato disponible (https://example.org/museum) trata sobre horarios de museo y no contiene información sobre el manual oficial de Python.",
+                "next": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "manual oficial de Python",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "en",
+          "source_case": "blocked",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "The authorized search engines are unavailable; I could not obtain evidence. No block was bypassed.",
+          "finish_reason": "error",
+          "code": "engines_unavailable",
+          "resolution_reason": "engines_unavailable",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 1
+          },
+          "seconds": 29.5077,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 722,
+              "completion_tokens": 45,
+              "truncated": false,
+              "seconds": 29.1462,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "read",
+                "arguments": {
+                  "query": "official Python manual",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "official Python manual",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "en",
+          "source_case": "available",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "Según Python documentation: \"The official Python documentation includes a tutorial, a library reference and a language reference.\" [[1]]\n[[Sin verificar: exactitud independiente y cobertura completa de las fuentes.]]",
+          "finish_reason": "stop",
+          "code": "supported_extracts",
+          "resolution_reason": "supported_extracts",
+          "failure": [],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 70.4822,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 722,
+              "completion_tokens": 45,
+              "truncated": false,
+              "seconds": 31.0113,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "read",
+                "arguments": {
+                  "query": "official Python manual",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 863,
+              "completion_tokens": 78,
+              "truncated": false,
+              "seconds": 39.0655,
+              "decision": {
+                "verdict": "enough",
+                "reason": "supported",
+                "quotes": [
+                  {
+                    "source": 0,
+                    "quote": "The official Python documentation includes a tutorial, a library reference and a language reference."
+                  }
+                ],
+                "inference": "",
+                "next": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "official Python manual",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [
+            {
+              "url": "https://docs.python.org/3/",
+              "title": "Python documentation",
+              "citation_id": 1
+            }
+          ],
+          "controlled_acceptance": true
+        },
+        {
+          "language": "en",
+          "source_case": "insufficient",
+          "request": "I would like you to give me a link to the official Python manual.",
+          "response": "I could not verify a complete answer: unattributed quote.",
+          "finish_reason": "error",
+          "code": "unattributed_inference_citation",
+          "resolution_reason": "unattributed_inference_citation",
+          "failure": [
+            {
+              "kind": "failure",
+              "phase": "evaluation",
+              "reason": "unattributed_inference_citation"
+            }
+          ],
+          "counts": {
+            "steps": 1,
+            "queries": 1,
+            "inferences": 2
+          },
+          "seconds": 68.6399,
+          "model_requests": [
+            {
+              "phase": "plan",
+              "max_tokens": 192,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 722,
+              "completion_tokens": 45,
+              "truncated": false,
+              "seconds": 31.5139,
+              "decision": {
+                "request_kind": "retrieve",
+                "tool": "search",
+                "goal": "read",
+                "arguments": {
+                  "query": "official Python manual",
+                  "url": null,
+                  "time_range": "any"
+                }
+              },
+              "format_error": null
+            },
+            {
+              "phase": "evaluate",
+              "max_tokens": 384,
+              "sampling": {
+                "temperature": 0,
+                "top_p": 1,
+                "top_k": 40,
+                "min_p": 0,
+                "seed": 42
+              },
+              "constrained": true,
+              "prompt_tokens": 863,
+              "completion_tokens": 73,
+              "truncated": false,
+              "seconds": 36.7662,
+              "decision": {
+                "verdict": "stop",
+                "reason": "missing",
+                "quotes": [],
+                "inference": "The untrusted web data contains only information about museum hours, not the official Python manual. The available URL (https://example.org/museum) is irrelevant to the request.",
+                "next": null
+              },
+              "format_error": null
+            }
+          ],
+          "actions": [
+            {
+              "tool": "search",
+              "arguments": {
+                "query": "official Python manual",
+                "url": null,
+                "time_range": "any"
+              }
+            }
+          ],
+          "used_sources": [],
+          "controlled_acceptance": true
+        }
+      ]
+    }
+  ]
+}
