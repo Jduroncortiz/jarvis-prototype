@@ -140,8 +140,9 @@ lectura de la URL autorizada o una búsqueda del objeto solicitado. No envía to
 el historial; no recorta restricciones de una consulta larga. La propuesta pasa
 otra vez por validación, permisos, cuotas, ciclos y el mismo plazo. No usa una
 inferencia de reparación ni añade presupuesto. Una lectura fallida no se
-reinicia automáticamente por proponer answer. Una tarea heredada sin referencia
-resuelta tampoco habilita esta vía. Conversación, creación y transformación de
+reinicia automáticamente por proponer answer. La mera obligación heredada sin
+una operación explícita del turno actual tampoco habilita esta vía.
+Conversación, creación y transformación de
 texto proporcionado conservan sus rutas sin consulta obligatoria.
 
 El diagnóstico privado registra la evaluación estructurada antes de validarla,
@@ -169,6 +170,38 @@ wait_observation_unavailable. CPU ausente=null; una muestra válida cero=0.0.
 No se deduce OOM ni límite CPU sólo de SIGKILL. Ocho pruebas Linux, 2,261 s:
 incluyen señal controlada, muestra ausente/cero, cancelación sin reap implícito,
 recogida anticipada y API autenticada. No son Whisper real ni aceptación del i7.
+Las dos nuevas regresiones fallan contra ChildUsage de #62:
+[traceback controlado conservado](diagnostic-evidence/usage-race-before.txt).
+No se presentan como reproducción de los dos fallos originales del usuario.
+
+## Validación automatizada final
+
+- Seis regresiones nuevas fallaban sobre el núcleo base, antes de modificarlo.
+- 61 focalizadas correctas, 51,943s: evaluación, continuidad, conversación sin
+  consulta obligatoria, API autenticada, fuentes/procedencia, permisos y Compose.
+- Primera suite integrada:512 pruebas,4 errores de subcasos en una fixture antigua
+  que no preparaba ninguna respuesta de herramienta,3 omitidas,457,892s.
+  Se conserva `.validation/evaluation-suite-final.log`; no se presenta como verde.
+  Se actualizó esa fixture para comprobar una consulta acotada, obligación de
+  fuente persistente y rechazo explícito tras motores bloqueados, sin generación
+  sin respaldo. No se cambió el código de producción para ocultar esos errores.
+- Suite final: **512 pruebas,509 correctas y3 omitidas,468,940s**. Omisiones:
+  symlink Windows sin privilegios y dos pruebas específicas de Linux. Las ocho
+  pruebas de CPU/API sí pasan en Linux Docker (2,261s). Registro local completo:
+  `.validation/evaluation-suite-confirmed.log`, sin sobrescribir el anterior.
+- Compose HTTP/HTTPS,11 overlays versionados e identidad de almacén sintética,
+  correcto. El overlay12 privado y `.env.local` real no se han leído ni validado
+  aquí. Sintaxis de todos los bloques Bash de ambas guías y diff --check correctos.
+- No hubo abortos HTTP Windows en esta suite; **no** diagnostica ni resuelve los
+  abortos históricos. Origin/CSRF no se relajaron. Se conserva el diagnóstico
+  previo de #62. Los fallos originales de CPU aportados por el usuario siguen
+  pendientes de reproducir con su entorno/tracebacks.
+
+La API autenticada se prueba con proveedor/herramientas controlados. Los dos
+GGUF reales se ejecutan en un probe Docker local con Sessions y llama-server
+por HTTP, no como despliegue Compose completo. No se ejecutó una nueva prueba de
+navegador, Piper/Whisper reales ni hardware i7 en esta corrección. Sus pruebas
+controladas de aislamiento, streaming, cancelación y voz sí están en la suite.
 
 ## Reproducción y actualización física pendiente
 
@@ -213,6 +246,26 @@ con las mismas opciones (auto y manual192). La guía conserva los **12 overlays
 reales y su orden**, `.env.local`, sudo, CA/HTTPS, cuentas, preferencias,
 historial, modelos, voces y reconocimiento. No inferir entorno desde etiquetas.
 Respaldar estado/registro/dotenv/overlays/CA e imágenes y anotar BASE/TARGET.
+
+Además del corpus común, repetir exactamente por perfil en la misma sesión
+autenticada HTTPS de una cuenta de evaluación, navegación automática y
+manual192, antes/después (dos conversaciones independientes):
+
+- ES: `Hola` → `Me gustaría que me dieras un enlace al manual oficial de Python.`
+- EN: `Hello` → `I would like you to give me a link to the official Python manual.`
+
+Registrar idioma de respuesta configurado y mantenerlo igual entre tandas.
+Exportar el diagnóstico privado de cada turno y comprobar en el navegador que
+la cita abre la URL guardada de la página realmente leída; no basta la etiqueta
+de motor o un HTTP200. Registrar entidad/objetivo actual, decisiones,
+plan/evaluate/revise, tokens, truncamientos/timeouts, pasos y consultas, tiempos
+de herramienta y total por separado. Identificar fuentes encontradas, leídas y
+utilizadas; no llamar éxito a un resultado sin evidencia. Fallos reales de motor
+deben conservar su origen y no fabricar recursos ni reenviar mensajes.
+Guardar el SHA contrastado en host/contenedores, no deducirlo de una captura.
+Cambiar el perfil global sólo entre tandas, explícitamente por el administrador,
+sin generaciones de otras cuentas en curso. Comprobar también los negativos
+de enlaces como tema y traducción de texto con URLs, sin consultas externas.
 
 Desde una instalación ya contrastada en el head de #62, esta corrección sólo
 requiere construir/recrear jarvis-web. En el paso3 de la guía, conservar checkout,
