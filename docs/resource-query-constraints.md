@@ -56,6 +56,86 @@ En este entorno, contraste local Linux Docker previo a editar producción:
 8 pruebas correctas,2,153s. No reproduce ni invalida aquellos tres fallos. Quedan
 pendientes de reproducir en su entorno; no se deduce la causa por SIGKILL.
 
+## Resultados de esta corrección
+
+[Evidencia sintética reproducible](../evaluation/resource-query-constraints.json):
+antes/después de la API, decisiones de ambos GGUF, consultas efectivamente
+ejecutadas, fuentes utilizadas, tokens y tiempos por fase. Incluye hashes de los
+informes originales, que siguen intactos. No contiene transcripciones privadas.
+
+API con proveedor/herramientas controlados: antes las dos consultas perdían el
+prefijo y devolvían200/stop; después consultan literalmente:
+
+```text
+Solo de Python 2.7 y en español. Dame un enlace al manual oficial.
+For Python 2.7 only, in English. Give me a link to the official manual.
+```
+
+Se comprobó también search válido pero incompleto, restricciones antes/después,
+fechas/negaciones, NFC/NFD, cita de URLs como datos, límite tras añadir contexto,
+recarga SQLite, caducidad/cambio de tarea, procedencia manipulada y aislamiento
+entre cuentas/conversaciones. Las expectativas antiguas de buscar «ese recurso»
+sin referente se cambian a aclaración **sin ejecución**, no a una respuesta
+inventada; la obligación de fuente sigue persistida. Los negativos de conversación,
+creación, traducción y enlaces como tema permanecen correctos.
+
+- 11 pruebas nuevas correctas,14,275s. Antes del arreglo:3 pruebas/4 fallos de
+  aserción; variante de transformación con prefijo:1 fallo conservado antes de
+  corregir RequestFrame. Primer foco amplio detectó14 expectativas antiguas
+  (referencias sin resolver y longitud) incompatibles con la aclaración requerida;
+  tras ajustar esas expectativas,63 pruebas correctas,78,593s. No se alteraron
+  los negativos ni se aceptó generación sin evidencia para aprobar.
+- Suite completa final: **523 pruebas,520 correctas y3 omitidas,526,474s**.
+  Omisiones Windows: symlink sin privilegios y dos casos específicos Linux.
+  El contraste de reconocimiento se ejecutó aparte en Linux Docker:8 correctas.
+  No se cambiaron sus aserciones; los **tres fallos aportados por el usuario**
+  quedan separados y pendientes de reproducir, no convertidos en omisiones.
+- Compose HTTP/HTTPS y guía con11 overlays versionados correctos en la suite,
+  identidad de almacén sintética. Overlay12 privado y dotenv real no validados
+  por el agente. Sintaxis Bash y diff --check correctos. Los abortos HTTP Windows
+  históricos no aparecieron aquí, pero no se declaran diagnosticados o resueltos.
+
+### Ambos GGUF reales locales
+
+i9-12900H, Docker/WSL2, mismo binario fijado y GGUF verificados, contexto2048,
+plantillas/muestreo existentes, manual192;4CPU y6/8GiB según perfil, sin GPU ni
+red. Un solo GGUF cargado a la vez. Hubo suite concurrente: **no benchmark ni
+comparación de aceleración**. Los hashes de los cuatro módulos medidos coinciden
+con el núcleo publicado en18b2630; después sólo se añaden informes/documentación.
+
+16 turnos finales:8 saludos y8 peticiones de recurso. Los ocho positivos
+(originales ES/EN y restricciones antepuestas, por ambos perfiles) obtienen una
+cita de la fuente controlada correspondiente. En los cuatro antepuestos, la
+consulta conserva entidad, versión, idioma y exclusividad. La fuente controlada
+también declara Python2.7 y el idioma adecuado: no se reutiliza el documento3.x
+para dar la muestra por buena. Son fuentes simuladas, no peticiones a esos sitios.
+
+| Perfil | Caso | Tokens plan entrada/salida | Tokens evaluate entrada/salida | Total s |
+| --- | --- | --- | --- | --- |
+| 1,5B | ES original | 773/62 | 917/71 | 36,1766 |
+| 1,5B | EN original | 753/60 | 897/71 | 33,0487 |
+| 1,5B | ES antepuesto | 779/55 | 948/86 | 35,2464 |
+| 1,5B | EN antepuesto | 768/57 | 927/78 | 33,1293 |
+| 4B | ES original | 728/50 | 882/78 | 79,4274 |
+| 4B | EN original | 722/45 | 874/78 | 74,2992 |
+| 4B | ES antepuesto | 740/66 | 908/90 | 79,0476 |
+| 4B | EN antepuesto | 737/48 | 904/85 | 78,0416 |
+
+Todas las peticiones finales:una consulta lógica, plan+evaluate, cero context/
+revise, sin inferencia de reparación adicional. Todos los saludos:generación
+solamente. Cero truncamientos/timeouts en estas16 muestras; se conservan como
+campos explícitos. La primera tanda1,5B previa al ajuste de texto aportado también
+se conserva localmente (8 turnos,4 positivos correctos); no sustituye la tanda
+final sobre los cuatro módulos corregidos.
+
+Persisten los fallos semánticos/lingüísticos anteriores de #63 documentados en su
+informe histórico: esta tanda positiva no demuestra resuelta la evaluación ante
+evidencia insuficiente ni las plantillas EN que siguen parcialmente en español.
+Las referencias sin cápsula verificable piden reformular en lugar de inferir un
+destino. No se promete resolver cualquier anáfora ni aceptar calidad universal.
+Sin navegador/Piper/Whisper reales nuevos, integración Compose completa ni i7.
+Aceptación física, motores externos reales y rendimiento siguen pendientes.
+
 ## Reproducir y actualizar
 
 ```bash
