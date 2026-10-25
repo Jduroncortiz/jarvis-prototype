@@ -38,7 +38,7 @@ def source_requirement(message):
     return {'kind': plan['tool'], 'url': args.get('url'), 'origin': 'user_request', 'resource': view.resource}
 
 
-def recovery(action, result, seen):
+def recovery(action, result, seen, required=False):
     if result.get('read'):
         return None
     errors = [e for e in result.get('errors', []) if isinstance(e,str)]
@@ -53,7 +53,12 @@ def recovery(action, result, seen):
             if identity(candidate) not in seen and entry['url'] != action['arguments'].get('url'):
                 return candidate
     if action['tool'] == 'search':
+        # With no external obligation, an empty result may be a wrongly chosen
+        # tool for a conversational request. Preserve semantic reclassification.
         requested = action['arguments'].get('engine','both')
+        if not required and ((requested == 'both' and not {'bing','duckduckgo'} <= failed)
+                             or (requested != 'both' and requested not in failed)):
+            return None
         attempted = set(result.get('engines_selected', [])) | set(result.get('engines_attempted', []))
         attempted.update(('bing','duckduckgo') if requested == 'both' else (requested,))
         for other in ('bing','duckduckgo'):

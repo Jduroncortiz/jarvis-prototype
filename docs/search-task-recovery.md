@@ -18,6 +18,9 @@ La recuperación técnica usa solamente alternativas ya autorizadas y la misma
 consulta, plazo y cuotas. Sin páginas ni alternativa termina explícitamente;
 no consume una revisión semántica para describir un CAPTCHA o una lista vacía.
 Contenido leído pero irrelevante/contradictorio conserva evaluación semántica.
+Si no existe obligación externa, una búsqueda vacía puede provenir de una
+clasificación equivocada: se conserva la revisión semántica que permite answer,
+sin temas especiales ni búsqueda obligatoria para conversación/creación.
 
 Un saludo completo, sin otra solicitud, puede ir a generación sin planificación.
 No instala un atajo permanente: cada turno posterior se evalúa de nuevo. Una
@@ -79,9 +82,17 @@ Expected: HTTP 403; observed: client transport aborted before headers.
 
 Compose validado por `test_library_compose` en ambas variantes (HTTP/HTTPS), con
 identidad de almacén sintética, no dotenv privado. `git diff --check` correcto.
-Las pasadas previas conservaron un fallo de expectativa obsoleta: buscaban una
-revisión/ciclo LLM después de búsqueda vacía; ahora se exige parada técnica sin
-inferencia. No se ha eliminado la protección de ciclos ni el test de controles.
+Una primera suite integrada conservó 498 pruebas: 7 fallos y 2 omitidas,
+472,149 s. Detectó una parada técnica demasiado amplia que impedía reclasificar
+una herramienta errónea a conversación/meteorología, y una expectativa de JSON
+que no incluía la nueva procedencia. Se corrigió el alcance: sólo se omite la
+revisión semántica vacía cuando existe obligación externa o el fallo de los
+motores seleccionados está demostrado. Se restauran sin cambios las expectativas
+anteriores de ciclos y reclasificación; SafeSearch sigue comprobándose a cero.
+32 pruebas focalizadas posteriores correctas, 28,274 s. Tanda final ampliada:
+61 correctas, 64,076 s (incluye neutralidad, reclasificación a meteorología,
+continuidad y recuperación web). Suite integrada final en el PR dependiente.
+No se ha eliminado la protección de ciclos ni el test de controles.
 
 `engines_requested` describe la selección de Jarvis; `engines_selected`, la del
 parser de SearXNG; `engines_dispatched`, los procesadores despachados por upstream.

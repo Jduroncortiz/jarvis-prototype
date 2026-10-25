@@ -922,7 +922,7 @@ class Resolver:
                 if any(self.budget.counts[n] >= self.budget.limits[n] for n in ('steps', 'queries')):
                     raise Exhausted('Límite de acciones agotado.')
                 from jarvis.core.web_resolution import recovery
-                technical = recovery(action,result,self.seen)
+                technical = recovery(action,result,self.seen,required=bool(self.source_requirement))
                 if isinstance(technical,str):
                     self.reply = ('Los motores autorizados no están disponibles; no pude obtener evidencia. No se ha eludido ningún bloqueo.'
                         if technical == 'engines_unavailable' else

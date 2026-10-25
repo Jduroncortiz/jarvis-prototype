@@ -17,7 +17,7 @@ class TechnicalRecoveryTest(unittest.TestCase):
         for errors in ([], ['bing:captcha'], ['duckduckgo:captcha']):
             with self.subTest(errors=errors):
                 action = search('public synthetic song', 'bing')
-                result = recovery(action, {'found':[], 'read':[], 'errors':errors}, set())
+                result = recovery(action, {'found':[], 'read':[], 'errors':errors}, set(), required=True)
                 self.assertIsInstance(result, dict)
                 self.assertEqual(result['arguments']['engine'], 'duckduckgo')
 
