@@ -23,6 +23,30 @@ os.environ['SEARXNG_SETTINGS_PATH'] = '/etc/searxng/settings.yml'
 os.environ['SEARXNG_DEBUG'] = 'false'
 
 from searx.webapp import app as search_app  # noqa: E402
+from searx import search  # noqa: E402
+from flask import g  # noqa: E402
+
+
+class ObservedSearch(search.SearchWithPlugins):
+    def _get_requests(self):
+        g.jarvis_selected = sorted({ref.name for ref in self.search_query.engineref_list})
+        requests, timeout = super()._get_requests()
+        g.jarvis_dispatched = sorted({entry[0] for entry in requests})
+        return requests, timeout
+
+
+# One pinned upstream API; per-request metadata contains names only, not queries.
+search.SearchWithPlugins = ObservedSearch
+
+
+@search_app.after_request
+def engine_metadata(response):
+    if response.is_json and response.status_code == 200:
+        document = response.get_json()
+        document['jarvis_engines'] = {'selected': getattr(g, 'jarvis_selected', []),
+                                     'dispatched': getattr(g, 'jarvis_dispatched', [])}
+        response.set_data(search_app.json.dumps(document))
+    return response
 
 
 def app(environ, start_response):

@@ -41,7 +41,7 @@ for FILE in src/jarvis/core/adaptive.py src/jarvis/core/sessions.py src/jarvis/c
   test "$HOST_HASH" = "$LIVE_HASH"
 done
 read -r -p 'Rama aprobada de #57, #58, #59 o UI (codex/turn-visibility-recovery): ' BRANCH
-case "$BRANCH" in codex/web-resolution-efficiency|codex/source-obligations-recovery|codex/weather-country-contract|codex/turn-visibility-recovery) ;; *) exit 1;; esac
+case "$BRANCH" in codex/web-resolution-efficiency|codex/source-obligations-recovery|codex/weather-country-contract|codex/turn-visibility-recovery|codex/search-engine-task-recovery|codex/voice-failure-child-metrics) ;; *) exit 1;; esac
 git fetch origin "$BRANCH"
 read -r -p 'SHA completo aprobado de esa rama: ' TARGET
 test "$(git rev-parse "origin/$BRANCH")" = "$TARGET"

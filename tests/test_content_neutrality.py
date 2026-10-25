@@ -200,7 +200,9 @@ class SearchContentPreferenceTest(unittest.TestCase):
         self.assertEqual(client.post.call_args.kwargs['data']['safesearch'], '0')
         self.assertEqual(client.post.call_args.kwargs['data']['language'], 'en-US')
         self.assertEqual(client.post.call_args.kwargs['data']['time_range'], 'day')
-        self.assertEqual(json.loads(output.getvalue()), {'results': [], 'jarvis_engine_seconds':{'bing':.02}})
+        self.assertEqual(json.loads(output.getvalue()), {'results': [], 'jarvis_engine_seconds':{'bing':.02},
+                         'jarvis_engines':{'requested':['duckduckgo','bing']}})
+        self.assertNotIn('categories',client.post.call_args.kwargs['data'])
         self.assertRegex(Path('config/searxng/settings.yml').read_text(), r'(?m)^  safe_search: 0$')
 
     def test_html_backend_requests_safesearch_off(self):

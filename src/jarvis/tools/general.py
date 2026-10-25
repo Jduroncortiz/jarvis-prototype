@@ -133,6 +133,17 @@ class SearXNG:
             if not isinstance(document, dict) or not isinstance(document.get('results'), list):
                 raise WebError('search_invalid_response')
             errors = []
+            requested = ['duckduckgo','bing'] if engine == 'both' else [engine]
+            metadata = document.get('jarvis_engines', {})
+            def names(key):
+                value = metadata.get(key, []) if isinstance(metadata, dict) else []
+                return sorted({n for n in value if n in ('duckduckgo','bing')}) if isinstance(value, list) else []
+            selected, dispatched = names('selected'), names('dispatched')
+            selection_mismatch = bool(selected and set(selected) != set(requested))
+            if selection_mismatch:
+                errors.append('search_engine_selection_mismatch')
+            if document.get('jarvis_error') == 'search_job_failed':
+                errors.append('search_job_failed')
             for entry in document.get('unresponsive_engines', [])[:8]:
                 if isinstance(entry, (tuple, list)) and len(entry) >= 2 and entry[0] in ('duckduckgo', 'bing'):
                     reason = str(entry[1]).lower()
@@ -140,7 +151,7 @@ class SearXNG:
                         word in reason for word in ('denied', '429', '403', 'too many')) else 'engine_error'
                     errors.append(entry[0] + ':' + category)
             found, seen = [], set()
-            for entry in document['results'][:10]:
+            for entry in ([] if selection_mismatch else document['results'][:10]):
                 if not isinstance(entry, dict) or not isinstance(entry.get('title'), str):
                     continue
                 try:
@@ -160,7 +171,9 @@ class SearXNG:
             timing = document.get('jarvis_engine_seconds', {})
             timing = {k:round(v,4) for k,v in timing.items() if k in ('bing','duckduckgo') and type(v) in (int,float)
                       and math.isfinite(v) and 0 <= v <= 10} if isinstance(timing, dict) else {}
-            return {'found': found, 'errors': errors, 'partial': bool(errors), 'engine': 'SearXNG', 'engine_seconds':timing}
+            return {'found': found, 'errors': errors, 'partial': bool(errors), 'engine': 'SearXNG', 'engine_seconds':timing,
+                    'engines_requested':requested, 'engines_selected':selected, 'engines_attempted':dispatched,
+                    'engine_observation':'upstream_dispatch' if isinstance(metadata,dict) and 'dispatched' in metadata else 'unavailable'}
         except (OSError, HTTPException, ValueError, TypeError, RecursionError) as error:
             guard.remaining()
             if isinstance(error, WebError):
@@ -333,7 +346,10 @@ def general_lookup(query, url, deadline, cancel=None, cache=None, partition=None
             'search_cached': search.get('cached', False),
             'search_options':params, 'engines_skipped':skipped,
             'read_attempted_urls':attempted,
-            'engines_attempted':list(names) if url is None and not search.get('cached') else [],
+            'engines_requested':list(requested) if url is None else [],
+            'engines_selected':search.get('engines_selected', []),
+            'engines_attempted':search.get('engines_attempted', []) if not search.get('cached') else [],
+            'engine_observation':search.get('engine_observation', 'unavailable'),
             'timing':{'search_wall_seconds':round(search_seconds,4), 'engine_seconds':search.get('engine_seconds', {}),
                       'read_wall_seconds':round(time.monotonic()-read_started,4), 'workers':workers,
                       'http_requests':6-http_budget.remaining, 'max_parallel_reads':2,
