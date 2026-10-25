@@ -37,8 +37,21 @@ def starts_new_request(message):
 
 def greeting(message):
     """Only a complete greeting, never a prefix of a substantive request."""
-    text = normalize(message).strip(' ¿¡?!.,')
-    return bool(re.fullmatch(r'hola|buenos dias|buenas tardes|buenas noches|hello|hi|hey|good morning|good afternoon|good evening', text))
+    text = normalize(message).strip()
+    start = re.match(r'(?:hola|buenos dias|buenas tardes|buenas noches|hello|hi|hey|good morning|good afternoon|good evening)\b',text)
+    if not start:
+        return False
+    tail = text[start.end():]
+    # Optional comma-delimited vocative. Never rewrite the stored transcript or
+    # interpret an addressed name as an alias of Jarvis.
+    tail = re.sub(r'^\s*,?\s*[^\W\d_]{1,32}\s*,(?=\s*[¿?¡!]*\s*(?:que|como|how|si|yes)\b)', ' ', tail)
+    rest = re.sub(r'[^\w\s]', ' ', tail).split()
+    if not rest:
+        return True
+    # A bounded courtesy clause, not an arbitrary suffix after "hello".
+    courtesy = {'que','tal','como','estas','esta','estais','va','van','todo','te','encuentras','hoy','si','yes',
+                'how','are','you','doing','is','everything','going','today'}
+    return len(rest)<=10 and bool({'que','como','how'} & set(rest)) and set(rest)<=courtesy
 
 
 def authored_route(message, conversation, initial=None, selected=None):

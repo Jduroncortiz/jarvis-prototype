@@ -13,6 +13,22 @@ from test_resource_request import RecordingProvider
 
 
 class TechnicalRecoveryTest(unittest.TestCase):
+    def test_indirect_retrieval_without_source_flag_uses_single_engine_alternative(self):
+        from jarvis.core.web_resolution import source_requirement
+        for message in ('Me gustaría que buscaras un recurso público con esas palabras.',
+                        'I would like you to look up a public resource with those words.'):
+            self.assertIsNone(source_requirement(message))
+            for errors in ([],['duckduckgo:captcha']):
+                provider=Decisions([])
+                tools=Mock(side_effect=[{'found':[],'read':[],'errors':errors},
+                                        {'found':[],'read':[],'errors':[]}])
+                resolver=Resolver(provider,tools,Mock(),lambda:None,Mock(),
+                    {'steps':3,'queries':3,'inferences':3},'owned',time.monotonic()+10)
+                events=list(resolver.run(message,initial=search('public synthetic resource','bing')))
+                self.assertEqual([c.args[0]['arguments']['engine'] for c in tools.call_args_list],['bing','duckduckgo'])
+                self.assertEqual(provider.requests,[])
+                self.assertEqual(events[-1]['resolution']['reason'],'no_search_content')
+
     def test_empty_selected_engine_tries_other_without_revision(self):
         for errors in ([], ['bing:captcha'], ['duckduckgo:captcha']):
             with self.subTest(errors=errors):
@@ -23,8 +39,12 @@ class TechnicalRecoveryTest(unittest.TestCase):
 
     def test_greeting_prefix_is_not_a_complete_greeting(self):
         from jarvis.core.conversation_flow import authored_route
-        for message in ('Hola, busca documentación primaria', 'Hello, find a song link'):
+        for message in ('Hola, busca documentación primaria', 'Hello, find a song link',
+                        'Hola, ¿qué tiempo hace hoy?', 'Hello, how is the weather today?'):
             self.assertIsNone(authored_route(message, {}))
+        for message in ('Hola. ¿Qué tal te va hoy?', 'Hello, how are you doing today?',
+                        'Hola, Ana, ¿qué tal?', 'Hello, Sam, how are you today?'):
+            self.assertEqual(authored_route(message,{}),'greeting')
 
     def test_no_content_after_both_engines_is_explicit_not_llm(self):
         provider = Decisions([])
@@ -80,7 +100,9 @@ class GreetingSearchApiTest(unittest.TestCase):
         self.enable()
         for greeting, message in (
             ('Hola', 'Me gustaría que me dieras un enlace a una canción pública.'),
-            ('Hello!', 'I would like you to give me a link to a public song.')):
+            ('Hello!', 'I would like you to give me a link to a public song.'),
+            ('Hola, Alba, ¿sí? ¿qué tal te va hoy?', 'Me gustaría que buscaras un recurso público con esas palabras.'),
+            ('Hello, Sam, how are you doing today?', 'I would like you to look up a public resource with those words.')):
             for success in (False, True):
                 with self.subTest(greeting=greeting,success=success):
                     provider=self.server.sessions.provider=RecordingProvider([])

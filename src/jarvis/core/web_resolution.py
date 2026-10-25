@@ -56,8 +56,7 @@ def recovery(action, result, seen, required=False):
         # With no external obligation, an empty result may be a wrongly chosen
         # tool for a conversational request. Preserve semantic reclassification.
         requested = action['arguments'].get('engine','both')
-        if not required and ((requested == 'both' and not {'bing','duckduckgo'} <= failed)
-                             or (requested != 'both' and requested not in failed)):
+        if not required and requested == 'both' and not {'bing','duckduckgo'} <= failed:
             return None
         attempted = set(result.get('engines_selected', [])) | set(result.get('engines_attempted', []))
         attempted.update(('bing','duckduckgo') if requested == 'both' else (requested,))

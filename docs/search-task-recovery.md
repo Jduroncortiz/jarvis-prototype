@@ -86,13 +86,31 @@ Una primera suite integrada conservó 498 pruebas: 7 fallos y 2 omitidas,
 472,149 s. Detectó una parada técnica demasiado amplia que impedía reclasificar
 una herramienta errónea a conversación/meteorología, y una expectativa de JSON
 que no incluía la nueva procedencia. Se corrigió el alcance: sólo se omite la
-revisión semántica vacía cuando existe obligación externa o el fallo de los
-motores seleccionados está demostrado. Se restauran sin cambios las expectativas
+revisión semántica vacía cuando existe obligación externa, una alternativa
+individual acotada o el fallo de los motores seleccionados está demostrado.
+Se restauran sin cambios las expectativas
 anteriores de ciclos y reclasificación; SafeSearch sigue comprobándose a cero.
 32 pruebas focalizadas posteriores correctas, 28,274 s. Tanda final ampliada:
 61 correctas, 64,076 s (incluye neutralidad, reclasificación a meteorología,
 continuidad y recuperación web). Suite integrada final en el PR dependiente.
 No se ha eliminado la protección de ciclos ni el test de controles.
+
+Contraste adicional de los MHT, sin publicar transcripciones: las peticiones
+archivadas no activan source_requirement. También se cubre por ello el camino
+genérico ES/EN de recuperación **sin** esa bandera: un motor individual vacío
+→ otro motor autorizado → parada explícita si sigue sin contenido, cero revise.
+No depende del tema, de una canción concreta ni de añadir otra inferencia. Una
+búsqueda conjunta posiblemente mal clasificada conserva la revisión semántica
+anterior; las regresiones de answer y meteorología siguen siendo obligatorias.
+Tanda final ampliada de núcleo: 76 correctas, 79,359 s. Incluye saludos con
+cláusula social/vocativo genérico y solicitudes indirectas sin bandera de fuentes
+por API autenticada. Los saludos de ambos MHT entran en esa vía rápida; no se
+convierte el vocativo en alias ni se altera la transcripción. Replay privado
+controlado del resolver: dos acciones/consultas, una inferencia de contexto
+simulada, cero revise, objetivo actual conservado y fallo explícito. No se
+publica esa traza ni se atribuye al i7. Sessions además evita heredar una tarea
+que sólo contenía un saludo; conserva tareas sustantivas aunque su original
+hubiera sido un saludo.
 
 `engines_requested` describe la selección de Jarvis; `engines_selected`, la del
 parser de SearXNG; `engines_dispatched`, los procesadores despachados por upstream.
@@ -120,3 +138,58 @@ llamadas y tiempo de context/plan/search/evaluate/revise/generación por separad
 Mantener todos los errores, truncamientos y timeouts. Comparar con los tiempos
 aportados arriba sólo cuando exista una nueva medición física comparable. La
 aceptación de coordinación, calidad, voz y rendimiento sigue pendiente allí.
+
+## Dos GGUF reales locales: fallos conservados
+
+Mini-probe sintético, **no** corpus físico: i9-12900H, Docker/WSL2, CPU limitada
+a 4, binario real commit 8bb3cf0d2, GGUF verificados por tamaño/SHA del perfil,
+contexto/plantilla/muestreo existentes, manual192, estado SQLite desechable y
+herramientas controladas, sin salida de red ni usuario real. Coexistió con
+pruebas: no benchmark limpio ni comparación de velocidad con el i7.
+
+16 turnos (8/perfil), saludo → petición indirecta ES/EN, escenarios de fallo y
+fuente disponible. Se registran entradas efectivas sintéticas, tokens, acciones,
+terminales y todas las latencias en los informes locales, sin transcripciones
+privadas. 8 saludos correctos, todos con una generación y **0 plan/context**;
+1,5B 3,9955–4,4617 s totales, 4B 9,1235–10,3346 s. Esto confirma la vía rápida,
+no acepta rendimiento ni muestra que toda formulación de saludo sea reconocida.
+
+Las 8 peticiones de recurso **terminan con error**, no se ocultan como éxito:
+
+| Perfil y caso | Inferencias/tokens entrada-salida | Consultas | Resultado |
+| --- | --- | --- | --- |
+| 1,5B ES (ambos escenarios) | plan 810/62 | 0 | source_requirement_unmet |
+| 1,5B EN (ambos escenarios) | plan 790/60 | 0 | source_requirement_unmet |
+| 4B ES, motores fallidos | plan 765/61 | 2 | engines_unavailable |
+| 4B EN, motores fallidos | plan 759/66 | 2 | engines_unavailable |
+| 4B ES, página disponible | plan 765/61 + evaluate 1079/51 | 2 | schema_invalid, fase evaluation |
+| 4B EN, página disponible | plan 759/66 + evaluate 1077/50 | 2 | schema_invalid, fase evaluation |
+
+1,5B propone answer/compose sin obtener evidencia: se conserva la obligación,
+no se inventa URL ni se presenta una fuente leída. Plan 13,8608–14,9408 s; total
+14,2409–15,1736 s. El 4B sí busca; fallo técnico: plan 36,0274/36,6158 s,
+total36,4863/37,0975 s y **0 revise/context**. Página disponible: evaluación
+44,6163/43,1683 s, totales80,0869/77,5389 s. No hubo truncamientos ni timeouts en
+esta tanda; JSON/stop no equivalen a decisión válida. Estos fallos son pendientes
+de planificación/evaluación, no de STT, SafeSearch o falta de red real.
+
+Comparación de fases: la evidencia física anterior incluye context72–73 s y
+revise43–44 s; los controles demuestran que un saludo y el fallo técnico ya no
+requieren esas llamadas, pero los tiempos entre máquinas **no** demuestran
+aceleración. El coste y la fiabilidad de plan/evaluate permanecen sin aceptar.
+
+Repetir con el único runtime de pruebas ya separado del despliegue, binario y
+modelos fijados disponibles, sin descargar nada:
+
+```bash
+PYTHONPATH=src python3 scripts/evaluate_search_recovery.py --binary /ruta/llama-server --models /ruta/modelos --profile qwen2.5-1.5b-instruct-q4_k_m --output /ruta/privada/probe-15b-nuevo.json
+PYTHONPATH=src python3 scripts/evaluate_search_recovery.py --binary /ruta/llama-server --models /ruta/modelos --profile qwen35-4b-hauhaucs-q4km --output /ruta/privada/probe-4b-nuevo.json
+```
+
+El probe usa loopback8082, sólo en una máquina/contenedor aislado sin runtime en
+ese puerto; nunca contra el despliegue ni montando su SQLite. Mantiene informes
+parciales y rechaza sobrescritura. Salida1 significa turnos de recurso fallidos,
+no fallo del proceso de medición. Los primeros informes se obtuvieron antes de
+añadir ese exit1 final: completed sólo indicaba fin de la tanda, no aceptación.
+La prueba HTTP autenticada controlada y el corpus físico siguen siendo validaciones
+distintas. No se publica un «todo correcto» apoyado en los mocks.

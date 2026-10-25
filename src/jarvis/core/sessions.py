@@ -165,7 +165,8 @@ class Sessions:
         saved = current(conversation.get('task_context'), turn)
         from jarvis.core.conversation_flow import greeting
         if (saved and saved.get('hypothesis') == 'conversation' and not saved.get('pending')
-                and greeting(saved.get('original_request', saved.get('need', '')))):
+                and greeting(saved.get('need', ''))
+                and (not saved.get('current_request') or greeting(saved['current_request']))):
             # Upgrade old greeting tasks too; a greeting has no unresolved work.
             saved = None
         if not saved and not conversation.get('task_context') and conversation.get('messages'):
