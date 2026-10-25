@@ -32,6 +32,33 @@ En87ded26 los cuatro pendientes son resource.reference. HTTP200/stop también
 aparece con aclaración: no basta para aceptar la resolución. Los cuatro casos
 corregidos llegan a evaluación; no se fuerzan respuestas ni se omite evidencia.
 
+[Evidencia exacta antes/después](../evaluation/resource-reference-binding.json):
+las12 observaciones de API, decisiones controladas, consultas, estado/campo
+pendiente y hashes de los logs originales. Los resultados no se atribuyen a
+GGUF ni a un buscador externo. Los originales locales se conservan intactos.
+
+## Resultados automatizados
+
+- Comparación exacta:44164a7 cuatro correctas,7,610s;87ded26 cuatro fallos
+  reproducidos,7,003s; corrección cuatro correctas,7,097s.
+- Foco final:8 pruebas nuevas correctas,8,509s; incluye los cuatro casos,
+  variantes sin excepciones por entidad, aclaraciones realmente necesarias y
+  recarga con cápsula anterior SQLite que no contamina el objetivo Python.
+- Suite integrada: **531 pruebas,528 correctas y3 omitidas,439,629s**. Omisiones:
+  symlink Windows sin privilegios y dos pruebas específicas de Linux. No se
+  modifica reconocimiento ni se reinterpretan como omisiones los tres fallos
+  reportados por el usuario. Aquellos siguen pendientes en su entorno.
+- Compose HTTP/HTTPS con11 overlays versionados y almacén sintético, correcto
+  en la suite; no certifica dotenv/overlay12 privados. Sintaxis Bash y
+  diff --check correctos. Origin/CSRF, cuotas/cancelación, SSRF/TLS y plazo
+  absoluto conservados. No hubo abortos HTTP Windows en esta pasada, pero no
+  se declara resuelto el problema histórico por ello.
+
+El núcleo probado se publica enaa735b9; el commit posterior sólo añade este
+informe y la evidencia. No se repiten mediciones GGUF, Piper/Whisper, navegador
+real o i7 en esta corrección acotada. No se declara aceptación física ni calidad
+universal por los proveedores controlados o por esta suite correcta.
+
 ## Criterio corregido
 
 La gramática de la petición separa acto de entrega, determinante del recurso,
