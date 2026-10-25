@@ -37,7 +37,7 @@ def starts_new_request(message):
 
 def greeting(message):
     """Only a complete greeting, never a prefix of a substantive request."""
-    text = normalize(message).strip()
+    text = normalize(message).strip(' ¿¡?!.,')
     start = re.match(r'(?:hola|buenos dias|buenas tardes|buenas noches|hello|hi|hey|good morning|good afternoon|good evening)\b',text)
     if not start:
         return False

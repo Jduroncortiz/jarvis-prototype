@@ -42,7 +42,7 @@ class TechnicalRecoveryTest(unittest.TestCase):
         for message in ('Hola, busca documentación primaria', 'Hello, find a song link',
                         'Hola, ¿qué tiempo hace hoy?', 'Hello, how is the weather today?'):
             self.assertIsNone(authored_route(message, {}))
-        for message in ('Hola. ¿Qué tal te va hoy?', 'Hello, how are you doing today?',
+        for message in ('¡Hola!', 'Hola. ¿Qué tal te va hoy?', 'Hello, how are you doing today?',
                         'Hola, Ana, ¿qué tal?', 'Hello, Sam, how are you today?'):
             self.assertEqual(authored_route(message,{}),'greeting')
 

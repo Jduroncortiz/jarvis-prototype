@@ -103,7 +103,9 @@ No depende del tema, de una canción concreta ni de añadir otra inferencia. Una
 búsqueda conjunta posiblemente mal clasificada conserva la revisión semántica
 anterior; las regresiones de answer y meteorología siguen siendo obligatorias.
 Tanda final ampliada de núcleo: 76 correctas, 79,359 s. Incluye saludos con
-cláusula social/vocativo genérico y solicitudes indirectas sin bandera de fuentes
+cláusula social/vocativo genérico. Tras conservar también la puntuación de
+apertura española en esta vía: 7 pruebas focalizadas correctas, 10,499 s.
+Incluye solicitudes indirectas sin bandera de fuentes
 por API autenticada. Los saludos de ambos MHT entran en esa vía rápida; no se
 convierte el vocativo en alias ni se altera la transcripción. Replay privado
 controlado del resolver: dos acciones/consultas, una inferencia de contexto
