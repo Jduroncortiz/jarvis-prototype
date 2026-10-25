@@ -7,8 +7,8 @@ from jarvis.tools.clock import normalize
 _POLITE = r'^(?:(?:por favor|please|puedes|podrias|can you|could you)[, ]+)+'
 
 
-def _resource_delivery(instruction):
-    """Require a delivery/localization act with a resource as its direct object."""
+def _resource_requests(instruction):
+    """Separate the delivery's resource object from its target and other clauses."""
     instruction = re.sub(_POLITE, '', instruction)
     direct_es = (r'(?:da(?:me|nos)|dar(?:me|nos)|comparte|compartir|pasa(?:me|nos)?|'
                  r'envia(?:me|nos)?|proporciona(?:me|nos)?|facilita(?:me|nos)?|'
@@ -25,11 +25,64 @@ def _resource_delivery(instruction):
     determiner = r'(?:(?:un|una|unos|el|la|los|las|su|sus|ese|esa|este|esta|a|an|the|its|that|this|some|their)\s+){0,2}'
     qualifier = r'(?:(?:direct|official|public|working|download)\s+){0,2}'
     request = re.compile(r'(?:^|[.;!?]\s+|\b(?:y|and)\s+)(?:(?:por favor|please)\s+)?'
-                         + action + r'\s+' + determiner + qualifier
+                         + action + r'\s+(?P<determiner>' + determiner + ')' + qualifier
                          + r'(?P<object>enlaces?|vinculos?|links?|urls?)\b')
     # A relational complement identifies a relationship, not a URL to locate.
-    return any(m['object'].startswith('url') or not re.match(r'\s+(?:entre|between)\b', instruction[m.end():])
-               for m in request.finditer(instruction))
+    for match in request.finditer(instruction):
+        if match['object'].startswith('url') or not re.match(r'\s+(?:entre|between)\b', instruction[match.end():]):
+            yield {'prefix':instruction[:match.start()].strip(' .;!?,'),
+                   'determiner':match['determiner'], 'target':instruction[match.end():].strip(' .;!?,')}
+
+
+_REFERENCE = r'(?:eso|ese|esa|estos?|estas?|esos?|esas?|ello|dicho|dicha|su|sus|it|its|that|this|those|these|them|their|same)\b'
+
+
+def _reference_head(text):
+    return re.match(r'(?:(?:el|la|los|las|the|a|an)\s+)*'
+                    r'(?:(?:uno|una|unos|unas|one|some|any)\s+(?:de|of)\s+)?'+_REFERENCE,text.strip())
+
+
+def _named_complement(text):
+    for match in re.finditer(r'\b(?:de|of|sobre|about)\s+(?:(?:el|la|los|las|the|a|an)\s+)*',text):
+        noun = text[match.end():]
+        if (not _reference_head(noun) and not re.match(r'(?:no|not|sin|without)\b',noun)
+                and re.search(r'[^\W\d_]',noun)):
+            return True
+    return False
+
+
+def _local_topic(prefix):
+    if _named_complement(prefix):
+        return True
+    # A topical label or versioned name is independent of an anaphoric target.
+    # Language/date/urgency clauses alone do not supply such a subject.
+    if re.fullmatch(r'[^\W\d_][\w+-]*',prefix) and prefix not in ('please','gracias','thanks'):
+        return True
+    for match in re.finditer(r'\b[^\W\d_][\w+-]*\s+\d{1,3}(?:\.\d+)+\b',prefix):
+        if not re.search(r'\b(?:no|not|sin|without)\s*$',prefix[:match.start()]):
+            return True
+    return False
+
+
+def needs_resource_reference(authority):
+    """Only an anaphoric target needs old scope; other pronouns do not prove it."""
+    instruction = normalize(authority).strip(' ¿¡?!.,')
+    for request in _resource_requests(instruction):
+        if _local_topic(request['prefix']):
+            continue
+        tail = request['target']
+        target = re.match(r'(?:(?:de|of|from)\s+.+?\s+)?(?:a|al|to|for)\s+(.+)',tail)
+        target = target or re.match(r'(?:de|of)\s+(.+)',tail)
+        head = _reference_head(target[1]) if target else _reference_head(request['determiner'])
+        if not head:
+            continue  # A relative clause after link ("that explains...") is not a target.
+        phrase = target[1][head.end():] if target else tail
+        # A nominal complement can identify the subject in this same request:
+        # "that manual about SQLite" differs from "that manual".
+        if _named_complement(phrase):
+            continue
+        return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -64,5 +117,5 @@ def frame(message):
     provenance = provenance or (re.search(r'\b(?:consulta|consultar|consult|search|busca|browse|look up)\b|\b(?:y|and)\s+(?:lee|read)\b', instruction) and re.search(source,instruction))
     external = bool(re.search(r'https?://', instruction) or provenance or not supplied and re.search(source, instruction))
     local = bool(operation and (supplied or re.search(r'\b(?:este texto|this text|texto anterior|previous text|en voz alta|aloud|read me|leeme|mi conversacion|our conversation)\b', text)) and not external)
-    resource = bool(not local and _resource_delivery(instruction))
+    resource = bool(not local and any(_resource_requests(instruction)))
     return RequestFrame(authority, local, supplied, resource)

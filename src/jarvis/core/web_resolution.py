@@ -71,20 +71,18 @@ def recovery(action, result, seen, required=False):
 
 def required_action(requirement, message, reference=None):
     """Repair a non-executing answer, not permissions or an already attempted lookup."""
-    from jarvis.core.request_frame import frame
+    from jarvis.core.request_frame import frame, needs_resource_reference
     view = frame(message)
     if view.local:
         return None
     from jarvis.i18n import RESPONSE_LANGUAGE
-    from jarvis.tools.clock import normalize
     def clarify(field, spanish, english):
         return {'tool':'clarify','arguments':{'field':field,
                 'question':english if RESPONSE_LANGUAGE.get()=='en' else spanish}}
     # Only whitespace/NFC is changed. A noun or sentence boundary cannot tell
     # us which surrounding words are constraints rather than politeness.
     query = ' '.join(unicodedata.normalize('NFC',view.authority).split())
-    if requirement.get('resource') and re.search(
-            r'\b(?:eso|ese|esa|esos|esas|ello|dicho|dicha|su|sus|it|its|that|those|them|their|same)\b', normalize(query)):
+    if requirement.get('resource') and needs_resource_reference(view.authority):
         if not isinstance(reference,str) or not reference.strip():
             return clarify('resource.reference',
                 '¿A qué recurso o tema te refieres? Indica la entidad y las restricciones necesarias.',

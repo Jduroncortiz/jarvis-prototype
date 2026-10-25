@@ -3,6 +3,11 @@
 Seguimiento de #63, misma rama, sobre 44164a77d304a9ec42d58d506352f8cd964650ea.
 #61/#62 intactos. Sin merge, cierres ni despliegue remoto.
 
+Los resultados siguientes pertenecen al head87ded26. La corrección posterior
+del exceso de referencias pronominales, con sus regresiones y nuevo SHA, está en
+[referencias del objetivo](resource-reference-binding.md). Las mediciones GGUF
+históricas no se atribuyen retrospectivamente al nuevo código.
+
 ## Reproducción previa
 
 Se añadieron primero las dos frases ES/EN exactas y regresiones de contrato/API
