@@ -331,6 +331,7 @@ class Resolver:
         self.task_status = None
         self.search_attempts = set()
         self.source_requirement = None
+        self.resource_scope = None
 
     def persist(self):
         if self.task and self.progress:
@@ -480,12 +481,17 @@ class Resolver:
         candidate['delivery_contract'] = 'data' if self.data_allowed else 'compose'
         if self.source_requirement:
             candidate['source_requirement'] = copy.deepcopy(self.source_requirement)
+        scope = self.resource_scope or ((previous or {}).get('resource_scope') if continuing else None)
+        if scope:
+            candidate['resource_scope'] = copy.deepcopy(scope)
         if continuing and previous:
             candidate['corrections'] = [*previous.get('corrections', []), self.message][-4:]
             continue_identity(candidate, previous)
         if self.root_id and candidate['id'] != self.root_id and candidate.get('pending'):
             continue_identity(candidate, {'id': self.root_id, 'expires': candidate['expires']})
         candidate['id'] = self.root_id or candidate['id']
+        if candidate.get('resource_scope'):
+            candidate['resource_scope']['task_id'] = candidate['id']
         if self.task and self.task['id'] == candidate['id']:
             candidate['expires'] = self.task['expires']
         if self.progress:
@@ -511,6 +517,25 @@ class Resolver:
                 self.task['evidence'] = evidence
         self.record('finish', reason='compose_with_evidence' if evidence else 'conversation')
 
+    def required_resource_action(self, requirement, message, context):
+        from jarvis.core.web_resolution import required_action
+        from jarvis.core.task import current
+        previous = context.get('task') if self.relation == 'continue' else None
+        scope = (previous or {}).get('resource_scope') or {}
+        ids = scope.get('source_message_ids')
+        owned = {q['message_id'] for q in self.user_turns if type(q.get('message_id')) is int}
+        valid = (previous and current(previous,self.turn) and scope.get('version')==1
+                 and scope.get('task_id')==previous['id'] and isinstance(ids,list) and 1<=len(ids)<4
+                 and all(type(i) is int and i in owned for i in ids)
+                 and isinstance(scope.get('query'),str) and 1<=len(scope['query'])<=240)
+        action = required_action(requirement,message,scope['query'] if valid else None)
+        if action and action['tool'] in ('search','read') and type(self.message_id) is int:
+            query = action['arguments']['query']
+            inherited = ids if valid and query.startswith(scope['query']+' ') else []
+            self.resource_scope = {'version':1,'task_id':self.root_id,'query':query,
+                                   'source_message_ids':[*inherited,self.message_id]}
+        return action
+
     def evaluate(self, message, action, result):
         if action['tool'] == 'weather':
             reason = weather_check(action, result)
@@ -530,6 +555,9 @@ class Resolver:
                                     'next_tools': {k:v['arguments'] for k,v in self.catalog.items() if v.get('available', True)},
                                     'available_urls': sorted(self.urls)[:8],
                                     'errors': result.get('errors', []), 'freshness_requirement':requirement,
+                                    **({'resource_scope':{'query':self.resource_scope['query'],
+                                         'source_message_ids':self.resource_scope['source_message_ids']}}
+                                       if self.resource_scope and len(self.resource_scope['source_message_ids'])>1 else {}),
                                     'response_language':RESPONSE_LANGUAGE.get(),
                                     'today_utc': datetime.now(timezone.utc).date().isoformat()})
         self.record('proposal', phase='evaluate', candidate=diagnostic_proposal(judgment))
@@ -713,6 +741,14 @@ class Resolver:
                             'invalid_clarification': 'clarification_invalid'}.get(str(error), 'schema_invalid')
                     raise DecisionError(str(error) if str(error).startswith('clarification_') else code) from None
                 self.permit(action)
+                if current_source and current_source.get('resource') and action['tool'] in ('search','read'):
+                    prepared = self.required_resource_action(current_source,message,context)
+                    if prepared and prepared['tool']=='clarify':
+                        action = prepared
+                    elif prepared:
+                        action = {**action,'arguments':{**action['arguments'],'query':prepared['arguments']['query']}}
+                    action = validate(action,self.goal,self.urls)
+                    self.permit(action)
                 if (action['tool'] == 'weather' and action['arguments'].get('location') is None
                         and initial is None and (context.get('task') or {}).get('hypothesis') != 'weather'):
                     raise DecisionError('arguments_unresolved')
@@ -787,9 +823,9 @@ class Resolver:
                         continue
                     if self.source_requirement:
                         if current_source and not self.budget.counts['queries'] and not self.seen:
-                            from jarvis.core.web_resolution import required_action
-                            repair = required_action(self.source_requirement, message)
-                            if repair and self.catalog[repair['tool']].get('available', True):
+                            repair = self.required_resource_action(self.source_requirement, message, context)
+                            available = self.catalog['read' if self.source_requirement.get('url') else 'search'].get('available',True)
+                            if repair and available:
                                 self.goal = 'read' if repair['tool'] == 'read' else 'general'
                                 self.record('decision_recovery', reason='answer_contradicts_source_requirement',
                                             inference=False, proposed=action, effective=repair)

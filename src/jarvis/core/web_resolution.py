@@ -2,6 +2,7 @@
 import copy
 import re
 import time
+import unicodedata
 from jarvis.tools.catalog import identity
 from jarvis.tools.freshness import accepts, policy
 
@@ -68,23 +69,33 @@ def recovery(action, result, seen, required=False):
     return None
 
 
-def required_action(requirement, message):
+def required_action(requirement, message, reference=None):
     """Repair a non-executing answer, not permissions or an already attempted lookup."""
     from jarvis.core.request_frame import frame
     view = frame(message)
     if view.local:
         return None
-    query = view.authority.strip(' ¿¡?!.,')
-    if requirement.get('resource'):
-        # The act/object has already been validated by RequestFrame. Keep its
-        # entire complement, including entity, date and other restrictions.
-        noun = re.search(r'\b(?:enlaces?|vínculos?|links?|urls?)\b', query, re.I)
-        if noun:
-            query = query[noun.end():].strip(' :')
-            query = re.sub(r'^(?:al?|de|to|for)\s+', '', query, flags=re.I)
-    query = ' '.join(query.split())
+    from jarvis.i18n import RESPONSE_LANGUAGE
+    from jarvis.tools.clock import normalize
+    def clarify(field, spanish, english):
+        return {'tool':'clarify','arguments':{'field':field,
+                'question':english if RESPONSE_LANGUAGE.get()=='en' else spanish}}
+    # Only whitespace/NFC is changed. A noun or sentence boundary cannot tell
+    # us which surrounding words are constraints rather than politeness.
+    query = ' '.join(unicodedata.normalize('NFC',view.authority).split())
+    if requirement.get('resource') and re.search(
+            r'\b(?:eso|ese|esa|esos|esas|ello|dicho|dicha|su|sus|it|its|that|those|them|their|same)\b', normalize(query)):
+        if not isinstance(reference,str) or not reference.strip():
+            return clarify('resource.reference',
+                '¿A qué recurso o tema te refieres? Indica la entidad y las restricciones necesarias.',
+                'Which resource or topic do you mean? Specify the entity and necessary constraints.')
+        # One server-owned resource scope, never the full history or an
+        # assistant/model guess. Keep the current literal instruction last.
+        query = reference+' '+query
     if not 1 <= len(query) <= 240:
-        return None  # No silent loss of constraints.
+        return clarify('resource.query_length',
+            '¿Puedes dividir la consulta o reformularla en hasta 240 caracteres conservando sus restricciones?',
+            'Can you split or rephrase the query within 240 characters while preserving its constraints?')
     url = requirement.get('url')
     return {'tool':'read' if url else 'search','arguments':{'query':query,'url':url}}
 

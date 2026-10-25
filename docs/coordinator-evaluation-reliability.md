@@ -4,6 +4,12 @@ Base exacta: #62, `d1cdb03b100a3cb593a13028589325565a7a18d5`.
 PR separado; #61/#62 permanecen separados y en borrador. Sin despliegue remoto,
 merge ni cierres. No se modifican modelos, secretos, datos ni overlays.
 
+Las mediciones históricas siguientes corresponden a la primera corrección de
+#63, publicada en 44164a77d304a9ec42d58d506352f8cd964650ea. El seguimiento por
+pérdida de restricciones y sus resultados nuevos están en
+[restricciones de consultas](resource-query-constraints.md); los informes
+originales no se modifican retrospectivamente.
+
 ## Investigación previa y diseño
 
 Hechos del código base: `decision_schema('evaluate')` devuelve None. Evaluación

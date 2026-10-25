@@ -111,7 +111,8 @@ class ReliabilityTest(unittest.TestCase):
         self.assertEqual(events[-1]['resolution']['reason'],'unauthorized_destination')
         execute.assert_not_called()  # Not a user/search URL in this resolver's server allowlist.
         r,p,execute,events=resolve([ANSWER],[],message=REQUESTS[1]+' '+('constraint '*30))
-        self.assertEqual(events[-1]['resolution']['reason'],'source_requirement_unmet')
+        self.assertEqual(events[-1]['resolution']['reason'],'clarification')
+        self.assertEqual(r.task['pending']['field'],'resource.query_length')
         execute.assert_not_called()
 
 

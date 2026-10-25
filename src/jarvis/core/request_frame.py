@@ -43,11 +43,14 @@ class RequestFrame:
 def frame(message):
     text = normalize(message).strip(' ¿¡?!.,')
     text = re.sub(_POLITE, '', text)
-    operation = re.match(r'(?:lee|leer|read|traduce|traducir|translate|resume|summarize|summarise|reescribe|rewrite|corrige|correct|analiza|analyze|analyse)\b', text)
+    operation_pattern = r'(?:lee|leer|read|traduce|traducir|translate|resume|summarize|summarise|reescribe|rewrite|corrige|correct|analiza|analyze|analyse)\b'
+    operation = re.match(operation_pattern, text)
+    later_operation = re.search(r'[.;!?]\s+'+operation_pattern,message,re.I) if not operation else None
+    operation = operation or later_operation
     authority, supplied = message, False
     if operation:
         # Delimited payload stays intact in the owned message, not in routing/URLs.
-        cut = message.find(':')
+        cut = message.find(':',later_operation.end() if later_operation else 0)
         if cut >= 0 and not message[cut:cut+3] == '://':
             authority, supplied = message[:cut], True
         else:
