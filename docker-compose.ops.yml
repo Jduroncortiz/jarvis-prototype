@@ -1,0 +1,35 @@
+# Opt-in Ops & Quota Dashboard overlay (also adds header links to jarvis-web).
+services:
+  jarvis-web:
+    environment:
+      JARVIS_OPENHANDS_URL: ${JARVIS_OPENHANDS_URL:-http://jarvis.home:3000}
+      JARVIS_OPS_URL: ${JARVIS_OPS_URL:-https://jarvis.home:8444}
+
+  jarvis-ops:
+    build:
+      context: .
+      dockerfile: deploy/Ops.Dockerfile
+    image: jarvis-prototype:ops
+    container_name: jarvis-ops
+    restart: unless-stopped
+    ports:
+      - "${JARVIS_HOST_IP:-10.42.0.123}:8444:8444"
+      - "127.0.0.1:8444:8444"
+    environment:
+      JARVIS_AI_URL: ${JARVIS_AI_URL:-https://jarvis.home}
+      JARVIS_OPENHANDS_URL: ${JARVIS_OPENHANDS_URL:-http://jarvis.home:3000}
+      OPENCLAW_DIR: /host-openclaw
+      OPENHANDS_DIR: /host-openhands
+    secrets:
+      - jarvis-tls-cert
+      - jarvis-tls-key
+    volumes:
+      - ${OPENCLAW_DIR:-/home/home/.openclaw}:/host-openclaw:ro
+      - ${OPENHANDS_DIR:-/home/home/.openhands}:/host-openhands:rw
+      - /var/run/docker.sock:/var/run/docker.sock
+
+secrets:
+  jarvis-tls-cert:
+    file: ${JARVIS_TLS_DIR:-/srv/data/jarvis/tls}/jarvis.crt
+  jarvis-tls-key:
+    file: ${JARVIS_TLS_DIR:-/srv/data/jarvis/tls}/jarvis.key

@@ -1,3 +1,4 @@
+import os
 """Presentation composition. Reuses existing controls and API clients, not domain logic."""
 from html import escape
 from html.parser import HTMLParser
@@ -144,10 +145,17 @@ def settings_content(view):
 def page(path,actor,locale,origin):
     translations=catalog() if locale=='en' else None
     login=path=='/login'
+    ext_links=''.join(
+        f'<a href="{escape(url)}" target="_blank" rel="noopener">{label}</a>'
+        for env_k,label in (('JARVIS_OPENHANDS_URL','OpenHands'),('JARVIS_OPS_URL','Ops &amp; Quotas'))
+        if (url:=os.getenv(env_k,'').strip())
+    )
     header=NAV.replace('__USER_NAME__',escape(actor['username']) if actor else '')
+    if ext_links:
+        header=header.replace('</nav>',ext_links+'</nav>',1)
     content='';view='chat'
     if login:
-        view='login';header='<header class="app-header"><a class="brand" href="/login">Jarvis</a></header>'
+        view='login';header='<header class="app-header"><a class="brand" href="/login">Jarvis</a>'+(f'<nav aria-label="Principal">{ext_links}</nav>' if ext_links else '')+'</header>'
         content=fragment(LOGIN_HTML,'main')
         content=content.replace('<form id="login">','<label>Idioma / Language<select id="login-language"><option value="es">Español</option><option value="en">English</option></select></label><form id="login">')
         content+='<script>'+controller(LOGIN_HTML,"querySelector('#transport')")+'</script>'
