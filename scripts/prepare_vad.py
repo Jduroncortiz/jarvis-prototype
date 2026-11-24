@@ -13,6 +13,8 @@ MANIFEST = Path(__file__).resolve().parents[1]/'config'/'vad.json'
 
 
 def download(url, maximum):
+    if not url.startswith(('http://', 'https://')):
+        return (Path(__file__).resolve().parent.parent / url).read_bytes()
     with urllib.request.urlopen(url,timeout=30) as response:
         data=response.read(maximum+1)
     if len(data)>maximum:
