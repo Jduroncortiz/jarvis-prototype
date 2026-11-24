@@ -121,6 +121,19 @@ def main() -> None:
     print("\nStarting Jarvis Ops Dashboard...")
     run(["docker", "compose", "-f", "docker-compose.ops.yml", "up", "-d", "--build", "jarvis-ops"], env=env)
 
+
+    # Sync bundled OpenClaw skills, profile, and systemd timeout fix
+    oc_bundle = REPO_ROOT / "deploy" / "openclaw"
+    oc_home = Path.home() / ".openclaw"
+    if oc_bundle.exists() and oc_home.exists():
+        (oc_home / "workspace").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(oc_bundle / "HOMEI5_PROFILE.md", oc_home / "workspace" / "HOMEI5_PROFILE.md")
+        shutil.copytree(oc_bundle / "skills", oc_home / "skills", dirs_exist_ok=True)
+        dropin = Path.home() / ".config/systemd/user/openclaw-gateway.service.d"
+        dropin.mkdir(parents=True, exist_ok=True)
+        (dropin / "timeout.conf").write_text("[Service]\nTimeoutStartSec=90\n")
+        print("Synced OpenClaw skills, profile, and systemd timeout drop-in.")
+
     print("\n=== Deployment Complete ===")
     print(f"  1. Jarvis Local AI : https://{domain}")
     print(f"  2. OpenHands UI    : http://{domain}:3000")

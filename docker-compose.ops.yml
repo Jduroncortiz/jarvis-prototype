@@ -4,6 +4,8 @@ services:
     environment:
       JARVIS_OPENHANDS_URL: ${JARVIS_OPENHANDS_URL:-http://jarvis.home:3000}
       JARVIS_OPS_URL: ${JARVIS_OPS_URL:-https://jarvis.home:8444}
+    volumes:
+      - ./src/jarvis/interfaces/workspace.py:/app/src/jarvis/interfaces/workspace.py:ro
 
   jarvis-ops:
     build:

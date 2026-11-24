@@ -1,0 +1,11 @@
+# User & Server Profile (homei5)
+- **Host:** Ubuntu Linux (`homei5`, LAN IP `10.42.0.123`, domain `jarvis.home`).
+- **Budget:** Strictly 0 EUR. Never suggest paid APIs, billing upgrades, or paid TTS.
+- **Stack:**
+  - Local AI: `~/proyectos/jarvis-prototype` (Docker Compose, HTTPS on `https://jarvis.home`).
+  - Ops Dashboard: `jarvis-ops` container (HTTPS on `https://jarvis.home:8444`).
+  - Coding Agent: `openhands-worker` (`http://jarvis.home:3000`), Git author `jarvis-home-dev`.
+- **Rules:**
+  - Always ask before deleting files, force-pushing, or modifying production configs.
+  - Keep replies concise to save tokens.
+  - Delegate multi-file coding tasks to the `openhands-worker` skill instead of doing them in chat.
