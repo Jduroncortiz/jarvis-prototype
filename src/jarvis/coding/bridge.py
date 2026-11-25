@@ -70,7 +70,7 @@ class Bridge:
         owner=pair['owner'];self.service.actor(owner)
         if action=='submit':return self.service.submit(owner,data,'telegram')
         if action=='list' and not data:return {'tasks':self.service.list(owner)}
-        if action in ('get','cancel') and set(data)=={'id'}:
+        if action in ('get','cancel','watch') and set(data)=={'id'}:
             return getattr(self.service,action)(owner,data['id'])
         if action=='notifications' and not data:
             with self.service.db() as db:

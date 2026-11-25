@@ -1,0 +1,6 @@
+{
+  "openhands": "ghcr.io/openhands/openhands@sha256:17d0648956f9c181ca4ee18bd8e87a6e1bc1ddeee3862395a92bdb33d38653c8",
+  "agent_server": "ghcr.io/openhands/agent-server@sha256:7a308731fed9ba6ace79e97fbab0b6e11fa48b8fe49510c5124163bc03ddf9d5",
+  "openhands_source_revision": "f4bfa7f9498110d3f193d9eea4f954305fdc70ac",
+  "connector_base": "python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258"
+}
