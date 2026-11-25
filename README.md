@@ -1,5 +1,12 @@
 # Jarvis Prototype
 
+Delegación de programación optativa, todavía sin aceptación física:
+[diseño y límites de admisión](docs/coding-tasks-design.md),
+[servicio persistente](docs/coding-tasks-backend.md),
+[web y Telegram/OpenClaw](docs/coding-tasks-workflow.md),
+[instalación, evidencia y restauración](docs/coding-tasks-deployment.md).
+Desactivada por defecto; no modifica el despliegue existente automáticamente.
+
 Antes de medir #54 o actualizar #55–#57: [guía física única, runner corregido,
 tiempos y restauración](docs/web-physical-validation.md).
 [Procedencia de fuentes, cierre tras limpieza y recuperación: alcance y pruebas](docs/source-obligations-recovery.md).

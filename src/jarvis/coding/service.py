@@ -100,10 +100,40 @@ class TaskService:
             task=json.loads(row['value'])
             if task['state'] in TERMINAL:return task
             task['cancel_requested']=True
+            task['monitor_suspended']=False;task['failures']=0
             task['state']='cancelled' if task['state']=='queued' else 'cancel_pending'
             task['updated']=self.clock()
             db.execute('UPDATE tasks SET value=?,next_poll=? WHERE id=?',(json.dumps(task),self.clock(),identifier))
             self._record(db,task)
+            return task
+
+    def evidence(self, owner, identifier, value, independent=False):
+        from jarvis.coding.results import report
+        self.actor(owner)
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT value,lease_until FROM tasks WHERE id=? AND owner=?',(identifier,owner)).fetchone()
+            if not row:raise TaskError('task_not_found',404)
+            if row['lease_until']>self.clock():raise TaskError('task_snapshot_busy',409)
+            task=json.loads(row[0]);result=report(value,task,independent)
+            task['result']=result;task['changes']=result['changed_files'];task['commits']=result['commits'];task['tests']=result['tests']
+            task['review_ready']=bool(task['execution_finished'] and result['reviewed'] and task['changes'] and task['tests']['status']=='passed')
+            task['updated']=self.clock()
+            db.execute('UPDATE tasks SET value=? WHERE id=?',(json.dumps(task),identifier))
+            self._record(db,task)
+            return task
+
+    def watch(self, owner, identifier):
+        """Resume bounded monitoring, never resubmit a provider creation."""
+        self.actor(owner)
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT value FROM tasks WHERE id=? AND owner=?',(identifier,owner)).fetchone()
+            if not row:raise TaskError('task_not_found',404)
+            task=json.loads(row[0])
+            if task['state'] in TERMINAL:return task
+            task['monitor_suspended']=False;task['failures']=0;task['updated']=self.clock()
+            db.execute('UPDATE tasks SET value=?,next_poll=? WHERE id=?',(json.dumps(task),self.clock(),identifier))
             return task
 
     def _save(self, task, delay=None):
@@ -124,7 +154,7 @@ class TaskService:
     def tick(self):
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
-            rows=db.execute("SELECT * FROM tasks WHERE next_poll<=? AND lease_until<=? AND json_extract(value,'$.state') NOT IN ('completed','failed','cancelled') ORDER BY next_poll LIMIT 100",
+            rows=db.execute("SELECT * FROM tasks WHERE next_poll<=? AND lease_until<=? AND json_extract(value,'$.state') NOT IN ('completed','failed','cancelled') AND coalesce(json_extract(value,'$.monitor_suspended'),0)=0 ORDER BY next_poll LIMIT 100",
                             (self.clock(),self.clock())).fetchall()
             row=next((r for r in rows if json.loads(r['value'])['state'] not in TERMINAL),None)
             if row is None:return False
@@ -152,7 +182,13 @@ class TaskService:
                 repo=self.policy.repositories.get(task['alias'])
                 if not profile or not repo or repo['repository']!=task['repository'] or repo['base_branch']!=task['base_branch']:
                     raise TaskError('admission_configuration_changed',403)
-                task['confirmed_profile']=self.provider.preflight(profile)
+                task['profile_preflight']=self.provider.preflight(profile)
+                with self.db() as db:
+                    current=db.execute('SELECT value FROM tasks WHERE id=?',(task['id'],)).fetchone()
+                if json.loads(current[0])['cancel_requested']:
+                    task['cancel_requested']=True;task['state']='cancelled'
+                    self._save(task);return True
+                self.actor(task['owner'])
                 post_attempted=True
                 start=self.provider.create(task)
                 task['start_task_id']=uid(start.get('id'))
@@ -175,7 +211,18 @@ class TaskService:
                     sandbox=conversation.get('sandbox_status')
                     execution=conversation.get('execution_status')
                     task['observed']={'sandbox':sandbox,'execution':execution,'at':self.clock()}
-                    if task['cancel_requested']:
+                    model=conversation.get('llm_model')
+                    if isinstance(model,str) and 0<len(model)<=200:
+                        task['confirmed_profile']={'model':model,'observed_at':self.clock(),
+                                                   'matches_requested':model==self.policy.profiles.get(task['requested_profile'],{}).get('model')}
+                    numbers=conversation.get('pr_number',[])
+                    if isinstance(numbers,list):
+                        task['references']=[{'url':'https://github.com/'+task['repository']+'/pull/'+str(n),
+                                              'provenance':'provider_reported','verified':False}
+                                             for n in numbers[:10] if type(n) is int and 0<n<10**9]
+                    if task['cancel_requested'] and execution=='finished' and sandbox=='RUNNING':
+                        task['state']='completed';task['execution_finished']=True
+                    elif task['cancel_requested']:
                         if sandbox=='PAUSED':task['state']='cancelled'
                         else:
                             task['state']='cancel_pending'
@@ -183,7 +230,14 @@ class TaskService:
                                 self.provider.cancel(task,conversation)
                                 task['cancel_sent']=True
                     elif sandbox=='PAUSED':task['state']='paused'
-                    elif execution=='finished':task['state']='completed';task['execution_finished']=True
+                    elif execution=='finished':
+                        task['state']='completed';task['execution_finished']=True
+                        if hasattr(self.provider,'result'):
+                            from jarvis.coding.results import report
+                            try:
+                                result=report(self.provider.result(task,self.policy.repositories[task['alias']]),task)
+                                task['result']=result;task['changes']=result['changed_files'];task['commits']=result['commits'];task['tests']=result['tests']
+                            except TaskError as error:task['result_error']=error.code
                     elif execution=='error':task['state']='failed';task['error']='execution_error'
                     elif execution=='running':task['state']='running'
                     else:task['state']='unknown'
@@ -202,9 +256,12 @@ class TaskService:
                 if not post_attempted and error.status in (400,403):task['state']='failed'
             else:task['state']='cancel_pending' if task['cancel_requested'] else 'disconnected'
             delay=min(300,self.policy.poll_seconds*2**min(task['failures'],6))
+            if task['failures']>=8:task['monitor_suspended']=True
         except Exception:
             # No exception text: provider bodies may contain keys or task content.
             task['state']='unknown';task['error']='worker_internal_error';delay=60
+            task['failures']+=1
+            if task['failures']>=8:task['monitor_suspended']=True
         self._save(task,delay)
         return True
 
@@ -220,4 +277,4 @@ class TaskService:
 
     def close(self):
         self.stop.set()
-        if self.worker:self.worker.join(30)
+        if self.worker:self.worker.join(45)

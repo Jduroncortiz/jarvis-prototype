@@ -15,7 +15,7 @@ from jarvis.coding.policy import TaskError
 class BridgeClient:
     def __init__(self, origin, key_file, ca_file=None):
         p=urlsplit(origin)
-        if p.scheme!='https' or not p.hostname or p.username or p.path not in ('','') or p.query or p.fragment:
+        if p.scheme!='https' or not p.hostname or p.username or p.path not in ('','/') or p.query or p.fragment:
             raise TaskError('https_jarvis_origin_required')
         self.origin=origin.rstrip('/');self.key=Path(key_file).read_text(encoding='utf-8').strip()
         if len(self.key)<32:raise TaskError('invalid_bridge_secret')
@@ -53,7 +53,7 @@ def dispatch(update, client):
     command,_,rest=text.partition(' ');who,where=sender['id'],chat['id']
     if command=='/pair':return client.call(who,where,'pair',{'code':rest.strip()})
     if command=='/tasks':return client.call(who,where,'list',{})
-    if command in ('/task','/cancel'):return client.call(who,where,'get' if command=='/task' else 'cancel',{'id':rest.strip()})
+    if command in ('/task','/cancel','/watch'):return client.call(who,where,{'/task':'get','/cancel':'cancel','/watch':'watch'}[command],{'id':rest.strip()})
     if command=='/code':
         # /code ALIAS PROFILE instruction. Every retry uses Telegram update ID.
         parts=rest.split(' ',2)
@@ -136,7 +136,10 @@ class TelegramBot:
     def call(self,method,data):
         # Fixed Telegram destination; no webhook/public receiver to forge updates.
         try:
-            with urlopen(Request(self.base+method,json.dumps(data).encode(),headers={'Content-Type':'application/json'}),timeout=30) as response:
+            from urllib.request import build_opener, HTTPRedirectHandler
+            class NoRedirect(HTTPRedirectHandler):
+                def redirect_request(self,*args,**kwargs):return None
+            with build_opener(NoRedirect()).open(Request(self.base+method,json.dumps(data).encode(),headers={'Content-Type':'application/json'}),timeout=30) as response:
                 raw=response.read(262145)
                 if len(raw)>262144:raise TaskError('telegram_response_too_large')
                 result=json.loads(raw)
