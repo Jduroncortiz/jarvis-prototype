@@ -32,6 +32,9 @@ class JarvisHttpServer(ThreadingHTTPServer):
         self.store = self.access = self.sessions = self.auth = None
 
     def server_close(self):
+        coding = getattr(self, 'coding', None)
+        if coding is not None:
+            coding.close()
         sessions=getattr(self,'sessions',None)
         if sessions is not None:
             sessions.transport.close()
@@ -162,6 +165,17 @@ def make_server(settings: Settings):
         raise ValueError("JARVIS_STATE_DIR requerido para cuentas, incluso fake-test.")
     server.store = StateStore(settings.state_dir)
     server.auth = AuthStore(server.store)
+    server.coding = None
+    import os
+    if os.getenv('JARVIS_CODING_POLICY_FILE'):
+        from jarvis.coding.policy import Policy
+        from jarvis.coding.openhands import OpenHands
+        from jarvis.coding.service import TaskService
+        server.coding = TaskService(settings.state_dir, server.auth,
+            Policy.load(os.environ['JARVIS_CODING_POLICY_FILE']),
+            OpenHands(os.environ['JARVIS_OPENHANDS_ORIGIN'],
+                      os.environ['JARVIS_OPENHANDS_KEY_FILE'], os.getenv('JARVIS_CODING_CA_FILE')))
+        server.coding.start()
     from jarvis.model_library.client import LibraryClient
     import os
     server.library=LibraryClient(os.environ['JARVIS_LIBRARY_KEY_FILE']) if os.getenv('JARVIS_LIBRARY_KEY_FILE') else None

@@ -95,6 +95,12 @@ class AccountRequestHandler(JarvisRequestHandler):
         self._send_json(body, status)
 
     def do_GET(self):
+        from jarvis.coding.http import handle as coding_handle
+        try:
+            if coding_handle(self): return
+        except AuthError as error:
+            self._failure(error)
+            return
         if self.path in ('/workspace.js','/workspace-chat.js','/workspace-settings.js'):
             self._send_text(Path(__file__).with_name(self.path[1:]).read_text(encoding='utf-8'),'text/javascript; charset=utf-8')
             return
@@ -213,6 +219,12 @@ class AccountRequestHandler(JarvisRequestHandler):
             self._failure(error)
 
     def do_POST(self):
+        from jarvis.coding.http import handle as coding_handle
+        try:
+            if coding_handle(self, mutation=True): return
+        except AuthError as error:
+            self._failure(error)
+            return
         try:
             auth = self.server.auth
             if self.path == "/api/login":
