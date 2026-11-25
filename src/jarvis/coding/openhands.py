@@ -88,6 +88,8 @@ class OpenHands:
         settings = self.request('GET','/api/v1/settings')
         agent = settings.get('agent_settings',{})
         llm = agent.get('llm',{})
+        if settings.get('sandbox_grouping_strategy') != 'NO_GROUPING':
+            raise TaskError('dedicated_sandbox_required',503)
         if agent.get('kind') not in (None,'openhands') or llm.get('model') != profile['model'] or llm.get('base_url','').rstrip('/') != profile['base_url'].rstrip('/'):
             raise TaskError('runtime_profile_not_confirmed',503)
         # Egress is separately enforced by the sandbox/network boundary, not
@@ -127,7 +129,7 @@ class OpenHands:
         sandbox = conversation.get('sandbox_id')
         if not isinstance(sandbox,str) or not sandbox or len(sandbox)>100 or not all(c.isalnum() or c in '-_' for c in sandbox):
             raise TaskError('sandbox_identity_unavailable',503)
-        page=self.request('GET','/api/v1/app-conversations/search?'+urlencode({'sandbox_id__eq':sandbox,'limit':2}))
+        page=self.request('GET','/api/v1/app-conversations/search?'+urlencode({'sandbox_id__eq':sandbox,'include_sub_conversations':'true','limit':2}))
         items=page.get('items',[])
         if page.get('next_page_id') or len(items)!=1 or uid(items[0].get('id'))!=task['conversation_id']:
             raise TaskError('shared_sandbox_cancellation_refused',409)

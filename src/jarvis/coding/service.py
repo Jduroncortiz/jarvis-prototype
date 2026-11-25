@@ -124,7 +124,7 @@ class TaskService:
     def tick(self):
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
-            rows=db.execute('SELECT * FROM tasks WHERE next_poll<=? AND lease_until<=? ORDER BY next_poll LIMIT 100',
+            rows=db.execute("SELECT * FROM tasks WHERE next_poll<=? AND lease_until<=? AND json_extract(value,'$.state') NOT IN ('completed','failed','cancelled') ORDER BY next_poll LIMIT 100",
                             (self.clock(),self.clock())).fetchall()
             row=next((r for r in rows if json.loads(r['value'])['state'] not in TERMINAL),None)
             if row is None:return False

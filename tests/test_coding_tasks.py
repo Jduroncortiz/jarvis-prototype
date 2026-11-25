@@ -99,6 +99,15 @@ class CodingTasksTest(unittest.TestCase):
         task=self.submit();self.provider.quota=True;self.step();self.step()
         self.assertEqual(self.provider.posts,0)
         self.assertFalse(self.service.get(task['owner'],task['id'])['execution_finished'])
+    def test_completed_history_does_not_starve_new_work(self):
+        task=self.submit()
+        with self.service.db() as db:
+            task['state']='completed'
+            for index in range(101):
+                other={**task,'id':'finished-'+str(index)}
+                db.execute('INSERT INTO tasks(id,owner,key,fingerprint,value,next_poll) VALUES(?,?,?,?,?,0)',
+                           (other['id'],task['owner'],'old-'+str(index),'old',json.dumps(other)))
+        self.step();self.assertEqual(self.provider.posts,1)
 
 
 class CodingHttpTest(unittest.TestCase):
@@ -136,7 +145,7 @@ class AdapterHttpTest(unittest.TestCase):
                 calls.append((self.command,self.path,self.headers.get('Authorization')))
                 n=int(self.headers.get('Content-Length','0'));raw=self.rfile.read(n)
                 if self.headers.get('Authorization')!='Bearer fixture-secret':self.send_error(401);return
-                if self.path=='/api/v1/settings':value={'agent_settings':{'llm':{'model':'local/demo','base_url':'http://127.0.0.1:9000'}}}
+                if self.path=='/api/v1/settings':value={'sandbox_grouping_strategy':'NO_GROUPING','agent_settings':{'llm':{'model':'local/demo','base_url':'http://127.0.0.1:9000'}}}
                 elif self.command=='POST' and self.path=='/api/v1/app-conversations':
                     body=json.loads(raw);assert body['conversation_id']==cid;assert body['selected_branch']=='main';assert body['public'] is False;value={'id':start}
                 elif 'start-tasks?' in self.path:value=[{'id':start,'status':'READY','app_conversation_id':cid}]
