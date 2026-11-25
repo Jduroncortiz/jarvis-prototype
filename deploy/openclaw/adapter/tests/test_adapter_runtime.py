@@ -34,6 +34,30 @@ def make_submission_payload(task_id: str, attempt: int = 1, config_rev: str = "r
     }
 
 
+
+class QueuedFixtureDriver:
+    is_fixture_driver = True
+
+    def __init__(self) -> None:
+        self.submit_calls: list[str] = []
+        self.stop_calls: list[str] = []
+
+    def submit_execution(self, execution: dict) -> dict:
+        self.submit_calls.append(execution["execution_id"])
+        return {
+            "state": "QUEUED",
+            "upstream_ids": {
+                "start_task_id": f"q_st_{execution['execution_id'][-8:]}",
+                "conversation_id": None,
+                "sandbox_container_id": None,
+            },
+        }
+
+    def stop_execution(self, execution: dict) -> dict:
+        self.stop_calls.append(execution["execution_id"])
+        return {"stop_accepted": True, "terminated": False}
+
+
 class TestDurableExecutionAdapter(unittest.TestCase):
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()
@@ -42,6 +66,7 @@ class TestDurableExecutionAdapter(unittest.TestCase):
         self.store = ExecutionStore(
             db_path=self.db_path,
             upstream=self.driver,
+            fixture_mode=True,
             production_dispatch_enabled=False,
             auto_dispatch=False,
         )
@@ -66,10 +91,11 @@ class TestDurableExecutionAdapter(unittest.TestCase):
         self.store.close()
 
         # Reopen store on same SQLite file (simulating service restart)
-        restarted_driver = DisabledUpstreamDriver()
+        restarted_driver = QueuedFixtureDriver()
         restarted_store = ExecutionStore(
             db_path=self.db_path,
             upstream=restarted_driver,
+            fixture_mode=True,
             production_dispatch_enabled=False,
             auto_dispatch=True,
         )

@@ -8,7 +8,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 
 TERMINAL_STATES = frozenset({"SUCCEEDED", "FAILED", "CANCELLED", "TIMED_OUT"})
@@ -44,13 +44,25 @@ class AdapterError(Exception):
         self.details = details or {}
 
 
+class DefinitiveSubmissionRejectionError(Exception):
+    """Raised when upstream definitively rejects submission rather than leaving acceptance ambiguous."""
+
+    def __init__(self, code: str = "SUBMISSION_REJECTED", message: str = "Upstream rejected submission", details: dict[str, Any] | None = None):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.details = details or {}
+
+
 class UpstreamDriver(Protocol):
     def submit_execution(self, execution: dict[str, Any]) -> dict[str, Any]: ...
     def stop_execution(self, execution: dict[str, Any]) -> dict[str, Any]: ...
 
 
 class DisabledUpstreamDriver:
-    """Controlled fixture driver used while production_dispatch_enabled is False."""
+    """Controlled fixture driver used in fixture/test mode while production dispatch is disabled."""
+
+    is_fixture_driver = True
 
     def __init__(self) -> None:
         self.submit_calls: list[str] = []
@@ -61,7 +73,7 @@ class DisabledUpstreamDriver:
         return {
             "state": "QUEUED",
             "upstream_ids": {
-                "start_task_id": f"fixture_st_{execution['execution_id'][-8:]}",
+                "start_task_id": f"fixture_st_{execution[execution_id][-8:]}",
                 "conversation_id": None,
                 "sandbox_container_id": None,
             },
@@ -76,6 +88,7 @@ class DisabledUpstreamDriver:
 class ExecutionStore:
     db_path: str
     upstream: UpstreamDriver | None = None
+    fixture_mode: bool = False
     production_dispatch_enabled: bool = False
     auto_dispatch: bool = True
 
@@ -84,14 +97,23 @@ class ExecutionStore:
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         if self.upstream is None:
             self.upstream = DisabledUpstreamDriver()
+            self.fixture_mode = True
         self._db_lock = threading.RLock()
         self._exec_locks: dict[str, threading.Lock] = {}
-        self._conn = sqlite3.connect(self.db_path, check_same_thread=False, isolation_level=None)
+        self._conn = sqlite3.connect(self.db_path, timeout=30.0, check_same_thread=False, isolation_level=None)
         self._conn.row_factory = sqlite3.Row
         with self._db_lock:
             self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA busy_timeout=30000;")
             self._conn.execute("PRAGMA foreign_keys=ON;")
             self._init_schema()
+
+    def _production_driver_eligible(self) -> bool:
+        if not self.production_dispatch_enabled:
+            return False
+        if self.fixture_mode or getattr(self.upstream, "is_fixture_driver", False):
+            return False
+        return True
 
     def close(self) -> None:
         with self._db_lock:
@@ -152,6 +174,7 @@ class ExecutionStore:
                 completed_at TEXT,
                 cancel_requested_at TEXT,
                 retained_from_seq INTEGER NOT NULL DEFAULT 1,
+                next_event_seq INTEGER NOT NULL DEFAULT 1,
                 UNIQUE (service_id, idempotency_key)
             );
 
@@ -351,8 +374,8 @@ class ExecutionStore:
                         state, state_seq, snapshot_rev, deadline_exceeded,
                         connectivity, observed_at, last_reachable_at,
                         upstream_ids_json, signals_json, reported_json, observed_json,
-                        accepted_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACCEPTED', 1, 1, 0, 'REACHABLE', ?, ?, ?, ?, ?, ?, ?, ?);
+                        accepted_at, updated_at, retained_from_seq, next_event_seq
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACCEPTED', 1, 1, 0, 'REACHABLE', ?, ?, ?, ?, ?, ?, ?, ?, 1, 1);
                     """,
                     (
                         execution_id,
@@ -400,13 +423,19 @@ class ExecutionStore:
             ).fetchone()
             accept_body = self._format_accept_response(accepted_row)
 
-        if self.auto_dispatch:
-            threading.Thread(target=self.dispatch_accepted_execution, args=(execution_id,), daemon=True).start()
+        if self.auto_dispatch and (self.fixture_mode or self._production_driver_eligible()):
+            threading.Thread(target=self._safe_background_dispatch, args=(execution_id,), daemon=True).start()
 
         return 202, accept_body
 
+    def _safe_background_dispatch(self, execution_id: str) -> None:
+        try:
+            self.dispatch_accepted_execution(execution_id)
+        except AdapterError:
+            pass
+
     def dispatch_accepted_execution(self, execution_id: str) -> dict[str, Any]:
-        """Revalidate active config authorization, transition ACCEPTED->SUBMITTING, and call upstream."""
+        """Revalidate config & dispatch eligibility, persist SUBMITTING, and call upstream."""
         with self._lock_for(execution_id):
             with self._db_lock:
                 row = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
@@ -414,6 +443,13 @@ class ExecutionStore:
                     raise AdapterError(404, "EXECUTION_NOT_FOUND", "Execution not found.")
                 if row["state"] != "ACCEPTED":
                     return self.get_execution_status(execution_id)
+
+                if not self.fixture_mode and not self._production_driver_eligible():
+                    raise AdapterError(
+                        503,
+                        "PRODUCTION_DISPATCH_DISABLED",
+                        "Production dispatch is disabled; non-fixture upstream driver cannot be invoked.",
+                    )
 
                 target = json.loads(row["target_json"])
                 now = utc_now_iso()
@@ -437,7 +473,6 @@ class ExecutionStore:
                     )
                     return self.get_execution_status(execution_id)
 
-                # Persist SUBMITTING before touching upstream so a crash leaves SUBMISSION_UNCERTAIN
                 self._conn.execute(
                     """
                     UPDATE executions
@@ -455,7 +490,53 @@ class ExecutionStore:
                 exec_snapshot["constraints"] = json.loads(row["constraints_json"])
 
             assert self.upstream is not None
-            upstream_res = self.upstream.submit_execution(exec_snapshot)
+            try:
+                upstream_res = self.upstream.submit_execution(exec_snapshot)
+            except DefinitiveSubmissionRejectionError as rej:
+                now_rej = utc_now_iso()
+                with self._db_lock:
+                    cur = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+                    failure = {"code": rej.code, "message": str(rej), "details": rej.details}
+                    self._conn.execute(
+                        """
+                        UPDATE executions
+                        SET state = 'FAILED',
+                            state_seq = ?,
+                            snapshot_rev = ?,
+                            termination_reason = ?,
+                            failure_json = ?,
+                            completed_at = ?,
+                            updated_at = ?
+                        WHERE execution_id = ?;
+                        """,
+                        (cur["state_seq"] + 1, cur["snapshot_rev"] + 1, rej.code, json.dumps(failure), now_rej, now_rej, execution_id),
+                    )
+                return self.get_execution_status(execution_id)
+            except Exception as amb_exc:
+                # Ambiguous upstream submission outcome: persist SUBMISSION_UNCERTAIN immediately
+                # without waiting for restart and without automatically redispatching.
+                now_amb = utc_now_iso()
+                with self._db_lock:
+                    cur = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+                    failure = {
+                        "code": "SUBMISSION_UNCERTAIN",
+                        "message": f"Upstream submission outcome uncertain: {amb_exc}",
+                        "reconciliation_required": True,
+                    }
+                    self._conn.execute(
+                        """
+                        UPDATE executions
+                        SET state = 'SUBMISSION_UNCERTAIN',
+                            state_seq = ?,
+                            snapshot_rev = ?,
+                            failure_json = ?,
+                            updated_at = ?
+                        WHERE execution_id = ?;
+                        """,
+                        (cur["state_seq"] + 1, cur["snapshot_rev"] + 1, json.dumps(failure), now_amb, execution_id),
+                    )
+                return self.get_execution_status(execution_id)
+
             now2 = utc_now_iso()
             with self._db_lock:
                 cur = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
@@ -500,11 +581,11 @@ class ExecutionStore:
                 )
             return self.get_execution_status(execution_id)
 
-    # --- Cancellation & Race Resolution ---
+    # --- Cancellation & Race Resolution (No Nested Lock Acquisition) ---
 
     def request_cancel(self, execution_id: str, reason: str = "") -> tuple[int, dict[str, Any]]:
-        should_call_upstream = False
         exec_for_stop: dict[str, Any] | None = None
+        should_stop = False
 
         with self._lock_for(execution_id):
             with self._db_lock:
@@ -513,32 +594,28 @@ class ExecutionStore:
                     raise AdapterError(404, "EXECUTION_NOT_FOUND", "Execution not found.")
 
                 state = row["state"]
-                # Terminal execution: return actual terminal state unchanged
                 if state in TERMINAL_STATES:
                     return 200, {
                         "contract_version": "1.2",
                         "execution_id": execution_id,
                         "state": state,
-                        "state_seq": row["state_seq"],
-                        "snapshot_rev": row["snapshot_rev"],
+                        "state_seq": int(row["state_seq"]),
+                        "snapshot_rev": int(row["snapshot_rev"]),
                         "termination_reason": row["termination_reason"],
                         "cancel_ignored_already_terminal": True,
                     }
 
-                # Already cancelling: idempotent 202 without duplicate stop operation
                 if state == "CANCELLING":
                     return 202, {
                         "contract_version": "1.2",
                         "execution_id": execution_id,
                         "state": "CANCELLING",
-                        "state_seq": row["state_seq"],
-                        "snapshot_rev": row["snapshot_rev"],
+                        "state_seq": int(row["state_seq"]),
+                        "snapshot_rev": int(row["snapshot_rev"]),
                         "cancel_requested_at": row["cancel_requested_at"],
                     }
 
                 now = utc_now_iso()
-                new_seq = row["state_seq"] + 1
-                new_rev = row["snapshot_rev"] + 1
                 self._conn.execute(
                     """
                     UPDATE executions
@@ -549,16 +626,23 @@ class ExecutionStore:
                         updated_at = ?
                     WHERE execution_id = ?;
                     """,
-                    (new_seq, new_rev, now, now, execution_id),
+                    (int(row["state_seq"]) + 1, int(row["snapshot_rev"]) + 1, now, now, execution_id),
                 )
-                should_call_upstream = True
-                exec_for_stop = self.get_execution_status(execution_id)
+                exec_for_stop = self._row_to_status(
+                    self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+                )
+                should_stop = True
 
-            if should_call_upstream and exec_for_stop is not None:
-                assert self.upstream is not None
-                stop_res = self.upstream.stop_execution(exec_for_stop)
-                if stop_res.get("terminated"):
-                    self.apply_upstream_observation(execution_id, {"state": "CANCELLED", "termination_reason": "CANCELLED_BY_USER"})
+        # Perform upstream stop outside per-execution lock, then apply observation via locked helper
+        if should_stop and exec_for_stop is not None:
+            assert self.upstream is not None
+            stop_res = self.upstream.stop_execution(exec_for_stop)
+            if stop_res.get("terminated"):
+                obs_payload: dict[str, Any] = {"state": "CANCELLED"}
+                if stop_res.get("termination_reason"):
+                    obs_payload["termination_reason"] = stop_res["termination_reason"]
+                with self._lock_for(execution_id):
+                    self._apply_observation_locked(execution_id, obs_payload)
 
         with self._db_lock:
             cur = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
@@ -566,128 +650,213 @@ class ExecutionStore:
                 "contract_version": "1.2",
                 "execution_id": execution_id,
                 "state": cur["state"],
-                "state_seq": cur["state_seq"],
-                "snapshot_rev": cur["snapshot_rev"],
+                "state_seq": int(cur["state_seq"]),
+                "snapshot_rev": int(cur["snapshot_rev"]),
                 "cancel_requested_at": cur["cancel_requested_at"],
             }
 
     def apply_upstream_observation(self, execution_id: str, obs: dict[str, Any]) -> dict[str, Any]:
-        """Apply observed upstream state/freshness/signals/evidence with monotonic snapshot_rev."""
+        with self._lock_for(execution_id):
+            return self._apply_observation_locked(execution_id, obs)
+
+    def record_terminal_evidence(
+        self,
+        execution_id: str,
+        *,
+        observed: dict[str, Any] | None = None,
+        signals: dict[str, Any] | None = None,
+        reported: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Update evidence/signals/reported metadata after terminal completion while preserving lifecycle state."""
         with self._lock_for(execution_id):
             with self._db_lock:
                 row = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
                 if not row:
                     raise AdapterError(404, "EXECUTION_NOT_FOUND", "Execution not found.")
-
-                cur_state = row["state"]
-                if cur_state in TERMINAL_STATES:
-                    return self.get_execution_status(execution_id)
+                if row["state"] not in TERMINAL_STATES:
+                    raise AdapterError(409, "EXECUTION_NOT_TERMINAL", "Execution is not in a terminal state.")
 
                 now = utc_now_iso()
-                proposed_state = obs.get("state", cur_state)
-                if proposed_state not in ALL_STATES:
-                    raise AdapterError(400, "INVALID_STATE", f"Unknown state: {proposed_state}")
-
-                # Race resolution: if CANCELLING and upstream completed before stop took effect, SUCCEEDED wins.
-                # If upstream reports STOPPED/CANCELLED, settle as TIMED_OUT when deadline_exceeded else CANCELLED.
-                deadline_exceeded = bool(obs.get("deadline_exceeded", row["deadline_exceeded"]))
-                if proposed_state in ("CANCELLED", "TIMED_OUT"):
-                    proposed_state = "TIMED_OUT" if deadline_exceeded else "CANCELLED"
-
-                state_changed = proposed_state != cur_state
-                new_state_seq = row["state_seq"] + (1 if state_changed else 0)
-                new_snapshot_rev = row["snapshot_rev"] + 1
-
-                connectivity = obs.get("connectivity", row["connectivity"])
-                last_reachable = now if connectivity == "REACHABLE" else row["last_reachable_at"]
-
-                upstream_ids = json.loads(row["upstream_ids_json"])
-                if obs.get("upstream_ids"):
-                    upstream_ids.update(obs["upstream_ids"])
-
-                signals = json.loads(row["signals_json"])
-                if obs.get("signals"):
-                    signals.update(obs["signals"])
-
-                reported = json.loads(row["reported_json"])
-                if obs.get("reported"):
-                    reported.update(obs["reported"])
-
-                observed = json.loads(row["observed_json"])
-                if obs.get("observed"):
-                    for k, v in obs["observed"].items():
-                        if isinstance(v, dict) and isinstance(observed.get(k), dict):
-                            observed[k].update(v)
+                cur_obs = json.loads(row["observed_json"])
+                if observed:
+                    for k, v in observed.items():
+                        if isinstance(v, dict) and isinstance(cur_obs.get(k), dict):
+                            cur_obs[k].update(v)
                         else:
-                            observed[k] = v
+                            cur_obs[k] = v
 
-                failure_json = row["failure_json"]
-                if "failure" in obs:
-                    failure_json = json.dumps(obs["failure"]) if obs["failure"] is not None else None
+                cur_sig = json.loads(row["signals_json"])
+                if signals:
+                    cur_sig.update(signals)
 
-                term_reason = obs.get("termination_reason", row["termination_reason"])
-                if proposed_state == "SUCCEEDED" and not term_reason:
-                    term_reason = "AGENT_COMPLETED"
-                elif proposed_state == "CANCELLED" and not term_reason:
-                    term_reason = "CANCELLED_BY_USER"
-                elif proposed_state == "TIMED_OUT" and not term_reason:
-                    term_reason = "DEADLINE_EXCEEDED"
-
-                completed_at = now if proposed_state in TERMINAL_STATES else row["completed_at"]
+                cur_rep = json.loads(row["reported_json"])
+                if reported:
+                    cur_rep.update(reported)
 
                 self._conn.execute(
                     """
                     UPDATE executions
-                    SET state = ?,
-                        state_seq = ?,
-                        snapshot_rev = ?,
-                        deadline_exceeded = ?,
-                        termination_reason = ?,
-                        connectivity = ?,
-                        observed_at = ?,
-                        last_reachable_at = ?,
-                        upstream_ids_json = ?,
+                    SET snapshot_rev = ?,
+                        observed_json = ?,
                         signals_json = ?,
                         reported_json = ?,
-                        observed_json = ?,
-                        failure_json = ?,
-                        completed_at = ?,
                         updated_at = ?
                     WHERE execution_id = ?;
                     """,
-                    (
-                        proposed_state,
-                        new_state_seq,
-                        new_snapshot_rev,
-                        1 if deadline_exceeded else 0,
-                        term_reason,
-                        connectivity,
-                        now,
-                        last_reachable,
-                        json.dumps(upstream_ids),
-                        json.dumps(signals),
-                        json.dumps(reported),
-                        json.dumps(observed),
-                        failure_json,
-                        completed_at,
-                        now,
-                        execution_id,
-                    ),
+                    (int(row["snapshot_rev"]) + 1, json.dumps(cur_obs), json.dumps(cur_sig), json.dumps(cur_rep), now, execution_id),
                 )
-        return self.get_execution_status(execution_id)
+                after = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+                return self._row_to_status(after)
 
-    # --- Event Log, Eviction & Gap Detection ---
+    def _apply_observation_locked(self, execution_id: str, obs: dict[str, Any]) -> dict[str, Any]:
+        """Caller must already hold self._lock_for(execution_id)."""
+        with self._db_lock:
+            row = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+            if not row:
+                raise AdapterError(404, "EXECUTION_NOT_FOUND", "Execution not found.")
+
+            cur_state = row["state"]
+            now = utc_now_iso()
+
+            # Allow non-state evidence/signal updates after terminal while preserving terminal state & state_seq
+            if cur_state in TERMINAL_STATES:
+                requested_state = obs.get("state", cur_state)
+                if requested_state != cur_state:
+                    return self._row_to_status(row)
+
+                cur_sig = json.loads(row["signals_json"])
+                if obs.get("signals"):
+                    cur_sig.update(obs["signals"])
+                cur_rep = json.loads(row["reported_json"])
+                if obs.get("reported"):
+                    cur_rep.update(obs["reported"])
+                cur_obs = json.loads(row["observed_json"])
+                if obs.get("observed"):
+                    for k, v in obs["observed"].items():
+                        if isinstance(v, dict) and isinstance(cur_obs.get(k), dict):
+                            cur_obs[k].update(v)
+                        else:
+                            cur_obs[k] = v
+
+                self._conn.execute(
+                    """
+                    UPDATE executions
+                    SET snapshot_rev = ?,
+                        signals_json = ?,
+                        reported_json = ?,
+                        observed_json = ?,
+                        updated_at = ?
+                    WHERE execution_id = ?;
+                    """,
+                    (int(row["snapshot_rev"]) + 1, json.dumps(cur_sig), json.dumps(cur_rep), json.dumps(cur_obs), now, execution_id),
+                )
+                return self._row_to_status(
+                    self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+                )
+
+            proposed_state = obs.get("state", cur_state)
+            if proposed_state not in ALL_STATES:
+                raise AdapterError(400, "INVALID_STATE", f"Unknown state: {proposed_state}")
+
+            deadline_exceeded = bool(obs.get("deadline_exceeded", row["deadline_exceeded"]))
+            if proposed_state in ("CANCELLED", "TIMED_OUT"):
+                proposed_state = "TIMED_OUT" if deadline_exceeded else "CANCELLED"
+
+            state_changed = proposed_state != cur_state
+            new_state_seq = int(row["state_seq"]) + (1 if state_changed else 0)
+            new_snapshot_rev = int(row["snapshot_rev"]) + 1
+
+            connectivity = obs.get("connectivity", row["connectivity"])
+            last_reachable = now if connectivity == "REACHABLE" else row["last_reachable_at"]
+
+            upstream_ids = json.loads(row["upstream_ids_json"])
+            if obs.get("upstream_ids"):
+                upstream_ids.update(obs["upstream_ids"])
+
+            signals = json.loads(row["signals_json"])
+            if obs.get("signals"):
+                signals.update(obs["signals"])
+
+            reported = json.loads(row["reported_json"])
+            if obs.get("reported"):
+                reported.update(obs["reported"])
+
+            observed = json.loads(row["observed_json"])
+            if obs.get("observed"):
+                for k, v in obs["observed"].items():
+                    if isinstance(v, dict) and isinstance(observed.get(k), dict):
+                        observed[k].update(v)
+                    else:
+                        observed[k] = v
+
+            failure_json = row["failure_json"]
+            if "failure" in obs:
+                failure_json = json.dumps(obs["failure"]) if obs["failure"] is not None else None
+
+            term_reason = obs.get("termination_reason", row["termination_reason"])
+            if proposed_state == "SUCCEEDED" and not term_reason:
+                term_reason = "AGENT_COMPLETED"
+            elif proposed_state == "CANCELLED" and not term_reason:
+                term_reason = "CANCELLED_BY_USER"
+            elif proposed_state == "TIMED_OUT" and not term_reason:
+                term_reason = "DEADLINE_EXCEEDED"
+
+            completed_at = now if proposed_state in TERMINAL_STATES else row["completed_at"]
+
+            self._conn.execute(
+                """
+                UPDATE executions
+                SET state = ?,
+                    state_seq = ?,
+                    snapshot_rev = ?,
+                    deadline_exceeded = ?,
+                    termination_reason = ?,
+                    connectivity = ?,
+                    observed_at = ?,
+                    last_reachable_at = ?,
+                    upstream_ids_json = ?,
+                    signals_json = ?,
+                    reported_json = ?,
+                    observed_json = ?,
+                    failure_json = ?,
+                    completed_at = ?,
+                    updated_at = ?
+                WHERE execution_id = ?;
+                """,
+                (
+                    proposed_state,
+                    new_state_seq,
+                    new_snapshot_rev,
+                    1 if deadline_exceeded else 0,
+                    term_reason,
+                    connectivity,
+                    now,
+                    last_reachable,
+                    json.dumps(upstream_ids),
+                    json.dumps(signals),
+                    json.dumps(reported),
+                    json.dumps(observed),
+                    failure_json,
+                    completed_at,
+                    now,
+                    execution_id,
+                ),
+            )
+            return self._row_to_status(
+                self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+            )
+
+    # --- Event Log, High-Water Mark, Eviction & Gap Detection ---
 
     def append_event(self, execution_id: str, kind: str, summary: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         with self._lock_for(execution_id):
             with self._db_lock:
-                row = self._conn.execute("SELECT snapshot_rev FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+                row = self._conn.execute(
+                    "SELECT snapshot_rev, next_event_seq FROM executions WHERE execution_id = ?;", (execution_id,)
+                ).fetchone()
                 if not row:
                     raise AdapterError(404, "EXECUTION_NOT_FOUND", "Execution not found.")
-                max_row = self._conn.execute(
-                    "SELECT COALESCE(MAX(seq), 0) AS m FROM execution_events WHERE execution_id = ?;", (execution_id,)
-                ).fetchone()
-                next_seq = int(max_row["m"]) + 1
+                next_seq = int(row["next_event_seq"])
                 now = utc_now_iso()
                 self._conn.execute("BEGIN IMMEDIATE;")
                 try:
@@ -699,8 +868,8 @@ class ExecutionStore:
                         (execution_id, next_seq, now, kind, summary, json.dumps(payload or {})),
                     )
                     self._conn.execute(
-                        "UPDATE executions SET snapshot_rev = ?, updated_at = ? WHERE execution_id = ?;",
-                        (row["snapshot_rev"] + 1, now, execution_id),
+                        "UPDATE executions SET next_event_seq = ?, snapshot_rev = ?, updated_at = ? WHERE execution_id = ?;",
+                        (next_seq + 1, int(row["snapshot_rev"]) + 1, now, execution_id),
                     )
                     self._conn.execute("COMMIT;")
                 except Exception:
@@ -711,18 +880,21 @@ class ExecutionStore:
     def evict_events_before(self, execution_id: str, new_retained_from_seq: int) -> None:
         with self._lock_for(execution_id):
             with self._db_lock:
-                row = self._conn.execute("SELECT retained_from_seq FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
+                row = self._conn.execute(
+                    "SELECT retained_from_seq, next_event_seq FROM executions WHERE execution_id = ?;", (execution_id,)
+                ).fetchone()
                 if not row:
                     raise AdapterError(404, "EXECUTION_NOT_FOUND", "Execution not found.")
+                capped_retained = min(int(new_retained_from_seq), int(row["next_event_seq"]))
                 self._conn.execute("BEGIN IMMEDIATE;")
                 try:
                     self._conn.execute(
                         "DELETE FROM execution_events WHERE execution_id = ? AND seq < ?;",
-                        (execution_id, new_retained_from_seq),
+                        (execution_id, capped_retained),
                     )
                     self._conn.execute(
                         "UPDATE executions SET retained_from_seq = ? WHERE execution_id = ?;",
-                        (max(int(row["retained_from_seq"]), int(new_retained_from_seq)), execution_id),
+                        (max(int(row["retained_from_seq"]), capped_retained), execution_id),
                     )
                     self._conn.execute("COMMIT;")
                 except Exception:
@@ -738,7 +910,6 @@ class ExecutionStore:
             if not row:
                 raise AdapterError(404, "EXECUTION_NOT_FOUND", "Execution not found.")
             retained_from = int(row["retained_from_seq"])
-            # Gap detection applies to cursor=0 as well whenever earlier events were evicted
             if retained_from > 1 and cursor < retained_from - 1:
                 raise AdapterError(
                     410,
@@ -791,32 +962,35 @@ class ExecutionStore:
             "accepted_at": row["accepted_at"],
         }
 
+    def _row_to_status(self, row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "contract_version": "1.2",
+            "execution_id": row["execution_id"],
+            "jarvis_task_id": row["jarvis_task_id"],
+            "attempt_number": int(row["attempt_number"]),
+            "config_rev": row["config_rev"],
+            "state": row["state"],
+            "state_seq": int(row["state_seq"]),
+            "snapshot_rev": int(row["snapshot_rev"]),
+            "deadline_exceeded": bool(row["deadline_exceeded"]),
+            "termination_reason": row["termination_reason"],
+            "observation": {
+                "connectivity": row["connectivity"],
+                "observed_at": row["observed_at"],
+                "last_reachable_at": row["last_reachable_at"],
+            },
+            "upstream_ids": json.loads(row["upstream_ids_json"]),
+            "signals": json.loads(row["signals_json"]),
+            "failure": json.loads(row["failure_json"]) if row["failure_json"] else None,
+            "updated_at": row["updated_at"],
+        }
+
     def get_execution_status(self, execution_id: str) -> dict[str, Any]:
         with self._db_lock:
             row = self._conn.execute("SELECT * FROM executions WHERE execution_id = ?;", (execution_id,)).fetchone()
             if not row:
                 raise AdapterError(404, "EXECUTION_NOT_FOUND", "Execution not found.")
-            return {
-                "contract_version": "1.2",
-                "execution_id": row["execution_id"],
-                "jarvis_task_id": row["jarvis_task_id"],
-                "attempt_number": int(row["attempt_number"]),
-                "config_rev": row["config_rev"],
-                "state": row["state"],
-                "state_seq": int(row["state_seq"]),
-                "snapshot_rev": int(row["snapshot_rev"]),
-                "deadline_exceeded": bool(row["deadline_exceeded"]),
-                "termination_reason": row["termination_reason"],
-                "observation": {
-                    "connectivity": row["connectivity"],
-                    "observed_at": row["observed_at"],
-                    "last_reachable_at": row["last_reachable_at"],
-                },
-                "upstream_ids": json.loads(row["upstream_ids_json"]),
-                "signals": json.loads(row["signals_json"]),
-                "failure": json.loads(row["failure_json"]) if row["failure_json"] else None,
-                "updated_at": row["updated_at"],
-            }
+            return self._row_to_status(row)
 
     def get_execution_result(self, execution_id: str) -> dict[str, Any]:
         with self._db_lock:

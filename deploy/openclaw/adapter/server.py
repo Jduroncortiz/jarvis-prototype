@@ -11,6 +11,25 @@ from typing import Any
 from store import AdapterError, ExecutionStore, utc_now_epoch
 
 
+DEFAULT_SERVICE_ROLES: dict[str, str] = {
+    "jarvis-web": "jarvis-web",
+    "openclaw-telegram-bridge": "telegram-bridge",
+}
+
+ROLE_ALLOWED_ROUTES: dict[str, tuple[tuple[str, str], ...]] = {
+    "jarvis-web": (
+        ("GET", "/v1/capabilities"),
+        ("PUT", "/v1/config/repositories"),
+        ("POST", "/v1/executions"),
+        ("GET", "/v1/executions/{id}"),
+        ("GET", "/v1/executions/{id}/events"),
+        ("POST", "/v1/executions/{id}/cancel"),
+        ("GET", "/v1/executions/{id}/result"),
+    ),
+    "telegram-bridge": (),
+}
+
+
 def compute_hmac_signature(
     secret: bytes,
     service_id: str,
@@ -23,7 +42,6 @@ def compute_hmac_signature(
     telegram_user_id: str = "",
 ) -> tuple[str, str]:
     body_sha256 = hashlib.sha256(body_bytes).hexdigest()
-    # Eight UTF-8 fields joined by seven 0x0a separators; never rstrip().
     signed_bytes = b"\n".join(
         f.encode("utf-8")
         for f in (
@@ -41,6 +59,20 @@ def compute_hmac_signature(
     return body_sha256, sig
 
 
+def _route_pattern(method: str, path_only: str) -> tuple[str, str]:
+    if path_only in ("/v1/capabilities", "/v1/config/repositories", "/v1/executions"):
+        return (method, path_only)
+    if re.fullmatch(r"/v1/executions/[^/]+", path_only):
+        return (method, "/v1/executions/{id}")
+    if re.fullmatch(r"/v1/executions/[^/]+/events", path_only):
+        return (method, "/v1/executions/{id}/events")
+    if re.fullmatch(r"/v1/executions/[^/]+/cancel", path_only):
+        return (method, "/v1/executions/{id}/cancel")
+    if re.fullmatch(r"/v1/executions/[^/]+/result", path_only):
+        return (method, "/v1/executions/{id}/result")
+    return (method, path_only)
+
+
 class ExecutionAdapterServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -49,12 +81,16 @@ class ExecutionAdapterServer(ThreadingHTTPServer):
         server_address: tuple[str, int],
         store: ExecutionStore,
         service_keys: dict[str, dict[str, bytes]],
+        service_roles: dict[str, str] | None = None,
         clock_fn: Any = utc_now_epoch,
         max_skew_seconds: int = 60,
     ) -> None:
         super().__init__(server_address, AdapterRequestHandler)
         self.store = store
         self.service_keys = service_keys
+        self.service_roles = dict(DEFAULT_SERVICE_ROLES)
+        if service_roles:
+            self.service_roles.update(service_roles)
         self.clock_fn = clock_fn
         self.max_skew_seconds = max_skew_seconds
 
@@ -134,6 +170,25 @@ class AdapterRequestHandler(BaseHTTPRequestHandler):
         self.server.store.check_and_record_nonce(service_id, nonce, now)
         return service_id
 
+    def _authorize_route(self, service_id: str, path_only: str) -> None:
+        role = self.server.service_roles.get(service_id)
+        if role not in ROLE_ALLOWED_ROUTES:
+            raise AdapterError(
+                403,
+                "FORBIDDEN",
+                f"Service '{service_id}' has unconfigured or disallowed role '{role}'.",
+                details={"service_id": service_id, "role": role},
+            )
+        allowed = ROLE_ALLOWED_ROUTES[role]
+        route_key = _route_pattern(self.command, path_only)
+        if route_key not in allowed:
+            raise AdapterError(
+                403,
+                "FORBIDDEN",
+                f"Role '{role}' is not authorized for {self.command} {path_only}.",
+                details={"service_id": service_id, "role": role, "route": f"{self.command} {path_only}"},
+            )
+
     def _read_body(self) -> bytes:
         length = int(self.headers.get("Content-Length", "0"))
         return self.rfile.read(length) if length > 0 else b""
@@ -148,6 +203,7 @@ class AdapterRequestHandler(BaseHTTPRequestHandler):
             body_bytes = self._read_body()
             service_id = self._authenticate(body_bytes)
             path_only, _, query_str = self.path.partition("?")
+            self._authorize_route(service_id, path_only)
 
             if self.command == "GET" and path_only == "/v1/capabilities":
                 self._send_json(
