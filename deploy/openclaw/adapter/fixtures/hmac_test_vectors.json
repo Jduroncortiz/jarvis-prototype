@@ -1,0 +1,57 @@
+{
+  "contract_version": "1.2",
+  "spec": {
+    "encoding": "utf-8",
+    "delimiter_hex": "0a",
+    "separator_count": 7,
+    "field_count": 8,
+    "extra_trailing_newline": false,
+    "notes": "Eight fields joined by seven 0x0a bytes. When field 8 (X-Telegram-User-Id) is empty, the 7th 0x0a is the final byte; callers must not strip trailing newlines."
+  },
+  "vectors": [
+    {
+      "name": "empty_telegram_id_with_query_and_empty_body",
+      "inputs": {
+        "service_id": "jarvis-web",
+        "key_id": "k1",
+        "secret_utf8": "test-secret-jarvis-web-k1-0000000000000000",
+        "method": "GET",
+        "raw_path_and_query": "/v1/executions/exec_7f3c9b10-2e41-4a8e-9c12-8b7a6f5e4d3c/events?cursor=0&limit=50",
+        "timestamp": "1764072600",
+        "nonce": "550e8400-e29b-41d4-a716-446655440001",
+        "body_utf8": "",
+        "telegram_user_id": ""
+      },
+      "expected": {
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "signed_hex": "6a61727669732d7765620a6b310a4745540a2f76312f657865637574696f6e732f657865635f37663363396231302d326534312d346138652d396331322d3862376136663565346433632f6576656e74733f637572736f723d30266c696d69743d35300a313736343037323630300a35353065383430302d653239622d343164342d613731362d3434363635353434303030310a653362306334343239386663316331343961666266346338393936666239323432376165343165343634396239333463613439353939316237383532623835350a",
+        "signed_byte_length": 213,
+        "lf_separator_count": 7,
+        "ends_with_separator_due_to_empty_telegram_id": true,
+        "signature_hex": "d9e755488c69331a4ab25b040b5c40bc737fad2fea6289d705ed418a0f140314"
+      }
+    },
+    {
+      "name": "populated_telegram_id_with_query_and_unicode_body",
+      "inputs": {
+        "service_id": "openclaw-telegram-bridge",
+        "key_id": "k1",
+        "secret_utf8": "test-secret-jarvis-web-k1-0000000000000000",
+        "method": "POST",
+        "raw_path_and_query": "/api/bridge/telegram/tasks?dry_run=false",
+        "timestamp": "1764072660",
+        "nonce": "550e8400-e29b-41d4-a716-446655440002",
+        "body_utf8": "{\"project_alias\":\"hello-world\",\"prompt\":\"Fix café résumé parser — ensure UTF-8 & €0 check\"}",
+        "telegram_user_id": "123456789"
+      },
+      "expected": {
+        "body_sha256": "4ffdaf3d4546cbd88439b508858259757a10235777f348434024d6b78757fd40",
+        "signed_hex": "6f70656e636c61772d74656c656772616d2d6272696467650a6b310a504f53540a2f6170692f6272696467652f74656c656772616d2f7461736b733f6472795f72756e3d66616c73650a313736343037323636300a35353065383430302d653239622d343164342d613731362d3434363635353434303030320a346666646166336434353436636264383834333962353038383538323539373537613130323335373737663334383433343032346436623738373537666434300a313233343536373839",
+        "signed_byte_length": 196,
+        "lf_separator_count": 7,
+        "ends_with_separator_due_to_empty_telegram_id": false,
+        "signature_hex": "5ba75ff1c7ce89a512f7115c4551f324527b4ccd2a6fd19a78acebefe7ff762a"
+      }
+    }
+  ]
+}

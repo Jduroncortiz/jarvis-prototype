@@ -1,0 +1,137 @@
+{
+  "contract_version": "1.2",
+  "adapter_mode": {
+    "production_dispatch_enabled": false,
+    "reason": "Controlled fixtures only; awaiting installed OpenHands source verification and Jarvis coordination sign-off"
+  },
+  "capabilities_response": {
+    "contract_version": "1.2",
+    "supported_major_versions": [
+      1
+    ],
+    "adapter_version": "0.1.0-fixture",
+    "production_dispatch_enabled": false,
+    "features": [
+      "async_accept",
+      "snapshot_rev",
+      "config_rev_allowlist",
+      "hmac_v1",
+      "event_cursor_eviction",
+      "cursor_zero_gap_detection"
+    ],
+    "openhands_image_digest": "ghcr.io/openhands/openhands@sha256:17d0648956f9c181ca4ee18bd8e87a6e1bc1ddeee3862395a92bdb33d38653c8",
+    "sandbox_image_digest": "ghcr.io/openhands/agent-server@sha256:7a308731fed9ba6ace79e97fbab0b6e11fa48b8fe49510c5124163bc03ddf9d5",
+    "upstream_support": {
+      "creation": {
+        "schema_supported": "unverified",
+        "source_confirmed": "unverified",
+        "runtime_tested": false
+      },
+      "cancellation": {
+        "schema_supported": "unverified",
+        "source_confirmed": "unverified",
+        "runtime_tested": false
+      },
+      "per_execution_llm_profile": {
+        "schema_supported": "unverified",
+        "source_confirmed": "unverified",
+        "runtime_tested": false
+      },
+      "search_consistency": {
+        "schema_supported": "unverified",
+        "source_confirmed": "unverified",
+        "runtime_tested": false
+      }
+    }
+  },
+  "put_repositories_request": {
+    "contract_version": "1.2",
+    "config_rev": "rev_20261125_01",
+    "projects": [
+      {
+        "project_alias": "hello-world",
+        "repository": "Jduroncortiz/jarvis-hello-world",
+        "allowed_base_branches": [
+          "main"
+        ]
+      }
+    ]
+  },
+  "post_execution_accepted_202": {
+    "contract_version": "1.2",
+    "execution_id": "exec_7f3c9b10-2e41-4a8e-9c12-8b7a6f5e4d3c",
+    "jarvis_task_id": "019a8c12-4b20-7d10-9f1a-000000000001",
+    "attempt_number": 1,
+    "config_rev": "rev_20261125_01",
+    "state": "ACCEPTED",
+    "state_seq": 1,
+    "snapshot_rev": 1,
+    "accepted_at": "2026-11-25T12:10:00Z"
+  },
+  "cancel_terminal_unchanged_200": {
+    "contract_version": "1.2",
+    "execution_id": "exec_7f3c9b10-2e41-4a8e-9c12-8b7a6f5e4d3c",
+    "state": "SUCCEEDED",
+    "state_seq": 6,
+    "snapshot_rev": 12,
+    "termination_reason": "AGENT_COMPLETED",
+    "cancel_ignored_already_terminal": true
+  },
+  "events_cursor_zero_evicted_410": {
+    "contract_version": "1.2",
+    "request_id": "req_019a8c99-0002-7000-8000-000000000002",
+    "error": {
+      "code": "EVENT_CURSOR_EXPIRED",
+      "message": "Requested cursor precedes retained event window; earlier events were evicted.",
+      "retryable": false,
+      "details": {
+        "requested_cursor": 0,
+        "retained_from_seq": 15,
+        "evicted_before_seq": 15
+      }
+    }
+  },
+  "terminal_result_200": {
+    "contract_version": "1.2",
+    "execution_id": "exec_7f3c9b10-2e41-4a8e-9c12-8b7a6f5e4d3c",
+    "state": "SUCCEEDED",
+    "state_seq": 6,
+    "snapshot_rev": 12,
+    "termination_reason": "AGENT_COMPLETED",
+    "deadline_exceeded": false,
+    "completed_at": "2026-11-25T12:14:22Z",
+    "signals": {
+      "quota_exhausted": false,
+      "last_error": null
+    },
+    "reported": {
+      "agent_summary": "Added unit tests for /health and ran pytest."
+    },
+    "observed": {
+      "observation_completeness": {
+        "git_inspected": true,
+        "events_inspected": true
+      },
+      "artifacts": {
+        "resolved_base_commit_sha": "00112233445566778899aabbccddeeff00112233",
+        "branch_name": "jarvis/exec-7f3c9b10",
+        "base_branch": "main",
+        "head_commit_sha": "a1b2c3d4e5f67890a1b2c3d4e5f67890a1b2c3d4",
+        "commits_ahead": 1,
+        "files_changed": [
+          "tests/test_health.py"
+        ]
+      },
+      "test_observations": [
+        {
+          "command": "pytest -q",
+          "exit_code": 0,
+          "observed_at": "2026-11-25T12:13:50Z",
+          "revision_sha": "a1b2c3d4e5f67890a1b2c3d4e5f67890a1b2c3d4",
+          "worktree_dirty": false,
+          "code_changed_after_test": false
+        }
+      ]
+    }
+  }
+}
