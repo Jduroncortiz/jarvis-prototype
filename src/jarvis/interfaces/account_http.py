@@ -95,6 +95,15 @@ class AccountRequestHandler(JarvisRequestHandler):
         self._send_json(body, status)
 
     def do_GET(self):
+        if self.path in ('/tasks','/coding-tasks.js'):
+            try:
+                actor=self._session(admin=True)
+                if self.path=='/tasks':
+                    from jarvis.interfaces.coding_page import page
+                    self._send_text(page(actor),'text/html; charset=utf-8')
+                else:self._send_text(Path(__file__).with_name('coding-tasks.js').read_text(encoding='utf-8'),'text/javascript; charset=utf-8')
+            except AuthError as error:self._failure(error)
+            return
         from jarvis.coding.http import handle as coding_handle
         try:
             if coding_handle(self): return

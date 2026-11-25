@@ -167,6 +167,8 @@ def page(path,actor,locale,origin):
         content='<div class="settings-layout"><aside><h2>Ajustes</h2><nav aria-label="Ajustes">'+navigation+'</nav></aside><main id="main" data-view="'+view+'"><output id="notice" role="status"></output>'+section.html()+'</main></div><script src="/workspace-settings.js"></script>'
     else:content=conversation(path=='/conversation')
     prefix='<!doctype html><html lang="'+locale+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>Jarvis</title><script>const publicOrigin='+json.dumps(origin)+";if(location.protocol==='http:'&&publicOrigin.startsWith('https://'))location.replace(publicOrigin+location.pathname+location.hash);</script>"+'<link rel="stylesheet" href="/ui.css"><script id="ui-catalog" type="application/json">'+json.dumps(catalog(),ensure_ascii=False).replace('<','\\u003c')+'</script><script src="/i18n.js"></script>'
+    if not login and actor['role']=='admin':
+        header=header.replace('</header>','<a href="/tasks">Tareas de programación</a></header>')
     body='<body data-page="'+view+'">'+header
     # Session starts before view controllers; role/language markup is already correct.
     if not login:body+='<script src="/ui.js"></script><script src="/session.js"></script>'
