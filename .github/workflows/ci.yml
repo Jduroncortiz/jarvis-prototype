@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run verified offline topology, SSRF & coordinator tests
+      - name: Run Compose topologytests
         env:
           PYTHONPATH: src:tests
         run: |
@@ -28,8 +28,18 @@ jobs:
             tests/test_home_compose.py \
             tests/test_tools_compose.py \
             tests/test_auth_compose.py \
-            tests/test_library_compose.py \
-            tests/test_web_tools.py \
+            tests/test_library_compose.py -v
+
+      - name: Run SSRF & web extraction security tests
+        env:
+          PYTHONPATH: src:tests
+        run: python -m unittest tests/test_web_tools.py -v
+
+      - name: Run coordinator, adaptive core & build audit tests
+        env:
+          PYTHONPATH: src:tests
+        run: |
+          python -m unittest \
             tests/test_coordinator.py \
             tests/test_fake_provider.py \
             tests/test_adaptive_core.py \
