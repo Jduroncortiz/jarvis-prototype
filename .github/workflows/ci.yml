@@ -50,19 +50,11 @@ jobs:
           JARVIS_MODELS_DIR: /tmp/jarvis-ci/models
           JARVIS_MODEL_REGISTRY_DIR: /tmp/jarvis-ci/model-library
         run: |
-          set +e
-          OUT=$(python -m unittest \
+          python -m unittest \
             tests/test_home_compose.py \
             tests/test_tools_compose.py \
             tests/test_auth_compose.py \
-            tests/test_library_compose.py -v 2>&1)
-          RC=$?
-          if [ $RC -ne 0 ]; then
-            MSG=$(printf "%s" "$OUT" | tail -n 25 | tr '\n' ' ')
-            echo "::error title=ComposeTestFailure::$MSG"
-            exit $RC
-          fi
-          echo "$OUT"
+            tests/test_library_compose.py -v
 
       - name: Run SSRF & web extraction security tests
         env:
