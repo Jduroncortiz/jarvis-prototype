@@ -127,7 +127,7 @@ def main() -> None:
     oc_home = Path.home() / ".openclaw"
     if oc_bundle.exists() and oc_home.exists():
         (oc_home / "workspace").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(oc_bundle / "HOMEI5_PROFILE.md", oc_home / "workspace" / "HOMEI5_PROFILE.md")
+        shutil.copy2(oc_bundle / "SERVER_PROFILE.md", oc_home / "workspace" / "SERVER_PROFILE.md")
         shutil.copytree(oc_bundle / "skills", oc_home / "skills", dirs_exist_ok=True)
         dropin = Path.home() / ".config/systemd/user/openclaw-gateway.service.d"
         dropin.mkdir(parents=True, exist_ok=True)

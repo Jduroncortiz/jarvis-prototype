@@ -1,5 +1,5 @@
-# User & Server Profile (homei5)
-- **Host:** Ubuntu Linux (`homei5`, LAN IP `10.42.0.123`, domain `jarvis.home`).
+# User & Server Profile (jarvis-host)
+- **Host:** Ubuntu Linux (`jarvis-host`, LAN IP `192.0.2.20`, domain `jarvis.home`).
 - **Budget:** Strictly 0 EUR. Never suggest paid APIs, billing upgrades, or paid TTS.
 - **Stack:**
   - Local AI: `~/proyectos/jarvis-prototype` (Docker Compose, HTTPS on `https://jarvis.home`).

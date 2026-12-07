@@ -23,7 +23,7 @@ conservadora, commits, digest y hashes de las entregas CPU. Sin GPU, nube o pago
 
 `jarvis-ingress` publica solo127.0.0.1:8080 por defecto y reenvia a `jarvis-web`;
 web/runtime permanecen exclusivamente en red interna. Overlays LAN del operador
-pueden publicar relay en10.42.0.127:80. HTTP LAN transmite contrasenas y sesiones
+pueden publicar relay en192.0.2.10:80. HTTP LAN transmite contrasenas y sesiones
 sin cifrar; el overlay optativo HTTPS usa CA local de confianza y443 en esa IP,
 sin ACME ni apertura del router. Mantener overlays/acceso hasta validar cambio.
 Python directo escucha en127.0.0.1 por defecto y requiere estado y origen exacto.

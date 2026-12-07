@@ -26,7 +26,7 @@ class HomeComposeTest(unittest.TestCase):
         services = config["services"]
         ports = services["jarvis-ingress"]["ports"]
         self.assertEqual({(p["host_ip"], str(p["published"]), p["target"]) for p in ports},
-                         {("127.0.0.1", "8080", 8080), ("10.42.0.127", "80", 8080)})
+                         {("127.0.0.1", "8080", 8080), ("192.0.2.10", "80", 8080)})
         self.assertEqual(len(ports), 2)
         self.assertTrue(config["networks"]["local-only"]["internal"])
         for name in ("jarvis-web", "llama-runtime"):
@@ -49,7 +49,7 @@ class HomeComposeTest(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as directory:
             prior = Path(directory) / "prior.yml"
-            prior.write_text('services:\n  jarvis-ingress:\n    ports: ["0.0.0.0:8080:8080", "10.42.0.127:8080:8080"]\n',
+            prior.write_text('services:\n  jarvis-ingress:\n    ports: ["0.0.0.0:8080:8080", "192.0.2.10:8080:8080"]\n',
                              encoding="utf-8")
             self.check_topology(self.config("docker-compose.yml", str(prior),
                                             "docker-compose.home.yml"))

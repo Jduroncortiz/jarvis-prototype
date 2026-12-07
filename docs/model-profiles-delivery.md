@@ -77,7 +77,7 @@ presupuesto de entorno distinto al perfil. El limite no demuestra consumo.
 ## Topologia y acceso
 
 ```text
-Windows 127.0.0.1:18080 -> SSH home@10.42.0.127 -> host 127.0.0.1:8080
+Windows 127.0.0.1:18080 -> SSH operator@192.0.2.10 -> host 127.0.0.1:8080
   -> jarvis-ingress (bridge ingress-only + local-only)
   -> jarvis-web:8080 (solo local-only internal:true)
   -> llama-runtime:8081 (solo local-only internal:true)
@@ -100,7 +100,7 @@ el puerto publicado en jarvis-ingress, ademas del curl desde el host.
 
 Dell OptiPlex 7010, i7-3770 4C/8T, 16 GB; AVX/SSE4.2/F16C, sin AVX2/FMA.
 Ubuntu Server 24.04.5, SSD 128 GB, HDD 500 GB en /srv/data tras reinicio.
-SSH home@10.42.0.127 (homei7), repo ~/proyectos/jarvis-prototype.
+SSH operator@192.0.2.10 (jarvis-host), repo ~/proyectos/jarvis-prototype.
 Con SHA b11599c...: build de ambas imagenes correcto, ambos contenedores
 healthy, /ready HTTP 200 dentro de web, chat local confirmado en navegador.
 Acceso temporal por IP interna 172.19.0.3 y SSH 18080; Docker solicitaba
@@ -154,7 +154,7 @@ del supervisor y /props/template via readiness, sin cambiar a fake-test.
 Desde Windows, mantener abierto:
 
 ```powershell
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18080:127.0.0.1:8080 home@10.42.0.127
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18080:127.0.0.1:8080 operator@192.0.2.10
 ```
 
 Abrir http://127.0.0.1:18080/. No usar la IP de ningun contenedor.
@@ -166,7 +166,7 @@ sudo docker inspect "$(dc ps -q jarvis-ingress)" --format '{{json .NetworkSettin
 sudo docker inspect "$(dc ps -q jarvis-web)" --format '{{json .NetworkSettings.Networks}}'
 sudo docker inspect "$(dc ps -q llama-runtime)" --format '{{json .NetworkSettings.Networks}}'
 curl -i http://127.0.0.1:8080/ready
-curl --max-time 3 http://10.42.0.127:8080/health
+curl --max-time 3 http://192.0.2.10:8080/health
 dc exec -T jarvis-web python -c 'import socket; socket.create_connection(("1.1.1.1",443),timeout=3)'
 dc exec -T llama-runtime python -c 'import socket; socket.create_connection(("1.1.1.1",443),timeout=3)'
 ```

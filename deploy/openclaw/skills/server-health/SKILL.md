@@ -1,9 +1,9 @@
 ---
 name: server-health
-description: Check homei5 CPU, RAM, disk usage, temperatures, and Docker container status in a single low-token call.
+description: Check jarvis-host CPU, RAM, disk usage, temperatures, and Docker container status in a single low-token call.
 ---
 
-# homei5 Server Health
+# jarvis-host Server Health
 
 ## When to trigger
 Trigger when the user asks about server status, health, resources, memory, disk space, temperatures, or running Docker containers.

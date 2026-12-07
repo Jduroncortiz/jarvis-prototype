@@ -1,6 +1,7 @@
 # Opt-in LAN publication. Apply after docker-compose.home-reset.yml.
+# Set JARVIS_LAN_IP in .env to bind your host's LAN interface IPv4 address.
 services:
   jarvis-ingress:
     ports:
       - "127.0.0.1:8080:8080"
-      - "10.42.0.127:80:8080"
+      - "${JARVIS_LAN_IP:-192.0.2.10}:80:8080"
