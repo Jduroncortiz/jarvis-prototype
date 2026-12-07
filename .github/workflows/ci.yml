@@ -35,7 +35,31 @@ jobs:
           printf "ci-cert\n" > /tmp/jarvis-ci/tls/jarvis.crt
           printf "ci-key\n" > /tmp/jarvis-ci/tls/jarvis.key
 
-      - name: Run Compose topology tests
+      - name: Test home_compose
+        env:
+          PYTHONPATH: src:tests
+        run: python -m unittest tests/test_home_compose.py -v
+
+      - name: Test tools_compose
+        env:
+          PYTHONPATH: src:tests
+          JARVIS_STATE_ROOT: /tmp/jarvis-ci/state
+          JARVIS_ADMIN_TOKEN_PATH: /tmp/jarvis-ci/state/admin-token
+          JARVIS_TOOLS_TOKEN_PATH: /tmp/jarvis-ci/state/tools-token
+          JARVIS_MODELS_DIR: /tmp/jarvis-ci/models
+        run: python -m unittest tests/test_tools_compose.py -v
+
+      - name: Test auth_compose
+        env:
+          PYTHONPATH: src:tests
+          JARVIS_STATE_ROOT: /tmp/jarvis-ci/state
+          JARVIS_ADMIN_TOKEN_PATH: /tmp/jarvis-ci/state/admin-token
+          JARVIS_TOOLS_TOKEN_PATH: /tmp/jarvis-ci/state/tools-token
+          JARVIS_TLS_DIR: /tmp/jarvis-ci/tls
+          JARVIS_MODELS_DIR: /tmp/jarvis-ci/models
+        run: python -m unittest tests/test_auth_compose.py -v
+
+      - name: Test library_compose
         env:
           PYTHONPATH: src:tests
           JARVIS_STATE_ROOT: /tmp/jarvis-ci/state
@@ -49,12 +73,7 @@ jobs:
           JARVIS_RECOGNITION_DIR: /tmp/jarvis-ci/recognition
           JARVIS_MODELS_DIR: /tmp/jarvis-ci/models
           JARVIS_MODEL_REGISTRY_DIR: /tmp/jarvis-ci/model-library
-        run: |
-          python -m unittest \
-            tests/test_home_compose.py \
-            tests/test_tools_compose.py \
-            tests/test_auth_compose.py \
-            tests/test_library_compose.py -v
+        run: python -m unittest tests/test_library_compose.py -v
 
       - name: Run SSRF & web extraction security tests
         env:
