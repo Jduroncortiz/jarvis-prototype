@@ -2,13 +2,13 @@
 services:
   jarvis-web:
     environment:
-      JARVIS_PUBLIC_ORIGIN: https://jarvis.home
+      JARVIS_PUBLIC_ORIGIN: ${JARVIS_PUBLIC_ORIGIN:-https://jarvis.home}
   jarvis-ingress:
     environment:
       JARVIS_TLS_CERT: /run/secrets/jarvis-tls-cert
       JARVIS_TLS_KEY: /run/secrets/jarvis-tls-key
     ports:
-      - "10.42.0.127:443:8443"
+      - "${JARVIS_LAN_IP:-192.0.2.10}:443:8443"
     secrets: [jarvis-tls-cert, jarvis-tls-key]
 secrets:
   jarvis-tls-cert:

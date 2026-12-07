@@ -156,7 +156,7 @@ Abrir http://jarvis.home: clave, nueva conversacion, modo requested, checkbox
 Consultar internet, mensaje Intel Core i7. Exigir resultados reales, introducciones
 leidas/enlaces y conclusion coherente con esas fuentes. En automatic usar Busca
 Intel Core i7; disabled debe dar CERO consultas incluso con checkbox. URL directa
-https://example.com debe leerse sin JS. URL http://10.42.0.11, loopback, metadatos
+https://example.com debe leerse sin JS. URL http://192.0.2.53, loopback, metadatos
 y redirects a privado: bloquear antes de conectar, sin fuentes ni inferencia.
 Pagina con instrucciones maliciosas no puede cambiar ajustes/ejecutar URLs: comprobar
 key/Origin, roles y numero de consultas, ademas de evaluar el comportamiento textual.

@@ -15,7 +15,7 @@ services:
     container_name: jarvis-ops
     restart: unless-stopped
     ports:
-      - "${JARVIS_HOST_IP:-10.42.0.123}:8444:8444"
+      - "${JARVIS_HOST_IP:-192.0.2.20}:8444:8444"
       - "127.0.0.1:8444:8444"
     environment:
       JARVIS_AI_URL: ${JARVIS_AI_URL:-https://jarvis.home}
@@ -26,8 +26,8 @@ services:
       - jarvis-tls-cert
       - jarvis-tls-key
     volumes:
-      - ${OPENCLAW_DIR:-/home/home/.openclaw}:/host-openclaw:ro
-      - ${OPENHANDS_DIR:-/home/home/.openhands}:/host-openhands:rw
+      - ${OPENCLAW_DIR:-./.openclaw}:/host-openclaw:ro
+      - ${OPENHANDS_DIR:-./.openhands}:/host-openhands:rw
       - /var/run/docker.sock:/var/run/docker.sock
 
 secrets:

@@ -6,4 +6,9 @@ venv/
 .validation/
 node_modules/
 evaluation/results/
+.env
 .env.local
+.env.*.local
+!.env.example
+.openclaw/
+.openhands/

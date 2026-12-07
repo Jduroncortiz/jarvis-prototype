@@ -168,9 +168,9 @@ sudo ss -ltnp 'sport = :443'
 ```
 
 El orden final es los overlays reales + voice + HTTPS (si faltaba) + recognition.
-Conservar HTTP80, diagnóstico127.0.0.1:8080, DNS10.42.0.11, reserva y los overlays
+Conservar HTTP80, diagnóstico127.0.0.1:8080, DNS192.0.2.53, reserva y los overlays
 LAN. Reutilizar `/srv/data/jarvis/tls`; `docker-compose.https.yml` publica443 en
-10.42.0.127 y fija origen `https://jarvis.home`; el navegador HTTP redirige después
+192.0.2.10 y fija origen `https://jarvis.home`; el navegador HTTP redirige después
 del cambio. No aceptar simultáneamente orígenes HTTP en las mutaciones HTTPS.
 No instalar HSTS irreversible ni abrir el router. Probar confianza antes de
 convertir HTTPS en acceso cotidiano y guardar el comando HTTP anterior.

@@ -7,8 +7,8 @@ No cambia modelos, interfaz, coordinador, inferencia, permisos ni M0.
 
 ## Estado y atribucion
 
-El usuario confirma Jarvis funcionando en `10.42.0.127:8080`; Windows usa
-DNS `10.42.0.11` (`welcome.home`), `server.home` resuelve a `10.42.0.10`
+El usuario confirma Jarvis funcionando en `192.0.2.10:8080`; Windows usa
+DNS `192.0.2.53` (`welcome.home`), `server.home` resuelve a `192.0.2.1`
 y `jarvis.home` devuelve NXDOMAIN. Docker arranca automaticamente y tiene
 `RequiresMountsFor=/srv/data`. Override existente externo al repo:
 `~/.config/jarvis/compose.lan.yml`. Evidencia previa aportada: tras reiniciar
@@ -16,7 +16,7 @@ el i7, HDD ext4 rw en /srv/data, 453 GiB libres, Jarvis healthy. WOL no validado
 Estos datos no son ejecuciones del agente ni una prueba de esta entrega.
 
 El agente intento SSH sin contrasena y con comprobacion estricta de host:
-i7 `home@10.42.0.127` rechazo autenticacion; `welcome.home` no tenia clave
+i7 `operator@192.0.2.10` rechazo autenticacion; `welcome.home` no tenia clave
 de host verificada. No se deshabilito esa comprobacion. No se inspeccionaron
 servicios/archivos remotos ni se cambio DNS, puertos, firewall o DHCP.
 Puerto 80 libre, DNS activo, aplicacion y persistencia del cambio siguen
@@ -31,8 +31,8 @@ Se valida con el cliente real, incluido Compose 2.23.3 disponible al agente;
 usuario declara 5.6.0:
 
 ```text
-cliente LAN -> DNS 10.42.0.11 -> jarvis.home = 10.42.0.127
-cliente LAN -> 10.42.0.127:80 -> jarvis-ingress:8080 -> jarvis-web:8080
+cliente LAN -> DNS 192.0.2.53 -> jarvis.home = 192.0.2.10
+cliente LAN -> 192.0.2.10:80 -> jarvis-ingress:8080 -> jarvis-web:8080
 diagnostico i7 -> 127.0.0.1:8080 -> mismo relay
 web -> llama-runtime:8081 (solo local-only internal:true)
 ```
@@ -73,8 +73,8 @@ sudo docker ps --format 'table {{.Names}}\t{{.Ports}}'
 sudo python3 - <<'PY'
 import socket
 with socket.socket() as sock:
-    sock.bind(('10.42.0.127', 80))
-print('10.42.0.127:80 libre en este instante')
+    sock.bind(('192.0.2.10', 80))
+print('192.0.2.10:80 libre en este instante')
 PY
 ```
 
@@ -125,7 +125,7 @@ s = c['services']
 p = s['jarvis-ingress']['ports']
 assert len(p) == 2
 assert {(x['host_ip'], str(x['published']), x['target']) for x in p} == {
-    ('127.0.0.1', '8080', 8080), ('10.42.0.127', '80', 8080)}
+    ('127.0.0.1', '8080', 8080), ('192.0.2.10', '80', 8080)}
 assert c['networks']['local-only']['internal'] is True
 for name in ('jarvis-web', 'llama-runtime'):
     assert not s[name].get('ports'), name
@@ -140,7 +140,7 @@ dc_home up -d --no-deps jarvis-ingress
 dc_home ps
 sudo docker inspect "$(dc_home ps -q jarvis-ingress)" --format '{{json .NetworkSettings.Ports}}'
 curl --fail-with-body --max-time 10 http://127.0.0.1:8080/ready
-curl --fail-with-body --max-time 10 http://10.42.0.127/ready
+curl --fail-with-body --max-time 10 http://192.0.2.10/ready
 ```
 
 No down/build del runtime: se recrea solo ingress. Si el arranque falla, usar
@@ -152,7 +152,7 @@ en after.json. No se inventa una unidad que el agente no ha podido inspeccionar.
 
 ## RPi3: identificar el DNS real
 
-En una sesion verificada en 10.42.0.11, ejecutar solo inspeccion primero:
+En una sesion verificada en 192.0.2.53, ejecutar solo inspeccion primero:
 
 ```bash
 hostname
@@ -167,8 +167,8 @@ sudo ps -C dnsmasq -o pid,args
 # sudo cat /proc/PID/cmdline | tr '\0' '\n'
 sudo grep -nE '^[[:space:]]*(conf-file|conf-dir|host-record|address|addn-hosts|hostsdir|domain|local)=' /etc/dnsmasq.conf
 sudo grep -RnsE 'jarvis\.home|server\.home|conf-file=|conf-dir=' /etc/dnsmasq.d /etc/hosts
-dig @10.42.0.11 server.home A +noall +answer
-dig @10.42.0.11 jarvis.home A +noall +answer +comments
+dig @192.0.2.53 server.home A +noall +answer
+dig @192.0.2.53 jarvis.home A +noall +answer +comments
 ```
 
 Si dig no esta instalado, usar nslookup o las consultas Windows de abajo; no
@@ -204,7 +204,7 @@ DNS_BACKUP_DIR="/var/backups/jarvis-dns-$(date -u +%Y%m%dT%H%M%SZ)"
 sudo mkdir -m 700 "$DNS_BACKUP_DIR"
 DNS_BACKUP="$DNS_BACKUP_DIR/dnsmasq.conf"
 sudo cp -a "$DNS_CONF" "$DNS_BACKUP"
-printf '\n# Jarvis LAN: registro exacto, sin comodin\nhost-record=jarvis.home,10.42.0.127\n' | sudo tee -a "$DNS_CONF" >/dev/null
+printf '\n# Jarvis LAN: registro exacto, sin comodin\nhost-record=jarvis.home,192.0.2.10\n' | sudo tee -a "$DNS_CONF" >/dev/null
 if ! sudo dnsmasq --test "${DNS_TEST_ARGS[@]}"; then
   sudo cp -a "$DNS_BACKUP" "$DNS_CONF"
   echo 'Restaurado; NO se reinicio DNS' >&2
@@ -219,9 +219,9 @@ fi
 sudo systemctl is-active "$DNS_SERVICE"
 sudo systemctl is-enabled "$DNS_SERVICE"
 sudo journalctl -u "$DNS_SERVICE" -n 30 --no-pager
-dig @10.42.0.11 jarvis.home A +noall +answer
-dig +tcp @10.42.0.11 jarvis.home A +noall +answer
-dig @10.42.0.11 server.home A +noall +answer
+dig @192.0.2.53 jarvis.home A +noall +answer
+dig +tcp @192.0.2.53 jarvis.home A +noall +answer
+dig @192.0.2.53 server.home A +noall +answer
 printf 'Backup DNS: %s\n' "$DNS_BACKUP"
 ```
 
@@ -238,7 +238,7 @@ solo SIGHUP: este no relee configuracion, segun el
 
 Desde la interfaz local del router: Red domestica / Red / Conexiones de red,
 editar el i7 identificado por su MAC fisica e IP .127 (comprobar `ip link` en i7).
-Confirmar IPv4 `10.42.0.127`, habilitar la opcion de asignar siempre la misma
+Confirmar IPv4 `192.0.2.10`, habilitar la opcion de asignar siempre la misma
 IPv4 y guardar. Conservar captura/fecha/MAC e IP reservada, sin credenciales.
 No reservar otra MAC ni duplicar una IP; confirmar que este FRITZ!Box es el
 DHCP efectivo del i7 y que el i7 usa DHCP (si usa estatica, revisar su configuracion
@@ -253,8 +253,8 @@ En PowerShell, con Windows usando DNS local (no sustituir por hosts):
 
 ```powershell
 Get-DnsClientServerAddress -AddressFamily IPv4
-Resolve-DnsName jarvis.home -Server 10.42.0.11 -Type A -DnsOnly
-Resolve-DnsName server.home -Server 10.42.0.11 -Type A -DnsOnly
+Resolve-DnsName jarvis.home -Server 192.0.2.53 -Type A -DnsOnly
+Resolve-DnsName server.home -Server 192.0.2.53 -Type A -DnsOnly
 Clear-DnsClientCache
 Resolve-DnsName jarvis.home -Type A -DnsOnly
 curl.exe --fail-with-body --max-time 10 http://jarvis.home/ready
@@ -285,7 +285,7 @@ sudo systemctl is-active docker
 dc_home ps
 sudo docker inspect "$(dc_home ps -q jarvis-ingress)" --format '{{json .NetworkSettings.Ports}}'
 curl --fail-with-body --max-time 10 http://127.0.0.1:8080/ready
-curl --fail-with-body --max-time 10 http://10.42.0.127/ready
+curl --fail-with-body --max-time 10 http://192.0.2.10/ready
 ```
 
 Repetir resoluciones, /ready, chat e interfaz Windows y otro dispositivo DESPUES
@@ -322,8 +322,8 @@ sudo diff -u "$DNS_BACKUP" "$DNS_CONF" || test "$?" = 1
 sudo cp -a "$DNS_BACKUP" "$DNS_CONF"
 sudo dnsmasq --test "${DNS_TEST_ARGS[@]}"
 sudo systemctl restart "$DNS_SERVICE"
-dig @10.42.0.11 server.home A +noall +answer
-dig @10.42.0.11 jarvis.home A +noall +answer +comments
+dig @192.0.2.53 server.home A +noall +answer
+dig @192.0.2.53 jarvis.home A +noall +answer +comments
 ```
 
 Esperado: estado anterior (jarvis.home NXDOMAIN, server.home .10). Vaciar cache

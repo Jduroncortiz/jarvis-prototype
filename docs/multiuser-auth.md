@@ -174,7 +174,7 @@ alternativo; `/health` y `/ready` loopback siguen disponibles para diagnostico.
 Certificado local con SAN jarvis.home y CA privada del operador; sin ACME,
 servicios de pago, salida a internet o socket Docker. El relay acepta TLS1.2+
 en8443 y solo reenvia a jarvis-web en la red interna. Overlay publica443 SOLO
-en10.42.0.127, conserva80 y loopback8080 existentes. No cambia DNS/DHCP.
+en192.0.2.10, conserva80 y loopback8080 existentes. No cambia DNS/DHCP.
 
 Generar una vez en Ubuntu con OpenSSL3 (si los archivos existen, detenerse y
 reutilizar/renovar explicitamente; no sustituir una CA ya distribuida):
