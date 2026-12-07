@@ -50,11 +50,13 @@ jobs:
           JARVIS_MODELS_DIR: /tmp/jarvis-ci/models
           JARVIS_MODEL_REGISTRY_DIR: /tmp/jarvis-ci/model-library
         run: |
+          set -o pipefail
+          docker compose version >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
           python -m unittest \
             tests/test_home_compose.py \
             tests/test_tools_compose.py \
             tests/test_auth_compose.py \
-            tests/test_library_compose.py -v
+            tests/test_library_compose.py -v 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Run SSRF & web extraction security tests
         env:
