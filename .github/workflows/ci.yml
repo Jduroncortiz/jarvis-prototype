@@ -20,9 +20,25 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run Compose topologytests
+      - name: Create synthetic secret placeholders for Compose config parser
+        run: |
+          mkdir -p /tmp/jarvis-ci/state /tmp/jarvis-ci/tls
+          for f in admin-token tools-token searxng-secret library-token model-control-token; do
+            printf "ci-placeholder\n" > "/tmp/jarvis-ci/state/$f"
+          done
+          printf "ci-cert\n" > /tmp/jarvis-ci/tls/jarvis.crt
+          printf "ci-key\n" > /tmp/jarvis-ci/tls/jarvis.key
+
+      - name: Run Compose topology tests
         env:
           PYTHONPATH: src:tests
+          JARVIS_STATE_ROOT: /tmp/jarvis-ci/state
+          JARVIS_ADMIN_TOKEN_PATH: /tmp/jarvis-ci/state/admin-token
+          JARVIS_TOOLS_TOKEN_PATH: /tmp/jarvis-ci/state/tools-token
+          JARVIS_SEARXNG_SECRET_PATH: /tmp/jarvis-ci/state/searxng-secret
+          JARVIS_LIBRARY_KEY_PATH: /tmp/jarvis-ci/state/library-token
+          JARVIS_MODEL_CONTROL_KEY_PATH: /tmp/jarvis-ci/state/model-control-token
+          JARVIS_TLS_DIR: /tmp/jarvis-ci/tls
         run: |
           python -m unittest \
             tests/test_home_compose.py \
