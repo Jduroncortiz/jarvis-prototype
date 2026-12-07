@@ -20,9 +20,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Create synthetic secret placeholders for Compose config parser
+      - name: Create synthetic directories & secret files for Compose config parser
         run: |
-          mkdir -p /tmp/jarvis-ci/state /tmp/jarvis-ci/tls
+          mkdir -p /tmp/jarvis-ci/state/web \
+                   /tmp/jarvis-ci/state/runtime \
+                   /tmp/jarvis-ci/tls \
+                   /tmp/jarvis-ci/voices \
+                   /tmp/jarvis-ci/recognition \
+                   /tmp/jarvis-ci/models \
+                   /tmp/jarvis-ci/model-library
           for f in admin-token tools-token searxng-secret library-token model-control-token; do
             printf "ci-placeholder\n" > "/tmp/jarvis-ci/state/$f"
           done
@@ -39,6 +45,10 @@ jobs:
           JARVIS_LIBRARY_KEY_PATH: /tmp/jarvis-ci/state/library-token
           JARVIS_MODEL_CONTROL_KEY_PATH: /tmp/jarvis-ci/state/model-control-token
           JARVIS_TLS_DIR: /tmp/jarvis-ci/tls
+          JARVIS_VOICES_DIR: /tmp/jarvis-ci/voices
+          JARVIS_RECOGNITION_DIR: /tmp/jarvis-ci/recognition
+          JARVIS_MODELS_DIR: /tmp/jarvis-ci/models
+          JARVIS_MODEL_REGISTRY_DIR: /tmp/jarvis-ci/model-library
         run: |
           python -m unittest \
             tests/test_home_compose.py \

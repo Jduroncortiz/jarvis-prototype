@@ -33,8 +33,8 @@ class AuthComposeTest(unittest.TestCase):
                     self.assertFalse(service.get("privileged", False))
                     self.assertNotIn("/var/run/docker.sock", str(service.get("volumes", [])))
                 ports = config["services"]["jarvis-ingress"]["ports"]
-                self.assertTrue(any(p["host_ip"] == "127.0.0.1" and p["published"] == "8080" for p in ports))
-                self.assertEqual(any(p["published"] == "443" for p in ports), https)
+                self.assertTrue(any(p["host_ip"] == "127.0.0.1" and str(p["published"]) == "8080" for p in ports))
+                self.assertEqual(any(str(p["published"]) == "443" for p in ports), https)
                 if local:
                     runtime = config["services"]["llama-runtime"]
                     self.assertFalse(runtime.get("ports"))

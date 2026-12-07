@@ -2,7 +2,7 @@
 services:
   jarvis-web:
     environment:
-      JARVIS_PUBLIC_ORIGIN: ${JARVIS_PUBLIC_ORIGIN:-https://jarvis.home}
+      JARVIS_PUBLIC_ORIGIN: https://jarvis.home
   jarvis-ingress:
     environment:
       JARVIS_TLS_CERT: /run/secrets/jarvis-tls-cert
