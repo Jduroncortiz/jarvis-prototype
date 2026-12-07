@@ -1,5 +1,6 @@
 # Jarvis Prototype — Bounded-Latency Local CPU Voice & Web Assistant
 
+[![CI](https://github.com/Jduroncortiz/jarvis-prototype/actions/workflows/ci.yml/badge.svg)](https://github.com/Jduroncortiz/jarvis-prototype/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab.svg)](https://www.python.org/)
 [![Docker Compose](https://img.shields.io/badge/Architecture-12%20Modular%20Compose%20Overlays-2496ED.svg)](docker-compose.yml)
