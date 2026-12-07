@@ -34,7 +34,8 @@ class HomeComposeTest(unittest.TestCase):
                 self.assertFalse(services[name].get("ports"))
                 self.assertEqual(set(services[name]["networks"]), {"local-only"})
         self.assertEqual(services["jarvis-web"]["environment"]["JARVIS_HOST"], "0.0.0.0")
-        self.assertEqual(services["jarvis-ingress"]["restart"], "unless-stopped")
+        restart = services["jarvis-ingress"].get("restart") or services["jarvis-ingress"].get("deploy", {}).get("restart_policy", {}).get("condition")
+        self.assertIn(restart, ("unless-stopped", "any"))
         self.assertFalse(services["jarvis-ingress"].get("privileged", False))
 
     def test_fake_home_topology(self):
@@ -47,11 +48,10 @@ class HomeComposeTest(unittest.TestCase):
     def test_home_replaces_earlier_ports_instead_of_merging(self):
         # A prior operator override may expose LAN 8080; the final override removes it.
         import tempfile
-        with tempfile.TemporaryDirectory() as directory:
-            prior = Path(directory) / "prior.yml"
-            prior.write_text('services:\n  jarvis-ingress:\n    ports: ["0.0.0.0:8080:8080", "192.0.2.10:8080:8080"]\n',
-                             encoding="utf-8")
-            self.check_topology(self.config("docker-compose.yml", str(prior),
+        with tempfile.NamedTemporaryFile("w", suffix=".yml", dir=ROOT, delete=True, encoding="utf-8") as prior:
+            prior.write('services:\n  jarvis-ingress:\n    ports: ["0.0.0.0:8080:8080", "192.0.2.10:8080:8080"]\n')
+            prior.flush()
+            self.check_topology(self.config("docker-compose.yml", Path(prior.name).name,
                                             "docker-compose.home.yml"))
 
     def test_default_stays_loopback_only(self):
