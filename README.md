@@ -1,5 +1,6 @@
 # Jarvis Prototype — Bounded-Latency Local CPU Voice & Web Assistant
 
+[![CI](https://github.com/Jduroncortiz/jarvis-prototype/actions/workflows/ci.yml/badge.svg)](https://github.com/Jduroncortiz/jarvis-prototype/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab.svg)](https://www.python.org/)
 [![Docker Compose](https://img.shields.io/badge/Architecture-12%20Modular%20Compose%20Overlays-2496ED.svg)](docker-compose.yml)
@@ -44,6 +45,23 @@ flowchart LR
    - Supports operator-managed GGUF profiles (e.g., Qwen2.5 CPU profiles) with hash verification, plus per-user UI/response language settings (ES/EN), browser VAD pre-warming, offline Faster-Whisper speech recognition, and low-latency Piper neural speech synthesis.
 4. **SSRF-Hardened Web Retrieval & Provenance Contracts**
    - Blocks loopback, RFC 1918 private subnets, link-local/cloud metadata (`169.254.169.254`), IPv6/IPv4-mapped bypasses, and DNS rebinding (`tests/test_web_tools.py`), while tracking explicit source provenance per turn.
+
+---
+
+## Measured Local CPU & Validation Evidence
+
+All runtime footprints, container limits, and timing benchmarks below are reproduced directly from the repository's delivery evidence without extrapolation across CPU microarchitectures:
+
+- **Target Deployment Host ([`docs/model-profiles-delivery.md`](docs/model-profiles-delivery.md)):** Dell OptiPlex 7010 — **Intel Core i7-3770** (4C / 8T, 16 GB RAM, Ubuntu Server 24.04.5 LTS, AVX / SSE4.2, **no AVX2/FMA, no discrete GPU**, 0 EUR cloud budget).
+- **Progressive Voice CPU Harness ([`docs/voice-progressive-evidence/README.md`](docs/voice-progressive-evidence/README.md)):** **Intel Core i9-12900H** (`CPUExecutionProvider` only, no GPU), running **real Silero VAD v5** + **real Piper 1.3.0 / ONNX Runtime 1.20.1** (ES `davefx` & EN `ljspeech`) against a controlled 4-segment STT/LLM fixture to isolate speech-pipeline overlap.
+
+| Subsystem / Profile | Pinned Artifact & Size | Container / Process Budget | Verified Evidence & Source |
+| :--- | :--- | :--- | :--- |
+| **LLM Profile — `qwen2.5-1.5b-instruct-q4_k_m`** | GGUF `Q4_K_M` (`1,117,320,736` B / ~1.04 GiB, SHA-256 verified) | `4096 MiB` (`llama-runtime`, `LLAMA_THREADS=4`, `ctx=2048`) | Containers healthy, `/ready` HTTP 200 & browser chat verified on **i7-3770** ([`docs/model-profiles-delivery.md`](docs/model-profiles-delivery.md)) |
+| **LLM Profile — `qwen35-4b-hauhaucs-q4km`** | GGUF `Q4_K_M` (`2,707,513,696` B / ~2.52 GiB, `--reasoning off`) | `6144 MiB` (`6464 MiB` combined with `jarvis-web` `256 MiB` + `jarvis-ingress` `64 MiB`) | Pinned `llama.cpp` (`8bb3cf0d`, AVX/SSE4.2 only, AVX2/FMA OFF) template & profile lock verified ([`docs/model-profiles-delivery.md`](docs/model-profiles-delivery.md)) |
+| **Offline STT — `whisper.cpp` `v1.7.6`** | `ggml-base.bin` (`147,951,465` B / ~141 MiB, multilingual ES/EN) | `1536 MiB` container cap; `60 s` hard deadline, `2` threads, `2 GiB` POSIX `RLIMIT_AS` | Built with `-march=x86-64 -mtune=generic`; disassembly audited free of VEX/AVX2/FMA/BMI2 ([`docs/voice-conversation.md`](docs/voice-conversation.md)) |
+| **Progressive Neural TTS — Piper `1.3.0` + Silero VAD v5** | ONNX Runtime `1.20.1` (`CPUExecutionProvider`, ES `davefx` / EN `ljspeech`) | **155.5–179.1 MiB** measured peak worker RSS per segment (16 segments) | Time-to-first-audio (`playing` post-VAD) cut from **8,744–8,992 ms** → **5,384–5,912 ms** (worker synth **1.19–1.52 s**/segment on i9 CPU harness; [`docs/voice-progressive-evidence/`](docs/voice-progressive-evidence/README.md)) |
+| **Private Search & Reader — `SearXNG` + `jarvis-tools`** | Self-hosted SearXNG + SSRF-guarded HTML reader & Meteo client | `512 MiB` / `0.5` CPU (`searxng`) + `192 MiB` (`jarvis-tools`) | **417 passed / 1 skipped** in integrated Windows regression suite (`257.6 s`) + **444/445** in Linux coordinator suite ([`docs/coordinator-context-validation.md`](docs/coordinator-context-validation.md)) |
 
 ---
 

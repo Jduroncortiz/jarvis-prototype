@@ -28,4 +28,4 @@ class ToolsComposeTest(unittest.TestCase):
         self.assertTrue(config["networks"]["local-only"]["internal"])
         self.assertFalse(config["networks"]["tools-egress"].get("internal", False))
         self.assertNotIn("jarvis-tools", {s["source"] for s in services["llama-runtime"]["secrets"]})
-        self.assertEqual(services["llama-runtime"]["mem_limit"], "6442450944")
+        self.assertEqual(str(services["llama-runtime"]["mem_limit"]), "6442450944")
