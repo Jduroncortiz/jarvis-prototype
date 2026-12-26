@@ -1,0 +1,12 @@
+# Optional Docker Compose overlay enabling the scoped HomeVoice M2M voice API.
+# Provision JARVIS_VOICE_TOKEN_PATH outside Git before enabling (never commit secrets).
+# Expose only over HTTPS or an approved private LAN/VPN transport.
+services:
+  jarvis-web:
+    environment:
+      JARVIS_VOICE_TOKEN_FILE: /run/secrets/jarvis-voice
+    secrets: [jarvis-voice]
+
+secrets:
+  jarvis-voice:
+    file: ${JARVIS_VOICE_TOKEN_PATH}

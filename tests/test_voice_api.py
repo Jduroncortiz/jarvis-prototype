@@ -86,7 +86,7 @@ class VoiceApiTest(unittest.TestCase):
         self.assertTrue(bool(r1["reply"]))
         self.assertNotIn("voice-test-secret-token", json.dumps(r1))
 
-        # Duplicate request_id must not re-run inference.
+        # Duplicate request_id with identical text returns cached response.
         status, r1_dup = self._req(
             "POST",
             "/api/v1/voice/query",
@@ -96,6 +96,31 @@ class VoiceApiTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(r1_dup["duplicate"])
         self.assertEqual(r1_dup["conversation_id"], conv_id)
+
+        # Reusing request_id with conflicting text must return 409.
+        status, conflict = self._req(
+            "POST",
+            "/api/v1/voice/query",
+            {"request_id": "req-1", "client_id": "hv-main", "text": "Texto diferente"},
+            token="voice-test-secret-token",
+        )
+        self.assertEqual(status, 409)
+        self.assertEqual(conflict["error"], "request_id_conflict")
+
+        # Busy semaphore must reject concurrent inference with 429.
+        state = self.server._voice_api_state
+        state.inference_sem.acquire()
+        try:
+            status, busy = self._req(
+                "POST",
+                "/api/v1/voice/query",
+                {"request_id": "req-busy", "client_id": "hv-main", "text": "otra pregunta"},
+                token="voice-test-secret-token",
+            )
+            self.assertEqual(status, 429)
+            self.assertEqual(busy["error"], "voice_api_busy")
+        finally:
+            state.inference_sem.release()
 
         # Cross-client access to another client's conversation must fail 403.
         status, denied = self._req(
