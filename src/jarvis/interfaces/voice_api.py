@@ -10,6 +10,7 @@ client_id can never access conversations belonging to a different credential.
 from collections import OrderedDict
 import hashlib
 import hmac
+import json
 import os
 from pathlib import Path
 import threading
@@ -123,6 +124,7 @@ def _load_voice_token(server) -> str:
         path = Path(token_file)
         if path.is_file():
             return path.read_text(encoding="utf-8").strip()
+        return ""
     return os.getenv("JARVIS_VOICE_TOKEN", "").strip()
 
 
@@ -210,7 +212,10 @@ def handle(handler, mutation: bool = False) -> bool:
             return True
         clean_context = (context or "").strip()[:MAX_CONTEXT_CHARS]
 
-        payload_digest = hashlib.sha256(clean_text.encode("utf-8")).hexdigest()
+        payload_digest = hashlib.sha256(json.dumps(
+            [clean_text, clean_context, conversation_id], ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")).hexdigest()
         state = _state(handler.server)
         cache_status, cached = state.lookup_cached(principal, client_id, request_id, payload_digest)
         if cache_status == "conflict":

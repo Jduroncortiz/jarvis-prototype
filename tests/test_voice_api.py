@@ -12,6 +12,7 @@ from jarvis.core.coordinator import Coordinator
 from jarvis.interfaces.account_http import AccountRequestHandler
 from jarvis.interfaces.http import JarvisHttpServer
 from jarvis.models.fake import FakeDeterministicProvider
+from jarvis.interfaces.voice_api import _load_voice_token
 
 
 class _StubAuth:
@@ -19,6 +20,26 @@ class _StubAuth:
 
 
 class VoiceApiTest(unittest.TestCase):
+    def test_missing_secret_file_does_not_fall_back_to_environment_token(self):
+        class NoToken:
+            voice_token = None
+
+        old_file = os.environ.get("JARVIS_VOICE_TOKEN_FILE")
+        old_token = os.environ.get("JARVIS_VOICE_TOKEN")
+        try:
+            os.environ["JARVIS_VOICE_TOKEN_FILE"] = str(Path(__file__).with_name("missing-voice-token"))
+            os.environ["JARVIS_VOICE_TOKEN"] = "unexpected-fallback"
+            self.assertEqual(_load_voice_token(NoToken()), "")
+        finally:
+            if old_file is None:
+                os.environ.pop("JARVIS_VOICE_TOKEN_FILE", None)
+            else:
+                os.environ["JARVIS_VOICE_TOKEN_FILE"] = old_file
+            if old_token is None:
+                os.environ.pop("JARVIS_VOICE_TOKEN", None)
+            else:
+                os.environ["JARVIS_VOICE_TOKEN"] = old_token
+
     def setUp(self) -> None:
         self.provider = FakeDeterministicProvider()
         self.coord = Coordinator(self.provider, mode="test")
@@ -102,6 +123,14 @@ class VoiceApiTest(unittest.TestCase):
             "POST",
             "/api/v1/voice/query",
             {"request_id": "req-1", "client_id": "hv-main", "text": "Texto diferente"},
+            token="voice-test-secret-token",
+        )
+        self.assertEqual(status, 409)
+        self.assertEqual(conflict["error"], "request_id_conflict")
+
+        status, conflict = self._req(
+            "POST", "/api/v1/voice/query",
+            {"request_id": "req-1", "client_id": "hv-main", "text": "Hola Jarvis", "context": "different context"},
             token="voice-test-secret-token",
         )
         self.assertEqual(status, 409)

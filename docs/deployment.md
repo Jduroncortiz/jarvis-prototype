@@ -1,5 +1,9 @@
 # Despliegue
 
+La preparación optativa de la API de voz M2M para HomeVoice se registra en
+[HV-AI-03](voice-api-release.md). Su overlay y autorización son independientes
+del navegador.
+
 Esta rama contiene las entregas A-C y autenticacion multiusuario basada en #28.
 La guia vigente es [multiusuario, HTTPS y restauracion](multiuser-auth.md).
 La cadena Internet agrega [meteorologia, SearXNG y guia conservando overlays](internet-delivery.md).
