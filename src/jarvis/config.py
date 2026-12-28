@@ -16,6 +16,7 @@ class Settings:
     admin_token_file: str | None = None
     public_origin: str = "http://jarvis.home"
     tools_token_file: str | None = None
+    voice_token_file: str | None = None
 
 
 def load_settings() -> Settings:
@@ -31,4 +32,5 @@ def load_settings() -> Settings:
         admin_token_file=os.getenv("JARVIS_ADMIN_TOKEN_FILE"),
         public_origin=os.getenv("JARVIS_PUBLIC_ORIGIN", "http://jarvis.home"),
         tools_token_file=os.getenv("JARVIS_TOOLS_TOKEN_FILE"),
+        voice_token_file=os.getenv("JARVIS_VOICE_TOKEN_FILE"),
     )

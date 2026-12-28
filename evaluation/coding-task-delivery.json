@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "date": "2026-11-25",
+  "starting_sha": "14551a6df01bffe53b0d895f6988826b5a6b1f49",
+  "integrated_code_sha": "7e0ef8d8a81a281c346bcb3bf252e3d1eec46466",
+  "kind": "Synthetic controlled providers and isolated HTTP; real Edge and local Docker distinguished below. No private runtime captures.",
+  "a": {
+    "pr": 64,
+    "branch": "codex/persistent-coding-tasks",
+    "base": "14551a6df01bffe53b0d895f6988826b5a6b1f49",
+    "head": "699b595f2b984481714153ed697b3e30d63dab8b",
+    "exact_archived_revision": {"tests": 11, "passed": 11, "seconds": 5.873},
+    "log_sha256": "9ec4b2cccf27230c7c501063fd8efc216b59e47eef3946bba2c60d74765977ea"
+  },
+  "b": {
+    "pr": 65,
+    "branch": "codex/coding-web-telegram",
+    "base": "699b595f2b984481714153ed697b3e30d63dab8b",
+    "head": "743d190f4b625ac4ac2b2ba8d2b85e9d6074fb58",
+    "initial_controlled_run": {"tests": 18, "passed": 18, "seconds": 9.691},
+    "exact_archived_revision_later_run": {"tests": 18, "passed": 17, "errors": 1, "seconds": 10.765},
+    "error": "CodingHttpTest.test_authenticated_api_real_csrf_and_isolation: WinError10053 while expecting HTTP403 for rejected Origin. Cause unresolved; protections unchanged.",
+    "log_sha256": "4bf12e5fc06d34dcc3a4c0dbc8bc5ad8021e38b8bbc84f1023ffdc69e19434b0"
+  },
+  "integrated_windows_final": {
+    "command": "PYTHONPATH=src;tests python -m unittest discover -s tests -v",
+    "tests": 562, "passed": 559, "skipped": 3, "errors": 0, "seconds": 413.235,
+    "skips": "Existing Windows symlink privilege test and two Linux-specific recognition usage tests.",
+    "log_sha256": "9a331329d4c823992ac312601cde02d57d2ebb78afa9ae992764a36a8f594f0a"
+  },
+  "earlier_windows_full_run": {
+    "tests": 556, "passed": 550, "errors": 3, "skipped": 3, "seconds": 387.499,
+    "errors_detail": [
+      "Two synthetic Git fixtures: missing inherited empty GIT_CONFIG_VALUE_0. Isolated developer credential-helper configuration in test fixtures; no global Git change.",
+      "CompletionApiTest.test_timeout_resume_authorization_reload_and_idempotency: WinError10053 expecting HTTP403 for rejected Origin. Still unresolved."
+    ],
+    "log_sha256": "1279fa4a89992868d6bc5aa5d339872b1df292286122654f99dae9a81554e94f"
+  },
+  "linux_controlled_final": {
+    "tests": 31, "passed": 30, "skipped": 1, "errors": 0, "seconds": 20.190,
+    "skip": "Compose client absent inside isolated test image; same Compose check passed on host.",
+    "image": "sha256:c7d0055b3375af38e8fc86a31dedc139625ebad384130ddfd1829b78214c79ca",
+    "base_image": "sha256:c0178aaa75717ace6826697f54e5917e39b4425a0a8d2fef841e390ca74b18a0",
+    "git": "2.43.0",
+    "network": "none",
+    "repository_mount": "read-only",
+    "log_sha256": "b04a7d60058bc4c6a9ebe21bbe0741be7bf573bdc50a027ca534f1fa6a6673a3",
+    "earlier_run": "31 tests: 28 pass, 1 skip, 2 errors because git binary absent. Dependency installed only in disposable validation image; no production image altered."
+  },
+  "browser": {
+    "engine": "Real installed Edge, Playwright 1.56.1",
+    "viewports": ["1280x900 desktop", "390x700 mobile emulation"],
+    "passed": true,
+    "scenarios": ["accepted POST with lost response", "same-key retry", "reload", "tab foreground", "back navigation", "visible messages/cards", "no horizontal overflow", "cancel", "second-admin owner isolation"],
+    "provider": "controlled, not OpenHands",
+    "log_sha256": "8d4bf9fe2b8bb54769527dd2baf18bd53bc6441e0f4384db3aa00a3101a5525c"
+  },
+  "docker": {
+    "connector_build_passed": true,
+    "connector_image": "sha256:ae4b34193e1420c8394f5c9cc89e47655b422209f5b16674e20bf5fe9128bbbf",
+    "smoke": "No network, cap-drop ALL, no-new-privileges, import OK UID10001.",
+    "compose": "11 versioned overlays plus new generated coding overlay validate with existing Recognition Dockerfile, HTTPS, private web/runtime, no published connector port, no Docker socket.",
+    "actual_private_twelfth_overlay": "pending",
+    "pinned_openhands_execution": "not run; target image not installed locally, no homei5 access or dedicated isolated sandbox/profile available"
+  },
+  "static": {"git_diff_check": "pass", "node_syntax": "pass", "deployment_bash_blocks": 7, "bash_syntax": "pass"},
+  "acceptance": "NOT ACCEPTED: real installed OpenHands/OpenClaw/Telegram, immutable launcher guard, cleanup exclusion, local-only egress and final cross-interface physical task remain pending. Feature disabled by default. No production task, deployment, restart, merge or issue closure.",
+  "historical_failures_preserved": "Passing integrated repeats do not resolve Windows10053 or historical recognition child_cpu_final incidents. No Origin/CSRF/recognition assertions or timeouts relaxed."
+}

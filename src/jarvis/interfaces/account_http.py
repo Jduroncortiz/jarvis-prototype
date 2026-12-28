@@ -95,6 +95,9 @@ class AccountRequestHandler(JarvisRequestHandler):
         self._send_json(body, status)
 
     def do_GET(self):
+        from jarvis.interfaces.voice_api import handle as voice_api_handle
+        if voice_api_handle(self, mutation=False):
+            return
         if self.path in ('/tasks','/coding-tasks.js'):
             try:
                 actor=self._session(admin=True)
@@ -228,6 +231,9 @@ class AccountRequestHandler(JarvisRequestHandler):
             self._failure(error)
 
     def do_POST(self):
+        from jarvis.interfaces.voice_api import handle as voice_api_handle
+        if voice_api_handle(self, mutation=True):
+            return
         from jarvis.coding.http import handle as coding_handle
         try:
             if coding_handle(self, mutation=True): return

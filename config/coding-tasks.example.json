@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "budget_eur": 0,
+  "max_active": 1,
+  "poll_seconds": 5,
+  "sandbox_guard_verified": false,
+  "egress_local_only_verified": false,
+  "repositories": {
+    "demo": {
+      "repository": "YOUR_ACCOUNT/ISOLATED_TEST_REPOSITORY",
+      "base_branch": "main",
+      "base_sha": null,
+      "workspace": "/workspace/ISOLATED_TEST_REPOSITORY"
+    }
+  },
+  "profiles": {
+    "local": {
+      "billing": "local-only",
+      "model": "openai/REPLACE_WITH_INSTALLED_LOCAL_MODEL",
+      "base_url": "http://REPLACE_WITH_LOCAL_RUNTIME:8080/v1"
+    }
+  }
+}

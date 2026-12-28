@@ -46,7 +46,7 @@ class Policy:
     def resolve(self, body):
         if not isinstance(body, dict) or set(body) != {'repository','profile','instruction','idempotency_key'}:
             raise TaskError('invalid_task_fields')
-        if body['repository'] not in self.repositories or body['profile'] not in self.profiles:
+        if not isinstance(body['repository'],str) or not isinstance(body['profile'],str) or body['repository'] not in self.repositories or body['profile'] not in self.profiles:
             raise TaskError('repository_or_profile_not_allowed',403)
         if not isinstance(body['instruction'], str) or not 1 <= len(body['instruction'].strip().encode('utf-8')) <= 8192:
             raise TaskError('invalid_instruction')

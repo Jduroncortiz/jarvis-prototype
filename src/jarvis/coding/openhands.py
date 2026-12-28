@@ -34,7 +34,7 @@ class OpenHands:
             raise TaskError('invalid_openhands_origin')
         self.origin, self.key_file, self.ca_file = p, key_file, ca_file
 
-    def request(self, method, path, body=None):
+    def request(self, method, path, body=None, max_bytes=262144):
         p = self.origin
         guard = NetworkDeadline(time.monotonic()+5).start()
         adapter = self
@@ -72,7 +72,7 @@ class OpenHands:
                 if not part:
                     break
                 raw.extend(part)
-                if len(raw)>262144:
+                if len(raw)>max_bytes:
                     raise TaskError('provider_response_too_large',502)
             guard.remaining()
             return json.loads(raw)
@@ -98,7 +98,10 @@ class OpenHands:
 
     def create(self, task):
         instruction = ('Work only on branch '+task['task_branch']+' starting from '+task['base_branch']+
-                       '. No merge, deployment or billing changes. Keep execution, changes and tests separate.\n'+task['instruction'])
+                       '. No merge, deployment or billing changes. Keep execution, changes and tests separate. '
+                       'Write .jarvis/result.json with version=1, task_id='+task['id']+
+                       ', repository, branch, base_sha, revision, changed_files, commits and tests '
+                       '(command array, exit_status integer, revision). Do not claim tests not run.\n'+task['instruction'])
         return self.request('POST','/api/v1/app-conversations',{
             'conversation_id':task['conversation_id'],'selected_repository':task['repository'],
             'selected_branch':task['base_branch'],'public':False,
@@ -134,3 +137,13 @@ class OpenHands:
         if page.get('next_page_id') or len(items)!=1 or uid(items[0].get('id'))!=task['conversation_id']:
             raise TaskError('shared_sandbox_cancellation_refused',409)
         return self.request('POST','/api/v1/sandboxes/'+sandbox+'/pause')
+
+    def result(self, task, repo):
+        # Optional, fixed server-owned workspace root. Never a browser file path.
+        root=repo.get('workspace')
+        if not isinstance(root,str) or not root.startswith('/workspace/') or '..' in root.split('/'):
+            raise TaskError('result_workspace_not_configured',503)
+        raw=self.request('GET','/api/v1/app-conversations/'+uid(task['conversation_id'])+'/file?'+urlencode({'file_path':root.rstrip('/')+'/.jarvis/result.json'}))
+        if not isinstance(raw,str) or len(raw.encode())>32768 or not raw:raise TaskError('result_unavailable',503)
+        try:return json.loads(raw)
+        except ValueError:raise TaskError('result_invalid_json',502) from None
